@@ -268,7 +268,7 @@ class Tracker(private val faces: Faces) {
     private fun newcomer(f: Frame, t: Track, v: FloatArray): Newcomer? {
         val face = t.face
         if (face.w < CLEAR_FACE || face.score < 0.8f || abs(face.turn) > 0.3f) return null
-        if (t.looks.isNotEmpty() && Faces.same(t.looks[0], v) < 0.55f) forget(t)
+        if (t.looks.isNotEmpty() && t.looks.any { Faces.same(it, v) < STEADY }) forget(t)
         t.looks += v
         val quality = face.w * face.score * (1 - abs(face.turn))
         if (quality > t.best) { t.best = quality; t.photo = faces.photo(f, face); t.gender = if (faces.male(f, face) >= 0.5f) "male" else "female" }
@@ -277,8 +277,10 @@ class Tracker(private val faces: Faces) {
     }
 
     companion object {
-        const val MIN_FACE = 44f
+        const val MIN_FACE = 36f
         const val CLEAR_FACE = 72f
         const val LOOKS = 4
+        /** Looks at one face in fair light agree above 0.8. In near darkness they drift apart, and a registered person can pass for a stranger. */
+        const val STEADY = 0.75f
     }
 }
