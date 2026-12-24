@@ -1,0 +1,733 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"database/sql"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"image/jpeg"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	vecLen = 128
+	// Same-person limits for SFace embeddings (cosine similarity).
+	dupLimit = 0.50
+	// A face the camera could not name is still the same person above this.
+	sameUnknown = 0.42
+	maxPhoto    = 400 << 10
+)
+
+type Person struct {
+	ID        string      `json:"id"`
+	Name      string      `json:"name"`
+	Birthday  string      `json:"birthday"`
+	Gender    string      `json:"gender"`
+	Status    string      `json:"status"` // regular | new
+	CreatedAt int64       `json:"createdAt"`
+	CreatedBy string      `json:"createdBy"`
+	Deleted   bool        `json:"deleted,omitempty"`
+	Rev       int64       `json:"rev"`
+	HasPhoto  bool        `json:"hasPhoto"`
+	Faces     [][]float32 `json:"faces,omitempty"`
+	Photo     []byte      `json:"photo,omitempty"` // JPEG, only sent when registering
+}
+
+type Session struct {
+	ID      string `json:"id"`
+	Date    string `json:"date"`
+	Start   int    `json:"start"` // minutes after midnight
+	End     int    `json:"end"`
+	Room    string `json:"room"`
+	By      string `json:"by"`
+	Closed  bool   `json:"closed"`
+	Deleted bool   `json:"deleted,omitempty"`
+	Count   int    `json:"count"`
+	Rev     int64  `json:"rev"`
+}
+
+type Mark struct {
+	Session string `json:"session"`
+	Person  string `json:"person"`
+	Present bool   `json:"present"`
+	At      int64  `json:"at"`
+	Device  string `json:"device"`
+	Manual  bool   `json:"manual"`
+	Rev     int64  `json:"rev"`
+}
+
+type Store struct {
+	mu   sync.Mutex // one writer at a time; also guards db swaps
+	db   *sql.DB
+	path string
+	rev  int64
+	wake chan struct{}
+	now  func() time.Time
+}
+
+const schema = `
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, name TEXT NOT NULL, birthday TEXT NOT NULL DEFAULT '', gender TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL DEFAULT '', deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS faces(id INTEGER PRIMARY KEY, person_id TEXT NOT NULL, vec BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS faces_person ON faces(person_id);
+CREATE TABLE IF NOT EXISTS photos(person_id TEXT PRIMARY KEY, jpg BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, date TEXT NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, room TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '', closed INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_date ON sessions(date);
+CREATE TABLE IF NOT EXISTS presence(session_id TEXT NOT NULL, person_id TEXT NOT NULL, present INTEGER NOT NULL, seen_at INTEGER NOT NULL,
+  device TEXT NOT NULL DEFAULT '', manual INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, PRIMARY KEY(session_id, person_id));
+CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, paired_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, text TEXT NOT NULL);
+`
+
+func openDB(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=busy_timeout(5000)&_pragma=secure_delete(ON)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err = db.Exec(schema); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func OpenStore(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db, path: path, wake: make(chan struct{}), now: time.Now}
+	s.loadRev()
+	if s.meta("epoch") == "" {
+		s.setMeta("epoch", newID())
+		s.setMeta("initial", "1")
+	}
+	return s, nil
+}
+
+func (s *Store) Close() { s.db.Close() }
+
+func (s *Store) loadRev() {
+	s.db.QueryRow(`SELECT MAX(r) FROM (SELECT IFNULL(MAX(rev),0) r FROM people UNION ALL SELECT IFNULL(MAX(rev),0) FROM sessions UNION ALL SELECT IFNULL(MAX(rev),0) FROM presence)`).Scan(&s.rev)
+}
+
+func newID() string {
+	b := make([]byte, 12)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (s *Store) meta(k string) string {
+	var v string
+	s.db.QueryRow(`SELECT value FROM meta WHERE key=?`, k).Scan(&v)
+	return v
+}
+
+func (s *Store) setMeta(k, v string) {
+	s.db.Exec(`INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, k, v)
+}
+
+func (s *Store) Log(format string, a ...any) {
+	s.db.Exec(`INSERT INTO log(at,text) VALUES(?,?)`, s.now().UnixMilli(), fmt.Sprintf(format, a...))
+}
+
+// notify wakes every phone waiting for changes. Caller holds mu.
+func (s *Store) notify() {
+	close(s.wake)
+	s.wake = make(chan struct{})
+}
+
+func (s *Store) Wait() <-chan struct{} { s.mu.Lock(); defer s.mu.Unlock(); return s.wake }
+
+// write runs fn in one transaction with a fresh revision number.
+func (s *Store) write(fn func(tx *sql.Tx, rev int64) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	if err = fn(tx, s.rev+1); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	s.rev++
+	s.notify()
+	return nil
+}
+
+func packVec(v []float32) []byte {
+	b := make([]byte, 4*len(v))
+	for i, f := range v {
+		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(f))
+	}
+	return b
+}
+
+func unpackVec(b []byte) []float32 {
+	v := make([]float32, len(b)/4)
+	for i := range v {
+		v[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+	}
+	return v
+}
+
+func normVec(v []float32) ([]float32, error) {
+	if len(v) != vecLen {
+		return nil, fmt.Errorf("face data must have %d numbers", vecLen)
+	}
+	var n float64
+	for _, f := range v {
+		n += float64(f) * float64(f)
+	}
+	if n = math.Sqrt(n); n < 1e-6 || math.IsNaN(n) || math.IsInf(n, 0) {
+		return nil, errors.New("face data is empty")
+	}
+	o := make([]float32, vecLen)
+	for i, f := range v {
+		o[i] = float32(float64(f) / n)
+	}
+	return o, nil
+}
+
+func dot(a, b []float32) (d float64) {
+	if len(a) != len(b) {
+		return -1
+	}
+	for i := range a {
+		d += float64(a[i]) * float64(b[i])
+	}
+	return
+}
+
+func bestDot(a, b [][]float32) float64 {
+	best := -1.0
+	for _, x := range a {
+		for _, y := range b {
+			if d := dot(x, y); d > best {
+				best = d
+			}
+		}
+	}
+	return best
+}
+
+func (s *Store) People(since int64, withDeleted bool) ([]Person, error) {
+	q := `SELECT id,name,birthday,gender,status,created_at,created_by,deleted,rev,EXISTS(SELECT 1 FROM photos WHERE person_id=people.id) FROM people WHERE rev>?`
+	if !withDeleted {
+		q += ` AND deleted=0`
+	}
+	rows, err := s.db.Query(q+` ORDER BY name COLLATE NOCASE`, since)
+	if err != nil {
+		return nil, err
+	}
+	out := []Person{}
+	at := map[string]int{}
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.ID, &p.Name, &p.Birthday, &p.Gender, &p.Status, &p.CreatedAt, &p.CreatedBy, &p.Deleted, &p.Rev, &p.HasPhoto); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		at[p.ID] = len(out)
+		out = append(out, p)
+	}
+	rows.Close()
+	if len(out) == 0 {
+		return out, nil
+	}
+	rows, err = s.db.Query(`SELECT person_id,vec FROM faces ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var b []byte
+		rows.Scan(&id, &b)
+		if i, ok := at[id]; ok && !out[i].Deleted {
+			out[i].Faces = append(out[i].Faces, unpackVec(b))
+		}
+	}
+	return out, rows.Err()
+}
+
+type DuplicateError struct{ ID, Name string }
+
+func (e DuplicateError) Error() string { return e.Name + " is already registered" }
+
+func cleanDetails(p *Person) error {
+	p.Name = strings.Join(strings.Fields(p.Name), " ")
+	if p.Name == "" || len([]rune(p.Name)) > 80 {
+		return errors.New("enter a name of up to 80 characters")
+	}
+	if p.Birthday != "" {
+		if t, err := time.Parse("2006-01-02", p.Birthday); err != nil || t.After(time.Now()) || t.Year() < 1900 {
+			return errors.New("the birthday is not a valid date")
+		}
+	}
+	if p.Gender != "" && p.Gender != "male" && p.Gender != "female" {
+		return errors.New("gender must be male or female")
+	}
+	return nil
+}
+
+func cleanFaces(p *Person) error {
+	if len(p.Faces) == 0 || len(p.Faces) > 8 {
+		return errors.New("1 to 8 face photos are needed")
+	}
+	for i, f := range p.Faces {
+		v, err := normVec(f)
+		if err != nil {
+			return err
+		}
+		p.Faces[i] = v
+	}
+	if len(p.Photo) > 0 {
+		c, err := jpeg.DecodeConfig(bytes.NewReader(p.Photo))
+		if err != nil || len(p.Photo) > maxPhoto || c.Width > 2000 || c.Height > 2000 {
+			return errors.New("the photo could not be used")
+		}
+	}
+	if len(p.ID) < 8 || len(p.ID) > 64 {
+		p.ID = newID()
+	}
+	return nil
+}
+
+// lookalike finds the registered person closest to these faces.
+func lookalike(tx *sql.Tx, faces [][]float32) (id, name string, best float64, err error) {
+	rows, err := tx.Query(`SELECT p.id,p.name,f.vec FROM faces f JOIN people p ON p.id=f.person_id WHERE p.deleted=0`)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	best = -1
+	for rows.Next() {
+		var i, n string
+		var b []byte
+		if err = rows.Scan(&i, &n, &b); err != nil {
+			return
+		}
+		if d := bestDot(faces, [][]float32{unpackVec(b)}); d > best {
+			id, name, best = i, n, d
+		}
+	}
+	err = rows.Err()
+	return
+}
+
+// insertPerson decides the page: people registered during the initial scan are
+// regular, everyone after that starts in the New list.
+func (s *Store) insertPerson(tx *sql.Tx, p *Person, rev int64) error {
+	var initial string
+	tx.QueryRow(`SELECT value FROM meta WHERE key='initial'`).Scan(&initial)
+	p.Status = "new"
+	if initial == "1" {
+		p.Status = "regular"
+	}
+	p.CreatedAt, p.Rev, p.HasPhoto = s.now().UnixMilli(), rev, len(p.Photo) > 0
+	if _, err := tx.Exec(`INSERT INTO people(id,name,birthday,gender,status,created_at,created_by,rev) VALUES(?,?,?,?,?,?,?,?)`,
+		p.ID, p.Name, p.Birthday, p.Gender, p.Status, p.CreatedAt, p.CreatedBy, rev); err != nil {
+		return err
+	}
+	for _, f := range p.Faces {
+		if _, err := tx.Exec(`INSERT INTO faces(person_id,vec) VALUES(?,?)`, p.ID, packVec(f)); err != nil {
+			return err
+		}
+	}
+	if p.HasPhoto {
+		if _, err := tx.Exec(`INSERT INTO photos(person_id,jpg) VALUES(?,?)`, p.ID, p.Photo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// known answers a phone that lost the reply and sends the same id again.
+func known(tx *sql.Tx, p *Person) (bool, error) {
+	var deleted bool
+	if tx.QueryRow(`SELECT name,status,deleted,rev FROM people WHERE id=?`, p.ID).Scan(&p.Name, &p.Status, &deleted, &p.Rev) != nil {
+		return false, nil
+	}
+	if deleted {
+		return true, errors.New("this person was removed on the server")
+	}
+	return true, nil
+}
+
+// AddPerson registers someone by hand.
+func (s *Store) AddPerson(p Person, force bool) (Person, error) {
+	if err := cleanDetails(&p); err != nil {
+		return p, err
+	}
+	if err := cleanFaces(&p); err != nil {
+		return p, err
+	}
+	err := s.write(func(tx *sql.Tx, rev int64) error {
+		if ok, err := known(tx, &p); ok {
+			return err
+		}
+		if !force {
+			id, name, best, err := lookalike(tx, p.Faces)
+			if err != nil {
+				return err
+			}
+			if best >= dupLimit {
+				return DuplicateError{id, name}
+			}
+		}
+		return s.insertPerson(tx, &p, rev)
+	})
+	return p, err
+}
+
+// AddUnknown takes a face the camera could not name. When another phone already
+// sent the same person, that entry is used; otherwise the next Unknown-N is made.
+func (s *Store) AddUnknown(p Person) (Person, error) {
+	p.Name, p.Birthday = "Unknown", ""
+	if err := cleanDetails(&p); err != nil {
+		return p, err
+	}
+	if err := cleanFaces(&p); err != nil {
+		return p, err
+	}
+	err := s.write(func(tx *sql.Tx, rev int64) error {
+		if ok, err := known(tx, &p); ok {
+			return err
+		}
+		id, name, best, err := lookalike(tx, p.Faces)
+		if err != nil {
+			return err
+		}
+		if best >= sameUnknown {
+			p.ID, p.Name = id, name
+			return nil
+		}
+		var n int
+		tx.QueryRow(`SELECT CAST(value AS INTEGER) FROM meta WHERE key='unknowns'`).Scan(&n)
+		n++
+		if _, err := tx.Exec(`INSERT INTO meta(key,value) VALUES('unknowns',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, strconv.Itoa(n)); err != nil {
+			return err
+		}
+		p.Name = "Unknown-" + strconv.Itoa(n)
+		return s.insertPerson(tx, &p, rev)
+	})
+	return p, err
+}
+
+// Photo returns nil when there is none.
+func (s *Store) Photo(id string) (b []byte) {
+	s.db.QueryRow(`SELECT jpg FROM photos WHERE person_id=?`, id).Scan(&b)
+	return
+}
+
+func (s *Store) EditPerson(p Person) error {
+	if err := cleanDetails(&p); err != nil {
+		return err
+	}
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		return one(tx.Exec(`UPDATE people SET name=?,birthday=?,gender=?,rev=? WHERE id=? AND deleted=0`, p.Name, p.Birthday, p.Gender, rev, p.ID))
+	})
+}
+
+func one(r sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return errors.New("not found")
+	}
+	return nil
+}
+
+// SetStatus moves people between the Regular and New pages, history included.
+func (s *Store) SetStatus(ids []string, status string) error {
+	if status != "regular" && status != "new" {
+		return errors.New("unknown page")
+	}
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		for _, id := range ids {
+			if err := one(tx.Exec(`UPDATE people SET status=?,rev=? WHERE id=? AND deleted=0`, status, rev, id)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// RemovePerson erases the face data, photo and personal details at once. The name stays
+// on days already counted so old sheets keep adding up.
+func (s *Store) RemovePerson(id string) error {
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		for _, q := range []string{`DELETE FROM faces WHERE person_id=?`, `DELETE FROM photos WHERE person_id=?`} {
+			if _, err := tx.Exec(q, id); err != nil {
+				return err
+			}
+		}
+		return one(tx.Exec(`UPDATE people SET deleted=1,birthday='',gender='',rev=? WHERE id=? AND deleted=0`, rev, id))
+	})
+}
+
+// MergePeople folds drop into keep: attendance and faces move, no day counts twice.
+func (s *Store) MergePeople(keep, drop string) error {
+	if keep == drop {
+		return errors.New("choose two different people")
+	}
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		if err := one(tx.Exec(`UPDATE people SET rev=? WHERE id=? AND deleted=0`, rev, keep)); err != nil {
+			return err
+		}
+		if err := one(tx.Exec(`UPDATE people SET deleted=1,birthday='',gender='',rev=? WHERE id=? AND deleted=0`, rev, drop)); err != nil {
+			return err
+		}
+		for _, q := range []string{
+			`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) SELECT session_id,?1,present,seen_at,device,manual,?2 FROM presence WHERE person_id=?3 AND present=1
+			 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,seen_at=CASE WHEN presence.present=1 THEN MIN(presence.seen_at,excluded.seen_at) ELSE excluded.seen_at END,rev=excluded.rev`,
+			`UPDATE presence SET present=0,rev=?2 WHERE person_id=?3 AND ?1<>''`,
+			`UPDATE faces SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
+			`UPDATE OR IGNORE photos SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
+			`DELETE FROM photos WHERE person_id=?3 AND ?1<>'' AND ?2>0`,
+		} {
+			if _, err := tx.Exec(q, keep, rev, drop); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+type Pair struct {
+	A     Person  `json:"a"`
+	B     Person  `json:"b"`
+	Score float64 `json:"score"`
+}
+
+func (s *Store) Duplicates() ([]Pair, error) {
+	ps, err := s.People(0, false)
+	if err != nil {
+		return nil, err
+	}
+	out := []Pair{}
+	for i := range ps {
+		for j := i + 1; j < len(ps); j++ {
+			if d := bestDot(ps[i].Faces, ps[j].Faces); d >= sameUnknown {
+				a, b := ps[i], ps[j]
+				a.Faces, b.Faces = nil, nil
+				out = append(out, Pair{a, b, d})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	return out, nil
+}
+
+const sessionCols = `SELECT s.id,s.date,s.start_min,s.end_min,s.room,s.created_by,s.closed,s.deleted,s.rev,
+ (SELECT COUNT(*) FROM presence p JOIN people q ON q.id=p.person_id WHERE p.session_id=s.id AND p.present=1) FROM sessions s `
+
+type querier interface {
+	Query(string, ...any) (*sql.Rows, error)
+}
+
+func scanSessions(q querier, where string, a ...any) ([]Session, error) {
+	rows, err := q.Query(sessionCols+where, a...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Session{}
+	for rows.Next() {
+		var x Session
+		if err := rows.Scan(&x.ID, &x.Date, &x.Start, &x.End, &x.Room, &x.By, &x.Closed, &x.Deleted, &x.Rev, &x.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Sessions(limit int) ([]Session, error) {
+	return scanSessions(s.db, `WHERE s.deleted=0 ORDER BY s.date DESC,s.start_min DESC LIMIT ?`, limit)
+}
+
+// JoinSession returns the session already running in that time frame, or starts one,
+// so every phone in the building counts into the same list.
+func (s *Store) JoinSession(x Session) (Session, bool, error) {
+	if _, err := time.Parse("2006-01-02", x.Date); err != nil {
+		return x, false, errors.New("the date is not valid")
+	}
+	if x.Start < 0 || x.End > 1440 || x.End <= x.Start {
+		return x, false, errors.New("the end time must be after the start time")
+	}
+	joined := false
+	err := s.write(func(tx *sql.Tx, rev int64) error {
+		// The one that overlaps most wins.
+		l, err := scanSessions(tx, `WHERE s.deleted=0 AND s.closed=0 AND s.date=? AND s.start_min<? AND s.end_min>? ORDER BY MIN(s.end_min,?)-MAX(s.start_min,?) DESC LIMIT 1`, x.Date, x.End, x.Start, x.End, x.Start)
+		if err != nil {
+			return err
+		}
+		if len(l) > 0 {
+			x, joined = l[0], true
+			return nil
+		}
+		x.ID, x.Rev = newID(), rev
+		_, err = tx.Exec(`INSERT INTO sessions(id,date,start_min,end_min,room,created_by,rev) VALUES(?,?,?,?,?,?,?)`, x.ID, x.Date, x.Start, x.End, x.Room, x.By, rev)
+		return err
+	})
+	return x, joined, err
+}
+
+func (s *Store) CloseSession(id string, closed bool) error {
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		return one(tx.Exec(`UPDATE sessions SET closed=?,rev=? WHERE id=? AND deleted=0`, closed, rev, id))
+	})
+}
+
+func (s *Store) DeleteSession(id string) error {
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		if _, err := tx.Exec(`DELETE FROM presence WHERE session_id=?`, id); err != nil {
+			return err
+		}
+		return one(tx.Exec(`UPDATE sessions SET deleted=1,rev=? WHERE id=? AND deleted=0`, rev, id))
+	})
+}
+
+type MarkResult struct {
+	Person string `json:"person"`
+	Status string `json:"status"` // counted | already | removed | unknown
+	Device string `json:"device"`
+	At     int64  `json:"at"`
+}
+
+// AddMarks counts people seen by a camera. The primary key (session, person)
+// guarantees one count however many phones report the same face.
+func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, error) {
+	out := []MarkResult{}
+	err := s.write(func(tx *sql.Tx, rev int64) error {
+		var date string
+		if tx.QueryRow(`SELECT date FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date) != nil {
+			return errors.New("this session was removed on the server")
+		}
+		for _, m := range marks {
+			r := MarkResult{Person: m.Person, Status: "unknown"}
+			var alive int
+			tx.QueryRow(`SELECT COUNT(*) FROM people WHERE id=? AND deleted=0`, m.Person).Scan(&alive)
+			if alive == 1 && time.UnixMilli(m.At).Format("2006-01-02") == date {
+				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,1,?,?,0,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, rev)
+				if err != nil {
+					return err
+				}
+				if n, _ := res.RowsAffected(); n == 1 {
+					r.Status, r.Device, r.At = "counted", device, m.At
+				} else {
+					var present bool
+					tx.QueryRow(`SELECT present,device,seen_at FROM presence WHERE session_id=? AND person_id=?`, session, m.Person).Scan(&present, &r.Device, &r.At)
+					r.Status = "already"
+					if !present { // someone took this person off by hand; the camera does not undo that
+						r.Status = "removed"
+					} else if m.At < r.At { // a phone that was offline saw them earlier
+						tx.Exec(`UPDATE presence SET seen_at=?,device=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, rev, session, m.Person)
+					}
+				}
+			}
+			out = append(out, r)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (s *Store) SetPresent(session, person, by string, present bool) error {
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		var n int
+		tx.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions WHERE id=? AND deleted=0)+(SELECT COUNT(*) FROM people WHERE id=? AND deleted=0)`, session, person).Scan(&n)
+		if n != 2 {
+			return errors.New("not found")
+		}
+		_, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,?,?,?,1,?)
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,rev=excluded.rev`,
+			session, person, present, s.now().UnixMilli(), by, rev)
+		return err
+	})
+}
+
+func (s *Store) Marks(session string, since int64) ([]Mark, error) {
+	rows, err := s.db.Query(`SELECT session_id,person_id,present,seen_at,device,manual,rev FROM presence WHERE session_id=? AND rev>? ORDER BY seen_at`, session, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Mark{}
+	for rows.Next() {
+		var m Mark
+		if err := rows.Scan(&m.Session, &m.Person, &m.Present, &m.At, &m.Device, &m.Manual, &m.Rev); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// EndInitialIfDue ends the initial scan once its first session is over.
+func (s *Store) EndInitialIfDue() {
+	if s.meta("initial") != "1" {
+		return
+	}
+	from := s.meta("initial_from")
+	l, _ := scanSessions(s.db, `WHERE s.deleted=0 AND s.id NOT IN (SELECT value FROM json_each(?)) ORDER BY s.date,s.end_min`, orEmpty(from))
+	n := s.now()
+	for _, x := range l {
+		d, err := time.ParseInLocation("2006-01-02", x.Date, time.Local)
+		if err != nil || x.Count == 0 {
+			continue
+		}
+		if x.Closed || n.After(d.Add(time.Duration(x.End)*time.Minute)) {
+			s.SetInitial(false)
+			s.Log("Initial scan finished. New people now go to the New page.")
+			return
+		}
+	}
+}
+
+func orEmpty(j string) string {
+	if j == "" {
+		return "[]"
+	}
+	return j
+}
+
+func (s *Store) SetInitial(on bool) error {
+	return s.write(func(tx *sql.Tx, rev int64) error {
+		v := "0"
+		if on {
+			v = "1"
+			// Sessions before this point must not end the new initial scan.
+			if _, err := tx.Exec(`INSERT INTO meta(key,value) SELECT 'initial_from',IFNULL(json_group_array(id),'[]') FROM sessions WHERE true ON CONFLICT(key) DO UPDATE SET value=excluded.value`); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(`INSERT INTO meta(key,value) VALUES('initial',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, v)
+		return err
+	})
+}

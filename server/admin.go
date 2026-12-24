@@ -1,0 +1,400 @@
+package main
+
+import (
+	"bytes"
+	"crypto/subtle"
+	"embed"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
+)
+
+//go:embed web
+var web embed.FS
+
+// Admin serves the window on this PC only. Every call needs the token the window
+// was opened with, so other programs' web pages cannot reach it.
+type Admin struct {
+	*Server
+	token string
+	sys   System
+}
+
+// System is what the window needs from Windows.
+type System interface {
+	Open(path string) error
+	Reveal(path string) error
+	Autostart() bool
+	SetAutostart(on bool) error
+	AllowFirewall(port int) error
+}
+
+func lanIPs() []string {
+	type c struct {
+		ip    string
+		score int
+	}
+	l := []c{}
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		n := strings.ToLower(i.Name)
+		score := 0
+		for _, v := range []string{"virtual", "vethernet", "vmware", "docker", "wsl", "vpn", "tailscale", "bluetooth"} {
+			if strings.Contains(n, v) {
+				score = 1
+			}
+		}
+		as, _ := i.Addrs()
+		for _, a := range as {
+			if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
+				l = append(l, c{p.IP.String(), score})
+			}
+		}
+	}
+	sort.SliceStable(l, func(a, b int) bool { return l[a].score < l[b].score })
+	out := []string{}
+	for _, x := range l {
+		out = append(out, x.ip)
+	}
+	return out
+}
+
+func (a *Admin) Handler() http.Handler {
+	m := http.NewServeMux()
+	page := func(name, typ string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			b, _ := web.ReadFile("web/" + name)
+			w.Header().Set("Content-Type", typ)
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+			w.Write(b)
+		}
+	}
+	m.HandleFunc("GET /{$}", page("index.html", "text/html; charset=utf-8"))
+	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
+	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
+	m.HandleFunc("GET /logo.jpg", page("logo.jpg", "image/jpeg"))
+
+	do := func(path string, fn func(w http.ResponseWriter, r *http.Request)) {
+		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(a.token)) != 1 {
+				fail(w, 403, errors.New("open Attendance Server from its icon"))
+				return
+			}
+			fn(w, r)
+		})
+	}
+	done := func(w http.ResponseWriter, err error) {
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		reply(w, 200, map[string]bool{"ok": true})
+	}
+	do("GET /a/state", a.state)
+	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
+		ips := lanIPs()
+		code, until := a.pair.New()
+		q := url.Values{"h": {strings.Join(ips, ",")}, "p": {strconv.Itoa(a.port)}, "f": {a.fp}, "c": {strings.ReplaceAll(code, "-", "")}}
+		png, err := qrcode.Encode("attend://pair?"+q.Encode(), qrcode.Medium, 520)
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, map[string]any{"code": code, "until": until.UnixMilli(), "qr": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), "ips": ips, "port": a.port})
+	})
+	do("POST /a/pair/cancel", func(w http.ResponseWriter, r *http.Request) { a.pair.Cancel(); done(w, nil) })
+	do("POST /a/unpair", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ ID string }
+		if body(w, r, &q) {
+			done(w, a.Unpair(q.ID))
+		}
+	})
+	do("POST /a/move", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			IDs    []string
+			Status string
+		}
+		if body(w, r, &q) {
+			err := a.st.SetStatus(q.IDs, q.Status)
+			if err == nil {
+				page := map[string]string{"regular": "Regular", "new": "New"}[q.Status]
+				a.st.Log("Moved %d to %s", len(q.IDs), page)
+			}
+			done(w, err)
+		}
+	})
+	do("POST /a/person", func(w http.ResponseWriter, r *http.Request) {
+		var p Person
+		if body(w, r, &p) {
+			done(w, a.st.EditPerson(p))
+		}
+	})
+	do("POST /a/person/remove", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ ID string }
+		if body(w, r, &q) {
+			err := a.st.RemovePerson(q.ID)
+			if err == nil {
+				a.st.Log("Removed one person and their face data")
+			}
+			done(w, err)
+		}
+	})
+	do("GET /a/photo", a.photo)
+	do("GET /a/duplicates", func(w http.ResponseWriter, r *http.Request) {
+		l, err := a.st.Duplicates()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, l)
+	})
+	do("POST /a/merge", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Keep, Drop string }
+		if body(w, r, &q) {
+			err := a.st.MergePeople(q.Keep, q.Drop)
+			if err == nil {
+				a.st.Log("Merged two entries of the same person")
+			}
+			done(w, err)
+		}
+	})
+	do("GET /a/marks", func(w http.ResponseWriter, r *http.Request) {
+		l, err := a.st.Marks(r.URL.Query().Get("session"), 0)
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, l)
+	})
+	do("POST /a/mark", func(w http.ResponseWriter, r *http.Request) {
+		var q Mark
+		if body(w, r, &q) {
+			done(w, a.st.SetPresent(q.Session, q.Person, "this PC", q.Present))
+		}
+	})
+	do("POST /a/session/close", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			ID     string
+			Closed bool
+		}
+		if body(w, r, &q) {
+			err := a.st.CloseSession(q.ID, q.Closed)
+			a.st.EndInitialIfDue()
+			done(w, err)
+		}
+	})
+	do("POST /a/session/delete", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ ID string }
+		if body(w, r, &q) {
+			err := a.st.DeleteSession(q.ID)
+			if err == nil {
+				a.st.Log("Deleted one session")
+			}
+			done(w, err)
+		}
+	})
+	do("POST /a/initial/end", func(w http.ResponseWriter, r *http.Request) {
+		err := a.st.SetInitial(false)
+		if err == nil {
+			a.st.Log("Initial scan finished. New people now go to the New page.")
+		}
+		done(w, err)
+	})
+	do("POST /a/startover", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Keep    bool
+			Confirm string
+		}
+		if !body(w, r, &q) {
+			return
+		}
+		if !q.Keep && q.Confirm != "ERASE" {
+			fail(w, 400, errors.New("type ERASE to confirm"))
+			return
+		}
+		err := a.st.StartOver(q.Keep)
+		if err == nil {
+			a.st.Log("Started over. The initial scan is open.")
+		}
+		done(w, err)
+	})
+	do("POST /a/compact", func(w http.ResponseWriter, r *http.Request) {
+		b, n, err := a.st.Compact()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		a.st.Log("Database compacted")
+		reply(w, 200, map[string]int64{"before": b, "after": n})
+	})
+	do("POST /a/check", func(w http.ResponseWriter, r *http.Request) {
+		a.st.mu.Lock()
+		err := a.st.check()
+		a.st.mu.Unlock()
+		done(w, err)
+	})
+	do("POST /a/clean", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			CleanPlan
+			Run bool
+		}
+		if !body(w, r, &q) {
+			return
+		}
+		c, err := a.st.Clean(q.CleanPlan, q.Run)
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		if q.Run {
+			a.st.Log("Cleanup finished")
+		}
+		reply(w, 200, c)
+	})
+	do("POST /a/backup", func(w http.ResponseWriter, r *http.Request) {
+		b, err := a.st.Backup("manual")
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		a.st.Log("Backup made")
+		reply(w, 200, b)
+	})
+	do("POST /a/restore", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Name string }
+		if body(w, r, &q) {
+			err := a.st.Restore(q.Name)
+			if err == nil {
+				a.st.Log("Restored a backup")
+			}
+			done(w, err)
+		}
+	})
+	do("POST /a/export", a.saveExport)
+	do("POST /a/settings", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Name       string
+			AutoMonths int
+			Autostart  bool
+		}
+		if !body(w, r, &q) {
+			return
+		}
+		n := strings.TrimSpace(q.Name)
+		if n == "" || len([]rune(n)) > 40 || q.AutoMonths < 0 || (q.AutoMonths > 0 && q.AutoMonths < 3) {
+			fail(w, 400, errors.New("enter a name of up to 40 characters"))
+			return
+		}
+		a.st.setMeta("name", n)
+		a.st.setMeta("auto_months", strconv.Itoa(q.AutoMonths))
+		done(w, a.sys.SetAutostart(q.Autostart))
+	})
+	do("POST /a/open", func(w http.ResponseWriter, r *http.Request) {
+		os.MkdirAll(a.st.backupDir(), 0o700)
+		done(w, a.sys.Open(a.st.backupDir()))
+	})
+	do("POST /a/firewall", func(w http.ResponseWriter, r *http.Request) { done(w, a.sys.AllowFirewall(a.port)) })
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Only the loopback name, so a web page cannot point its own domain here.
+		if h, _, _ := net.SplitHostPort(r.Host); h != "127.0.0.1" {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		m.ServeHTTP(w, r)
+	})
+}
+
+func (a *Admin) state(w http.ResponseWriter, r *http.Request) {
+	a.st.mu.Lock()
+	people, err := a.st.People(0, false)
+	if err != nil {
+		a.st.mu.Unlock()
+		fail(w, 500, err)
+		return
+	}
+	for i := range people {
+		people[i].Faces = nil
+	}
+	sessions, _ := a.st.Sessions(100)
+	type entry struct {
+		At   int64  `json:"at"`
+		Text string `json:"text"`
+	}
+	logs := []entry{}
+	if rows, err := a.st.db.Query(`SELECT at,text FROM log ORDER BY id DESC LIMIT 40`); err == nil {
+		for rows.Next() {
+			var e entry
+			rows.Scan(&e.At, &e.Text)
+			logs = append(logs, e)
+		}
+		rows.Close()
+	}
+	months, _ := strconv.Atoi(a.st.meta("auto_months"))
+	res := map[string]any{"name": a.Name(), "initial": a.st.meta("initial") == "1", "people": people, "sessions": sessions, "log": logs,
+		"rev": a.st.rev, "size": a.st.size(), "autoMonths": months}
+	a.st.mu.Unlock()
+	res["devices"], res["backups"], res["ips"], res["port"] = a.Devices(), a.st.Backups(), lanIPs(), a.port
+	res["pairing"], res["autostart"], res["version"], res["now"] = a.pair.Active(), a.sys.Autostart(), a.version, time.Now().UnixMilli()
+	reply(w, 200, res)
+}
+
+func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Month string }
+	if !body(w, r, &q) {
+		return
+	}
+	f, err := a.st.Workbook(q.Month)
+	if err != nil {
+		fail(w, 400, err)
+		return
+	}
+	defer f.Close()
+	var buf bytes.Buffer
+	if err = f.Write(&buf); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, "Downloads")
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		dir = home
+	}
+	for i := 1; ; i++ {
+		name := "Attendance " + q.Month + ".xlsx"
+		if i > 1 {
+			name = fmt.Sprintf("Attendance %s (%d).xlsx", q.Month, i)
+		}
+		p := filepath.Join(dir, name)
+		out, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if errors.Is(err, os.ErrExist) && i < 200 {
+			continue
+		}
+		if err == nil {
+			_, err = out.Write(buf.Bytes())
+			out.Close()
+		}
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		a.sys.Reveal(p)
+		reply(w, 200, map[string]string{"file": name})
+		return
+	}
+}

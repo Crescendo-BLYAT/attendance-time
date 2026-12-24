@@ -1,0 +1,196 @@
+//go:build windows
+
+package main
+
+import (
+	_ "embed"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"runtime"
+	"syscall"
+	"unsafe"
+
+	"fyne.io/systray"
+	webview2 "github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+//go:embed build/icon.ico
+var icon []byte
+
+const (
+	title  = "Attendance Server"
+	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
+)
+
+var (
+	user32       = windows.NewLazySystemDLL("user32.dll")
+	findWindow   = user32.NewProc("FindWindowW")
+	showWindow   = user32.NewProc("ShowWindow")
+	foreground   = user32.NewProc("SetForegroundWindow")
+	setWndProc   = user32.NewProc("SetWindowLongPtrW")
+	callWndProc  = user32.NewProc("CallWindowProcW")
+	shell32      = windows.NewLazySystemDLL("shell32.dll")
+	shellExecute = shell32.NewProc("ShellExecuteW")
+)
+
+type system struct{}
+
+func shell(verb, file, args string) error {
+	v, _ := windows.UTF16PtrFromString(verb)
+	f, _ := windows.UTF16PtrFromString(file)
+	a, _ := windows.UTF16PtrFromString(args)
+	r, _, _ := shellExecute.Call(0, uintptr(unsafe.Pointer(v)), uintptr(unsafe.Pointer(f)), uintptr(unsafe.Pointer(a)), 0, 1)
+	if r <= 32 {
+		return fmt.Errorf("Windows did not allow that (code %d)", r)
+	}
+	return nil
+}
+
+func (system) Open(p string) error   { return shell("open", p, "") }
+func (system) Reveal(p string) error { return shell("open", "explorer.exe", `/select,"`+p+`"`) }
+
+func (system) Autostart() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	_, _, err = k.GetStringValue(title)
+	return err == nil
+}
+
+func (system) SetAutostart(on bool) error {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if !on {
+		if err = k.DeleteValue(title); err == registry.ErrNotExist {
+			err = nil
+		}
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return k.SetStringValue(title, `"`+exe+`" -hidden`)
+}
+
+// AllowFirewall asks Windows for permission, then lets phones on private
+// networks reach this program only.
+func (system) AllowFirewall(port int) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	rule := func(proto string, p int) string {
+		return fmt.Sprintf(`netsh advfirewall firewall add rule name="%s" dir=in action=allow program="%s" protocol=%s localport=%d profile=private`, title, exe, proto, p)
+	}
+	return shell("runas", "cmd.exe", fmt.Sprintf(`/c netsh advfirewall firewall delete rule name="%s" & %s & %s`, title, rule("TCP", port), rule("UDP", findPort)))
+}
+
+func hwnd() uintptr {
+	t, _ := windows.UTF16PtrFromString(title)
+	h, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(t)))
+	return h
+}
+
+func bringUp(h uintptr) {
+	showWindow.Call(h, 9) // SW_RESTORE also shows a hidden window
+	foreground.Call(h)
+}
+
+// firstCopy lets one copy run; a second start just shows the first one's window.
+func firstCopy() bool {
+	n, _ := windows.UTF16PtrFromString(`Local\AttendanceServer`)
+	_, err := windows.CreateMutex(nil, false, n)
+	if err == windows.ERROR_ALREADY_EXISTS {
+		if h := hwnd(); h != 0 {
+			bringUp(h)
+		}
+		return false
+	}
+	return true
+}
+
+func fatal(msg string, err error) {
+	log.Print(msg, " ", err)
+	m, _ := windows.UTF16PtrFromString(msg + "\n\n" + err.Error())
+	t, _ := windows.UTF16PtrFromString(title)
+	windows.MessageBox(0, m, t, windows.MB_ICONERROR)
+	os.Exit(1)
+}
+
+// runWindow shows the page in a normal window. Closing it leaves the server in
+// the tray, so phones keep counting; Quit in the tray menu stops it.
+func runWindow(page, profile string, hidden bool) {
+	runtime.LockOSThread()
+	w := webview2.NewWithOptions(webview2.WebViewOptions{DataPath: profile, AutoFocus: true,
+		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: 1}})
+	show := func() {}
+	quit := make(chan struct{})
+	if w == nil {
+		// Old PCs without the WebView2 part of Edge use the default browser.
+		show = func() { exec.Command("rundll32", "url.dll,FileProtocolHandler", page).Start() }
+	} else {
+		w.SetSize(900, 600, webview2.HintMin)
+		h := uintptr(w.Window())
+		var old uintptr
+		closing := false
+		cb := syscall.NewCallback(func(hw, msg, wp, lp uintptr) uintptr {
+			if msg == 0x0010 && !closing { // WM_CLOSE
+				showWindow.Call(hw, 0)
+				return 0
+			}
+			r, _, _ := callWndProc.Call(old, hw, msg, wp, lp)
+			return r
+		})
+		old, _, _ = setWndProc.Call(h, ^uintptr(3), cb) // GWLP_WNDPROC = -4
+		show = func() { bringUp(h) }
+		go func() {
+			<-quit
+			w.Dispatch(func() { closing = true; w.Terminate() })
+		}()
+		w.Navigate(page)
+		if hidden {
+			showWindow.Call(h, 0)
+		}
+	}
+	go func() {
+		runtime.LockOSThread()
+		systray.Run(func() {
+			systray.SetIcon(icon)
+			systray.SetTooltip(title + " is running")
+			systray.SetOnTapped(func() { show() })
+			open := systray.AddMenuItem("Open", "")
+			systray.AddSeparator()
+			stop := systray.AddMenuItem("Quit (phones stop syncing)", "")
+			go func() {
+				for {
+					select {
+					case <-open.ClickedCh:
+						show()
+					case <-stop.ClickedCh:
+						close(quit)
+						systray.Quit()
+						return
+					}
+				}
+			}()
+		}, nil)
+	}()
+	if w == nil {
+		if !hidden {
+			show()
+		}
+		<-quit
+		return
+	}
+	w.Run()
+}

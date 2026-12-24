@@ -1,0 +1,174 @@
+// Attendance Server keeps the shared people and attendance for every paired phone.
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"log"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+var version = "1.0.0"
+
+const (
+	defaultPort = 8787
+	findPort    = 8788
+)
+
+func hostName() string {
+	h, _ := os.Hostname()
+	if h == "" {
+		h = "Attendance Server"
+	}
+	return h
+}
+
+// loadCert makes this server's own certificate on first run. Phones remember its
+// fingerprint when they pair and refuse anything else.
+func loadCert(dir string) (tls.Certificate, string, error) {
+	cp, kp := filepath.Join(dir, "server.crt"), filepath.Join(dir, "server.key")
+	c, err := tls.LoadX509KeyPair(cp, kp)
+	if err != nil {
+		if _, e := os.Stat(kp); e == nil {
+			return c, "", fmt.Errorf("the server key could not be read: %w", err)
+		}
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return c, "", err
+		}
+		n, _ := rand.Int(rand.Reader, big.NewInt(1<<62))
+		t := &x509.Certificate{SerialNumber: n, Subject: pkix.Name{CommonName: "attendance-server"}, NotBefore: time.Now().AddDate(0, 0, -2), NotAfter: time.Now().AddDate(30, 0, 0),
+			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, DNSNames: []string{"attendance-server"}}
+		der, err := x509.CreateCertificate(rand.Reader, t, t, &key.PublicKey, key)
+		if err != nil {
+			return c, "", err
+		}
+		kb, _ := x509.MarshalPKCS8PrivateKey(key)
+		if err := os.WriteFile(kp, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
+			return c, "", err
+		}
+		if err := os.WriteFile(cp, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+			return c, "", err
+		}
+		if c, err = tls.LoadX509KeyPair(cp, kp); err != nil {
+			return c, "", err
+		}
+	}
+	h := sha256.Sum256(c.Certificate[0])
+	return c, hex.EncodeToString(h[:]), nil
+}
+
+// answerFind lets phones locate the PC again after the router gives it a new address.
+func (s *Server) answerFind() {
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{Port: findPort})
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	b := make([]byte, 256)
+	for {
+		n, from, err := c.ReadFromUDP(b)
+		if err != nil {
+			time.Sleep(time.Second)
+			continue
+		}
+		if q := string(b[:n]); q == "ATTEND? *" && s.pair.Active() || q == "ATTEND? "+s.ID() {
+			r, _ := json.Marshal(map[string]any{"id": s.ID(), "port": s.port, "name": s.Name()})
+			c.WriteToUDP(r, from)
+		}
+	}
+}
+
+func dataDir() string {
+	d, err := os.UserConfigDir()
+	if v := os.Getenv("LOCALAPPDATA"); v != "" {
+		d, err = v, nil
+	}
+	if err != nil {
+		d = "."
+	}
+	return filepath.Join(d, "Attendance Server")
+}
+
+func main() {
+	dir := flag.String("data", dataDir(), "where the database lives")
+	port := flag.Int("port", defaultPort, "port the phones use")
+	admin := flag.String("admin", "127.0.0.1:0", "address of the window's own page")
+	headless := flag.Bool("headless", false, "run without a window and print the page address")
+	hidden := flag.Bool("hidden", false, "start in the tray")
+	flag.Parse()
+
+	if !*headless && !firstCopy() {
+		return
+	}
+	if err := os.MkdirAll(*dir, 0o700); err != nil {
+		fatal("The data folder could not be made.", err)
+	}
+	if f, err := os.OpenFile(filepath.Join(*dir, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil && !*headless {
+		log.SetOutput(f)
+	}
+	cert, fp, err := loadCert(*dir)
+	if err != nil {
+		fatal("The server certificate could not be loaded.", err)
+	}
+	st, err := OpenStore(filepath.Join(*dir, "attendance.db"))
+	if err != nil {
+		fatal("The database could not be opened.", err)
+	}
+	s := &Server{st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
+
+	l, err := net.Listen("tcp4", fmt.Sprintf(":%d", *port))
+	if err != nil {
+		fatal(fmt.Sprintf("Port %d is already used by another program.", *port), err)
+	}
+	phones := &http.Server{Handler: s.PhoneHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, ErrorLog: log.New(quiet{}, "", 0)}
+	go phones.Serve(tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}))
+	go s.answerFind()
+	go func() {
+		for {
+			st.EndInitialIfDue()
+			st.Daily()
+			time.Sleep(30 * time.Second)
+		}
+	}()
+
+	al, err := net.Listen("tcp4", *admin)
+	if err != nil {
+		fatal("The window could not be opened.", err)
+	}
+	a := &Admin{Server: s, token: newID() + newID(), sys: system{}}
+	go http.Serve(al, a.Handler())
+	page := "http://" + al.Addr().String() + "/#" + a.token
+	if *headless {
+		fmt.Println(page)
+		select {}
+	}
+	runWindow(page, filepath.Join(*dir, "window"), *hidden)
+	st.Close()
+}
+
+// quiet drops TLS noise from port scanners.
+type quiet struct{}
+
+func (quiet) Write(b []byte) (int, error) {
+	if !strings.Contains(string(b), "TLS handshake") {
+		log.Print(string(b))
+	}
+	return len(b), nil
+}

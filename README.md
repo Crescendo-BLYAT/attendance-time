@@ -1,0 +1,94 @@
+# Attendance Time
+
+Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A Windows PC on the same network keeps the shared list, so nobody is counted twice.
+
+| Part | What it is |
+| --- | --- |
+| `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
+| `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite) |
+
+## Set up
+
+1. **PC:** open `AttendanceServer.exe`. When Windows asks about the network, allow **private networks**.
+2. **Phone:** install the APK and open Attendance Time.
+3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
+4. **Count:** on the phone set the date, time and room, then **Start counting**.
+
+The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
+
+Closing the PC window leaves the server running in the tray. Use **Quit** in the tray menu to stop it.
+
+## How counting works
+
+- Phones that start in the same time frame join the same session. Someone already counted by one phone is skipped by the rest.
+- A name needs two matching looks. A face the app is unsure about is left alone.
+- A face nobody has registered is added as `Unknown-1`, `Unknown-2` and so on, with a photo from the counting. The person has to face the camera. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
+- If you type a name that already exists, the app asks whether it is the same person and can join the two.
+- If the Wi-Fi drops, the phone keeps counting and sends the results later.
+- Gender is a guess from the photo to save typing. Check it.
+
+## Regular and New
+
+The first count is the **initial scan**. Everyone added during it goes to **Regular**. It ends by itself after the first session, or from **Maintenance** on the PC. People added later go to **New** until you move them to Regular in **People** on the PC.
+
+**Start over** in Maintenance opens the initial scan again. You can keep everyone or erase everything. A backup is made first.
+
+## The Excel file
+
+One file per month, saved from the phone or the PC. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+
+## Looking after the database
+
+In **Maintenance** on the PC:
+
+- **Compact** checks the database and frees unused space.
+- **Cleanup** shows what it would delete before you confirm: old attendance, empty sessions, leftovers of removed people, unused phones and old activity.
+- **Backups** are made every day and the last 14 are kept. Backups you make by hand stay until you delete them.
+
+Data is kept in `%LOCALAPPDATA%\Attendance Server`.
+
+## Privacy and security
+
+- Photos and face data stay on your PC and the paired phones. Nothing goes to the internet.
+- Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
+- Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.
+- The database on the PC is **not** encrypted. Use a password on the Windows account, and BitLocker if you can.
+- Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
+- Face data is sensitive personal data in many countries. Tell people you use it and check the rules where you are.
+
+## Build
+
+Android (JDK 17 or newer and the Android SDK):
+
+```sh
+cd android
+./gradlew :app:assembleDebug
+```
+
+For a signed release, add `android/signing.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run `:app:assembleRelease`.
+
+Windows server (Go 1.24 or newer, from any system):
+
+```sh
+cd server
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o AttendanceServer.exe .
+```
+
+Tests:
+
+```sh
+cd server && go test ./...
+cd android && ./gradlew :app:testDebugUnitTest
+```
+
+`EndToEndTest` runs two phones against the real server. It is skipped unless `ATT_SERVER` (a server built for your computer) and `ATT_FACES` (a folder of `person_shot.jpg` photos) are set.
+
+## Models
+
+| File | Source | License |
+| --- | --- | --- |
+| `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
+| `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
+| `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
+
+The code is under the [Apache 2.0 license](LICENSE).

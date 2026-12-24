@@ -1,0 +1,145 @@
+package com.attendancetime.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.URI
+import java.net.URL
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+
+data class Person(val id: String, val name: String, val birthday: String, val gender: String, val status: String, val faces: List<FloatArray>, val hasPhoto: Boolean = false) {
+    /** Added by the camera and not named yet. */
+    val unknown get() = name.startsWith("Unknown") && name.drop(7).all { it == '-' || it.isDigit() }
+}
+data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int)
+data class Mark(val person: String, val present: Boolean, val at: Long, val device: String, val manual: Boolean)
+data class Link(val host: String, val port: Int, val print: String, val token: String, val phone: String, val server: String)
+
+class ServerError(val code: Int, message: String, val body: JSONObject) : IOException(message)
+
+fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+/** What the QR code on the PC holds. */
+data class PairCode(val hosts: List<String>, val port: Int, val print: String?, val code: String) {
+    companion object {
+        fun read(text: String): PairCode? = runCatching {
+            val u = URI(text)
+            if (u.scheme != "attend" || u.host != "pair") return null
+            val q = u.rawQuery.split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+            PairCode(q["h"]!!.split(',').filter { it.isNotBlank() }, q["p"]!!.toInt(), q["f"]!!.also { require(it.length == 64) }, q["c"]!!)
+        }.getOrNull()
+    }
+}
+
+/** Talks to one server and accepts only the certificate it was paired with. */
+class Api(private val host: String, private val port: Int, private val print: String?, private val token: String?) {
+    var seenPrint: String? = null
+        private set
+
+    private val ssl = SSLContext.getInstance("TLS").apply {
+        init(null, arrayOf(object : X509TrustManager {
+            override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = throw CertificateException()
+            override fun checkServerTrusted(c: Array<X509Certificate>, a: String) {
+                val p = hex(MessageDigest.getInstance("SHA-256").digest(c[0].encoded))
+                if (print != null && p != print) throw CertificateException("not the paired server")
+                seenPrint = p // without a print (typed code) the pairing proof below checks it
+            }
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }), SecureRandom())
+    }.socketFactory
+
+    private fun open(path: String, data: JSONObject?, readMs: Int): HttpsURLConnection {
+        val c = URL("https", host, port, path).openConnection(java.net.Proxy.NO_PROXY) as HttpsURLConnection
+        c.sslSocketFactory = ssl
+        c.setHostnameVerifier { _, _ -> true } // the certificate itself is checked above
+        c.connectTimeout = 3000
+        c.readTimeout = readMs
+        c.instanceFollowRedirects = false
+        if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+        if (data != null) {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.outputStream.use { it.write(data.toString().toByteArray()) }
+        }
+        return c
+    }
+
+    fun bytes(path: String, data: JSONObject? = null, readMs: Int = 15000): ByteArray {
+        val c = open(path, data, readMs)
+        val code = c.responseCode
+        if (code != 200) {
+            val j = runCatching { JSONObject(c.errorStream.use { it.readBytes() }.decodeToString()) }.getOrDefault(JSONObject())
+            throw ServerError(code, j.optString("error").ifEmpty { "The server answered with error $code" }, j)
+        }
+        return c.inputStream.use { it.readBytes() }
+    }
+
+    fun json(path: String, data: JSONObject? = null, readMs: Int = 15000) = JSONObject(bytes(path, data, readMs).decodeToString())
+
+    companion object {
+        private fun proof(code: String, who: String, nonce: String, print: String): String =
+            hex(Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(code.toByteArray(), "HmacSHA256")); doFinal("$who|$nonce|$print".toByteArray()) })
+
+        fun cleanCode(s: String) = s.uppercase().filter { it.isLetterOrDigit() }.replace('O', '8').replace('I', '9').replace('0', '8').replace('1', '9')
+
+        /** Both sides prove they know the code on the PC's screen, tied to this exact certificate. */
+        fun pair(p: PairCode, phone: String): Link {
+            var last: IOException = IOException("Cannot reach the PC. Check that both are on the same Wi-Fi.")
+            for (h in p.hosts) {
+                try {
+                    val api = Api(h, p.port, p.print, null)
+                    // First contact only reads the certificate; nothing secret is sent yet.
+                    try { api.json("/v1/sync") } catch (_: ServerError) {}
+                    val print = p.print ?: api.seenPrint ?: continue
+                    val nonce = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
+                    val r = Api(h, p.port, print, null).json("/v1/pair", JSONObject().put("nonce", nonce).put("proof", proof(p.code, "phone", nonce, print)).put("name", phone))
+                    if (r.getString("proof") != proof(p.code, "server", nonce, print)) throw IOException("That is not the PC showing the code.")
+                    return Link(h, p.port, print, r.getString("token"), r.getString("deviceName"), r.getString("serverName"))
+                } catch (e: ServerError) { throw e } catch (e: IOException) { if (e.message?.startsWith("That is not") == true) throw e; last = IOException("Cannot reach the PC. Check that both are on the same Wi-Fi.", e) }
+            }
+            throw last
+        }
+
+        /** Asks the network where the server is. id "*" finds any PC that is showing a pairing code. */
+        fun find(id: String, ms: Int = 1500): Pair<String, Int>? = runCatching {
+            DatagramSocket().use { s ->
+                s.broadcast = true
+                val q = "ATTEND? $id".toByteArray()
+                val to = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast } + InetAddress.getByName("255.255.255.255")
+                for (a in to.distinct()) runCatching { s.send(DatagramPacket(q, q.size, a, 8788)) }
+                val until = System.nanoTime() + ms * 1_000_000L
+                while (true) {
+                    val left = ((until - System.nanoTime()) / 1_000_000L).toInt()
+                    if (left <= 0) return null
+                    s.soTimeout = left
+                    val b = DatagramPacket(ByteArray(512), 512)
+                    s.receive(b)
+                    val j = JSONObject(String(b.data, 0, b.length))
+                    if (id == "*" || j.getString("id") == id) return b.address.hostAddress!! to j.getInt("port")
+                }
+                @Suppress("UNREACHABLE_CODE") null
+            }
+        }.getOrNull()
+    }
+}
+
+fun JSONObject.person() = Person(getString("id"), getString("name"), optString("birthday"), optString("gender"), getString("status"),
+    optJSONArray("faces")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } } ?: emptyList(), optBoolean("hasPhoto"))
+fun JSONObject.session() = Session(getString("id"), getString("date"), getInt("start"), getInt("end"), optString("room"), optBoolean("closed"), optInt("count"))
+fun JSONObject.mark() = Mark(getString("person"), getBoolean("present"), getLong("at"), optString("device"), optBoolean("manual"))
+fun JSONArray.floats() = FloatArray(length()) { getDouble(it).toFloat() }
+fun FloatArray.json() = JSONArray().also { a -> forEach { a.put(it.toDouble()) } }
+inline fun <T> JSONArray.map(f: JSONObject.() -> T): List<T> = List(length()) { getJSONObject(it).f() }

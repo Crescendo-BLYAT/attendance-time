@@ -1,0 +1,114 @@
+package com.attendancetime.app
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.crypto.spec.SecretKeySpec
+
+/** Opens every page in light and dark. With ATT_SHOTS set to a folder it also saves pictures of them. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi", application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreensTest(private val dark: Boolean) {
+    companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}") fun modes() = listOf(false, true) }
+
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val photo: File? = System.getenv("ATT_FACES")?.let { File(it, "05_0.jpg") }?.takeIf { it.exists() }
+    private val today = LocalDate.now()
+
+    private fun repo(): Repo {
+        val ctx = RuntimeEnvironment.getApplication()
+        val names = "Aisha Rahman,Andi Pratama,Bea Santos,Carlo Reyes,Dewi Lestari,Elena Cruz,Farid Hakim,Grace Tan,Hana Kim,Ivan Mendoza,Joy Navarro,Kevin Lim".split(',')
+        val people = names.mapIndexed { i, n -> Person("p$i", n, "1998-05-14", if (i % 2 == 0) "female" else "male", "regular", emptyList(), true) } + (1..2).map { Person("u$it", "Unknown-$it", "", "male", "new", emptyList(), true) }
+        val at = today.atTime(8, 5).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val x = Session("s", today.toString(), 0, 1439, "Main room", false, 12)
+        val marks = people.filterIndexed { i, _ -> i != 4 && i != 9 }.mapIndexed { i, p -> p.id to Mark(p.id, true, at + i * 97_000, if (i % 3 == 0) "Phone 2" else "Phone 1", false) }.toMap()
+        return Repo(ctx, Vault(ctx.filesDir) { SecretKeySpec(ByteArray(32), "AES") }).apply {
+            fill(AppState(true, Link("192.168.1.20", 1, "0".repeat(64), "t", "Phone 1", "Front desk PC"), true, null, people, false, 3, 3,
+                (1..4L).map { x.copy(id = "o$it", date = today.minusDays(it).toString(), start = 480, end = 600, count = 14 - it.toInt()) }, x, marks), photo?.let { f -> people.associate { it.id to f.readBytes() } } ?: emptyMap())
+        }
+    }
+
+    private fun shot(name: String, dialog: Boolean = false) {
+        ui.waitForIdle()
+        val w = if (dialog) org.robolectric.shadows.ShadowDialog.getLatestDialog().window!! else ui.activity.window
+        val b = Bitmap.createBitmap(w.decorView.width, w.decorView.height, Bitmap.Config.ARGB_8888)
+        var done = false
+        android.view.PixelCopy.request(w, b, { done = true }, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        check(done)
+        System.getenv("ATT_SHOTS")?.let { d -> File(d).mkdirs(); File(d, "${if (dark) "dark" else "light"}-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    private fun open(page: String, repo: Repo = repo()): Repo {
+        val pic = photo?.let { BitmapFactory.decodeFile(it.path) } ?: Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.DKGRAY) }
+        val room = Bitmap.createScaledBitmap(pic, 960, 960, true).let { p -> Bitmap.createBitmap(960, 1280, Bitmap.Config.ARGB_8888).also { b -> android.graphics.Canvas(b).apply { drawColor(Color.rgb(120, 128, 138)); drawBitmap(p, 0f, 40f, null) } } }
+        val faces = Faces { File("src/main/assets/$it").readBytes() }
+        ui.setContent {
+            CompositionLocalProvider(LocalCamera provides { m, onFrame ->
+                Image(room.asImageBitmap(), null, m, contentScale = ContentScale.Crop)
+                LaunchedEffect(Unit) { withContext(Dispatchers.Default) { repeat(8) { onFrame(room.frame()); delay(20) } } }
+            }) { AppTheme(dark) { Root(repo, faces, page) } }
+        }
+        return repo
+    }
+
+    @Test fun home() {
+        open("home"); shot("home")
+        ui.onNodeWithText("Date").performClick(); shot("home-date")
+        ui.onNodeWithText("Date").performClick()
+        ui.onNode(hasContentDescription("Start time", substring = true)).performClick(); shot("home-time")
+        ui.onNode(hasContentDescription("Start time", substring = true)).performClick()
+        ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
+    }
+
+    @Test fun people() {
+        open("people"); shot("people")
+        ui.onAllNodesWithContentDescription("Photo of Unknown-1").onLast().performClick()
+        ui.waitUntil(5000) { photo == null || ui.onAllNodes(hasContentDescription("Photo of Unknown-1")).fetchSemanticsNodes().size > 1 }
+        shot("photo", true)
+    }
+
+    @Test fun result() { open("result"); shot("result") }
+    @Test fun edit() { open("edit:u1"); Thread.sleep(300); shot("edit") }
+    @Test fun export() { open("export"); shot("export") }
+    @Test fun server() { open("server"); shot("server") }
+
+    @Test fun pair() { open("home", repo().apply { fill(AppState(loaded = true), emptyMap()) }); shot("pair") }
+
+    @Test fun scan() {
+        assumeTrue(photo != null)
+        val r = open("scan")
+        ui.waitUntil(20000) { r.state.value.people.size > 14 }
+        Thread.sleep(500); shot("scan")
+    }
+
+    @Test fun add() { assumeTrue(photo != null); open("add"); Thread.sleep(3000); shot("add") }
+}
