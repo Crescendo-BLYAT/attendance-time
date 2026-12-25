@@ -1,2 +1,9 @@
-# Windows folder settings files, anywhere in the repo
+__pycache__/
+*.db
+.venv/
+.pytest_cache/
+
+# Windows and macOS folder files
 desktop.ini
+Thumbs.db
+.DS_Store
