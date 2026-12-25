@@ -282,7 +282,7 @@ class MainActivity : Activity() {
         }
         cover = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(bg)
-            addView(ImageView(context).apply { setImageResource(R.drawable.logo); clipToOutline = true; background = GradientDrawable().apply { cornerRadius = dp(40).toFloat() } }, LinearLayout.LayoutParams(dp(260), dp(260)))
+            addView(ImageView(context).apply { setImageResource(R.drawable.wall); clipToOutline = true; background = GradientDrawable().apply { cornerRadius = dp(40).toFloat() } }, LinearLayout.LayoutParams(dp(260), dp(260)))
             addView(title, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(28) })
             addView(words, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); leftMargin = dp(24); rightMargin = dp(24) })
             addView(button, LinearLayout.LayoutParams(dp(220), dp(54)).apply { topMargin = dp(26) })

@@ -80,7 +80,7 @@ const open = () => tabs.filter(([k]) => !S.helper || !serverOnly.includes(k));
 
 function drawNav() {
   const fresh = by('new').length + S.reviews;
-  $('#nav').innerHTML = '<img class="logo" src="logo.jpg" alt="Attendance Time">' + open().map(([k, t]) =>
+  $('#nav').innerHTML = '<img class="logo" src="wall.jpg" alt="Attendance Time">' + open().map(([k, t]) =>
     `<button data-go="${k}" ${view === k || view === 'group' && k === 'people' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
     (S.helper ? `<div class="foot"><b>${dot('on')} Connected to ${esc(S.name)}</b><br>You are ${esc(S.helper)}<br><button class="btn sm" data-do="disconnect" style="margin-top:10px">Disconnect</button></div>`
       : `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`);

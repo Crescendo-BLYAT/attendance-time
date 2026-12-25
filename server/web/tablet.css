@@ -3,6 +3,8 @@
 body{overflow:hidden}
 .app{height:100%}
 nav{overscroll-behavior:contain}
+/* The whole round wall in a rounded tile, as large as the menu under it leaves room for. */
+html[data-machine=tablet] nav .logo{width:100%;height:clamp(80px,calc(100vh - 580px),236px);margin:10px 0 8px;object-fit:contain;background:#000;border-radius:24px;-webkit-mask-image:none;mask-image:none}
 main{overscroll-behavior:contain}
 #bar,#dock{display:none}
 @media(orientation:landscape) and (max-width:1100px){nav,nav .logo{width:204px}nav .logo{height:200px}.split.people{grid-template-columns:300px minmax(0,1fr)}.split.today{grid-template-columns:minmax(0,1fr) 260px}.split.phones{grid-template-columns:minmax(0,1fr) 330px}.pic{width:150px;height:150px}}
@@ -12,7 +14,7 @@ main{overscroll-behavior:contain}
 @media(orientation:portrait){
   #nav{display:none}
   main{padding:0 24px 116px}
-  main:before{content:"";display:block;height:352px;margin:0 -24px;background:#000 url(logo.jpg) 50% -6px/380px no-repeat;-webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent)}
+  main:before{content:"";display:block;height:380px;margin:0 -24px;border-radius:0 0 32px 32px;background:#000 url(wall.jpg) center/contain no-repeat}
   main>div{padding-top:4px}
   #bar{display:flex;position:fixed;z-index:4;top:0;left:0;right:0;height:60px;align-items:center;justify-content:center;gap:10px;background:var(--bg);border-bottom:1px solid var(--line);font-size:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .15s}
   #bar.on{opacity:1}
@@ -54,5 +56,5 @@ main{overscroll-behavior:contain}
 }
 /* Upright but low, the wall on top takes less of the window. */
 @media(orientation:portrait) and (max-height:700px){
-  main:before{height:220px;background-size:240px;background-position:50% 0}
+  main:before{height:260px}
 }

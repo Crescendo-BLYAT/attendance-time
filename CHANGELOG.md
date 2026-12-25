@@ -2,7 +2,7 @@
 
 What changed in each version of Attendance Time. Add new changes under **Unreleased** as they are made. When a version is released, its section becomes the notes on the GitHub Releases page.
 
-## Unreleased
+## 1.10.0 - 2026-12-26
 
 - New **Rooms** page on the server: add, rename and delete rooms, each with an emoji, and set the date and time phones count in.
 - Phones only choose a room. They can no longer set the date or time, or type a room name.
@@ -12,6 +12,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 - Fixed: making the Windows window small no longer squeezes text or cuts off buttons. Un-maximising gives a roomy window that fits your screen's scaling, it cannot be dragged smaller than its pages can show, and the pages rearrange to fit.
 - The tablet apps fit small, narrow and freely resized windows, such as on Samsung DeX and in split screen.
 - The phone app works on Samsung DeX and in split screen: its window can be any shape, pages stay a tidy column in wide windows, the camera has its panel beside it, and resizing does not stop a count. A phone with the app full screen stays upright as before.
+- The whole neon sign shows on the phone, Windows and tablet: TIME is no longer washed out or cut off.
+- Windows and tablet: the round brick wall behind the sign is complete, in a tile with rounded corners.
 
 ## 1.9.3 - 2026-12-26
 

@@ -210,10 +210,10 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             // In a low window the logo is smaller, so what is under it still shows.
-            val logo = min(width, maxHeight * 0.6f / 1.025f)
+            val logo = min(width, maxHeight * 0.6f / 1.09f)
             // Tall status bars push the logo down so its name stays clear of them.
             val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
-            val hero = logo * 1.025f + drop
+            val hero = logo * 1.09f + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
                 Box(Modifier.fillMaxWidth().height(hero - 8.dp)) {
                     // The logo sinks and fades as the page scrolls up over it.
@@ -223,7 +223,8 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                         compositingStrategy = CompositingStrategy.Offscreen
                     }.drawWithContent {
                         drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.74f to Color.Black, 0.81f to Color.Black.copy(alpha = 0.85f), 0.9f to Color.Black.copy(alpha = 0.5f), 0.96f to Color.Black.copy(alpha = 0.15f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                        // The fade starts under TIME and its glow, so none of the sign is washed out.
+                        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), (drop - 8.dp + logo * 0.985f).toPx(), size.height), blendMode = BlendMode.DstIn)
                     }.clipToBounds().background(Color.Black)) {
                         Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.fillMaxWidth().wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop - 8.dp).size(logo * 1.092f), contentScale = ContentScale.Crop)
                     }

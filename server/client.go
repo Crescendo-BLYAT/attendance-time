@@ -386,6 +386,8 @@ func (c *Client) ownPage(w http.ResponseWriter, r *http.Request) {
 		name, typ = "pages.css", "text/css; charset=utf-8"
 	case "/logo.jpg":
 		name, typ = "logo.jpg", "image/jpeg"
+	case "/wall.jpg":
+		name, typ = "wall.jpg", "image/jpeg"
 	case "/inter.woff2":
 		name, typ = "inter.woff2", "font/woff2"
 	default:

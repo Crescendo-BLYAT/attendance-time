@@ -68,14 +68,15 @@ dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--qui
 html[data-machine=pc]{--space:min(60px,3.2vw)}
 html[data-machine=pc] .app{gap:12px;padding:var(--space)}
 html[data-machine=pc] nav{padding:0;width:236px}
-html[data-machine=pc] nav .logo{margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
+/* The whole sign always shows: it shrinks to leave room for the menu, and is never cropped. */
+html[data-machine=pc] nav .logo{height:clamp(104px,calc(100vh - 570px - 2 * var(--space)),236px);object-fit:contain;margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
 html[data-machine=pc] main{padding:0 0 0 12px}
 html[data-machine=pc] .head{padding-top:2px}
 html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
 html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 @media(max-width:1250px){
   html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:200px}
-  html[data-machine=pc] nav .logo{height:190px}
+  html[data-machine=pc] nav .logo{max-height:200px}
   html[data-machine=pc] .split.today{grid-template-columns:minmax(0,1fr) 250px}
   html[data-machine=pc] .split.people{grid-template-columns:290px minmax(0,1fr)}
   html[data-machine=pc] .split.phones{grid-template-columns:minmax(0,1fr) 320px}
@@ -86,10 +87,12 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
   html[data-machine=pc] .split.today,html[data-machine=pc] .split.people,html[data-machine=pc] .split.phones,html[data-machine=pc] .two{grid-template-columns:minmax(0,1fr)}
   html[data-machine=pc] .plist{max-height:340px}
 }
-@media(max-height:740px){html[data-machine=pc] nav .logo{height:150px;object-fit:contain}}
+/* A lower window has less space around, so the menu and the sign fit. */
+@media(max-height:900px){html[data-machine=pc]{--space:min(36px,3.2vw)}}
 @media(max-height:760px){
+  html[data-machine=pc]{--space:min(24px,3.2vw)}
   html[data-machine=pc] nav{gap:2px}
-  html[data-machine=pc] nav .logo{height:104px;margin-bottom:6px}
+  html[data-machine=pc] nav .logo{height:clamp(80px,calc(100vh - 440px - 2 * var(--space)),190px);margin-bottom:6px}
   html[data-machine=pc] nav button{height:40px}
   html[data-machine=pc] nav button svg{width:30px;height:30px;padding:6px}
   html[data-machine=pc] nav .foot{padding-top:6px}
@@ -130,7 +133,7 @@ label.row{flex-wrap:nowrap}
   html[data-machine=pc] .split.today,html[data-machine=pc] .split.people,html[data-machine=pc] .split.phones,html[data-machine=pc] .two{grid-template-columns:minmax(0,1fr)}
   html[data-machine=pc] .plist{max-height:340px}
   html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:172px}
-  html[data-machine=pc] nav .logo{height:150px;object-fit:contain}
+  html[data-machine=pc] nav .logo{max-height:150px}
   html[data-machine=pc] main{padding-left:0}
 }
 @media(max-width:620px){
