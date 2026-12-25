@@ -12,12 +12,20 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 | `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite) |
 | Apple version | An iPhone app is planned. It is not available yet |
 
+## What it looks like
+
+![The phone app in light and dark: home, settings and records, people, and the result of a count](docs/phone.png)
+
+The phone follows its own light or dark setting. The people shown are made up.
+
 ## Set up
 
 1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.0.1.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
-4. **Count:** on the phone set the date, time and room, then **Start counting**.
+4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
+
+Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. The menu at the top opens **Add a person**, **Export to Excel** and **Server**.
 
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
@@ -40,7 +48,7 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 ## The Excel file
 
-One file per month, saved from the phone or the PC. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+One file per month, saved from the phone or the PC. The phone shows the last five days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
 
 ## Looking after the database
 
@@ -114,5 +122,7 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
+
+The phone app uses the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 
 The code is under the [Apache 2.0 license](LICENSE).
