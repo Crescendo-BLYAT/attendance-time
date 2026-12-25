@@ -31,6 +31,8 @@ import java.util.TimeZone
 import kotlin.concurrent.thread
 
 val Context.prefs: SharedPreferences get() = getSharedPreferences("app", Context.MODE_PRIVATE)
+/** This is the client app, which helps with a list kept elsewhere and has no server of its own. */
+val Context.isClient: Boolean get() = packageName.endsWith(".client")
 val Context.dataFolder: File get() = File(filesDir, "server")
 
 /** What the server program is doing, for the screen to show. Changed on the main thread only. */
@@ -38,12 +40,14 @@ object Status {
     var page: String? = null; private set
     var problem: String? = null; private set
     var watcher: (() -> Unit)? = null
-    /** This tablet helps with a list kept elsewhere, instead of being the server. */
-    var helper = false
     fun set(page: String?, problem: String? = null) { this.page = page; this.problem = problem; watcher?.invoke() }
 }
 
-/** Keeps the server program running, also with the screen off, and tells it what Android hides from it. */
+/**
+ * Keeps the server program running, also with the screen off, and tells it what Android hides from it.
+ * In the client app the program only passes the pages along, so it is an ordinary service that
+ * Android may stop while the app is away; opening the app starts it again.
+ */
 class ServerService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val side = HandlerThread("side").apply { start() }
@@ -85,20 +89,24 @@ class ServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Server running", NotificationManager.IMPORTANCE_LOW).apply { description = "Shown while phones can reach this tablet"; setShowBadge(false) })
-        val n = note()
-        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (!isClient) foreground()
         getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
             NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).removeCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED).build(), network)
         registerReceiver(zone, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED))
         runCatching { find.acquire() }
         launch()
         tick.run()
-        work.post(copy)
+        if (!isClient) work.post(copy)
+    }
+
+    private fun foreground() {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Server running", NotificationManager.IMPORTANCE_LOW).apply { description = "Shown while phones can reach this tablet"; setShowBadge(false) })
+        startForeground(1, note()!!, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (isClient) return START_NOT_STICKY
         hold()
         if (intent?.action == COPY) work.post { SecondFolder.copy(this) }
         return START_STICKY
@@ -125,7 +133,7 @@ class ServerService : Service() {
         val p = try {
             dataFolder.mkdirs()
             ProcessBuilder(File(applicationInfo.nativeLibraryDir, "libattendance.so").path, "-headless", "-data", dataFolder.path).apply {
-                environment().putAll(mapOf("ATT_APP" to "1", "TZ" to TimeZone.getDefault().id, "HOME" to filesDir.path, "TMPDIR" to cacheDir.path,
+                environment().putAll(mapOf("ATT_APP" to "1", "ATT_ROLE" to if (isClient) "client" else "server", "TZ" to TimeZone.getDefault().id, "HOME" to filesDir.path, "TMPDIR" to cacheDir.path,
                     "ATT_NAME" to (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL).take(40)))
                 redirectError(File("/dev/null"))
             }.start()
@@ -137,7 +145,6 @@ class ServerService : Service() {
             runCatching {
                 p.inputStream.bufferedReader().forEachLine { l ->
                     if (l.startsWith("error ")) said = l.removePrefix("error ")
-                    else if (l.startsWith("mode ")) main.post { if (process === p) { Status.helper = l == "mode helper"; note(true) } }
                     else if (l.startsWith("http://127.0.0.1:")) main.post { if (process === p) { Status.set(l.replace("/#", "/tablet#")); note(true) } }
                 }
             }
@@ -152,7 +159,7 @@ class ServerService : Service() {
         if (closing) return
         if (System.currentTimeMillis() - startedAt > 60_000) fails = 0
         fails++
-        Status.set(null, if (fails > 2) said ?: "The server stopped by itself. Trying again." else null)
+        Status.set(null, if (fails > 2) said ?: "The ${if (isClient) "app" else "server"} stopped by itself. Trying again." else null)
         main.postDelayed(::launch, if (fails > 5) 30_000 else 700)
     }
 
@@ -166,16 +173,18 @@ class ServerService : Service() {
     }
 
     private fun hold() {
+        if (isClient) return // nothing has to go on with the screen off
         val want = prefs.getBoolean("awake", true)
         if (want == held) return
         held = want
         runCatching { if (want) { cpu.acquire(); wifi.acquire() } else { cpu.release(); wifi.release() } }
     }
 
-    private fun note(show: Boolean = false): Notification {
+    private fun note(show: Boolean = false): Notification? {
+        if (isClient) return null
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle(if (Status.helper) "Attendance Server is open" else "Attendance Server is running")
-            .setContentText(when { Status.helper -> "Helping with a list kept on another device"; ips.isEmpty() -> "Not on a network, so phones cannot reach it"; else -> "Phones can reach it at ${ips.substringBefore(' ')}" })
+        val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle("Attendance Server is running")
+            .setContentText(if (ips.isEmpty()) "Not on a network, so phones cannot reach it" else "Phones can reach it at ${ips.substringBefore(' ')}")
             .setContentIntent(open).setOngoing(true).setShowWhen(false)
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build().also { if (show && !closing) getSystemService(NotificationManager::class.java).notify(1, it) }
@@ -184,7 +193,12 @@ class ServerService : Service() {
     companion object {
         private const val CHANNEL = "server"
         private const val COPY = "copy"
-        fun start(c: Context) { c.prefs.edit().putBoolean("run", true).apply(); c.startForegroundService(Intent(c, ServerService::class.java)) }
+        fun start(c: Context) {
+            c.prefs.edit().putBoolean("run", true).apply()
+            val i = Intent(c, ServerService::class.java)
+            // Android refuses an ordinary service while the app is in the background; the next opening starts it.
+            if (c.isClient) runCatching { c.startService(i) } else c.startForegroundService(i)
+        }
         fun stop(c: Context) { c.prefs.edit().putBoolean("run", false).apply(); c.stopService(Intent(c, ServerService::class.java)) }
         /** Copies new backups to the second folder now instead of within five minutes. */
         fun copy(c: Context) { runCatching { c.startService(Intent(c, ServerService::class.java).setAction(COPY)) } }

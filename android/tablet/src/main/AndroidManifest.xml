@@ -16,7 +16,7 @@
         android:dataExtractionRules="@xml/no_backup"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Attendance Server"
+        android:label="${label}"
         android:networkSecurityConfig="@xml/local_only"
         android:supportsRtl="true"
         android:theme="@style/Theme.App"

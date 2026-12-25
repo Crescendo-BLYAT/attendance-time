@@ -5,7 +5,8 @@
 
  Output: dist\release\<version>\
    AttendanceTime-<version>.apk              the phone app, signed with the permanent key
-   AttendanceTablet-<version>.apk            the tablet server, signed with the same key
+   AttendanceTabletServer-<version>.apk      the tablet server, signed with the same key
+   AttendanceTabletClient-<version>.apk      the tablet client, signed with the same key
    AttendanceServer-Setup-<version>.exe      the Windows installer
    release-notes.md                          the CHANGELOG.md text for the GitHub release
 
@@ -108,7 +109,8 @@ try {
         "keyPassword=$(ConvertTo-Property (Read-Secret $lines 'SIGNING_KEY_PASSWORD'))"))
     $apks = @{
         "$repo\android\app\build\outputs\apk\release\app-release.apk" = "$out\AttendanceTime-$version.apk"
-        "$repo\android\tablet\build\outputs\apk\release\tablet-release.apk" = "$out\AttendanceTablet-$version.apk"
+        "$repo\android\tablet\build\outputs\apk\server\release\tablet-server-release.apk" = "$out\AttendanceTabletServer-$version.apk"
+        "$repo\android\tablet\build\outputs\apk\client\release\tablet-client-release.apk" = "$out\AttendanceTabletClient-$version.apk"
     }
     foreach ($apk in $apks.Keys) { Remove-Item $apk -ErrorAction SilentlyContinue }
     & .\gradlew.bat ":app:assembleRelease" ":tablet:assembleRelease" --no-daemon

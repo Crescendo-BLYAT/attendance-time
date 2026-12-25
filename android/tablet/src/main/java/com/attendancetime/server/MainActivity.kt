@@ -49,7 +49,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** Shows the pages of the server that runs on this tablet, behind the tablet's own lock. */
+/** Shows the server's pages, or in the client app those of the server it helps, behind the tablet's own lock. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var strip: View // behind the status bar
@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         // The list of recent apps would show names even when the app is locked.
         if (Build.VERSION.SDK_INT >= 33) {
             setRecentsScreenshotEnabled(!locked)
-            if (!prefs.getBoolean("asked", false)) { prefs.edit().putBoolean("asked", true).apply(); requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9) }
+            if (!isClient && !prefs.getBoolean("asked", false)) { prefs.edit().putBoolean("asked", true).apply(); requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9) }
         }
         show()
     }
@@ -88,6 +88,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        if (isClient) ServerService.start(this) // Android may have stopped it meanwhile
         // A moment away, such as in a file picker, does not lock.
         val since = SystemClock.elapsedRealtime() - leftAt
         if (leftAt != 0L && since > (if (away) 5 * 60_000 else 10_000)) open = false
@@ -115,11 +116,12 @@ class MainActivity : Activity() {
         if (web.visibility != View.VISIBLE) black(false)
         else web.evaluateJavascript("window.fold && (dark = null, fold())", null)
         val on = prefs.getBoolean("run", true)
-        title.text = when { shut -> "Locked"; !on -> "The server is stopped"; broken -> "The pages cannot be shown"; Status.problem != null -> "The server has a problem"; else -> "Starting the server" }
+        title.text = when { shut -> "Locked"; !on -> "The server is stopped"; broken -> "The pages cannot be shown"; isClient -> if (Status.problem != null) "The app has a problem" else "Starting"; Status.problem != null -> "The server has a problem"; else -> "Starting the server" }
         words.text = when {
-            shut && Status.helper -> "Unlock to see names and photos."
+            shut && isClient -> "Unlock to see names and photos."
             shut -> if (on) "The server keeps running. Unlock to see names and photos." else "Unlock to start the server."
             !on -> "Phones keep what they count and send it once the server runs again."
+            broken && isClient -> "Update Android System WebView in the Play Store, then try again."
             broken -> "The server keeps running. Update Android System WebView in the Play Store, then try again."
             else -> Status.problem ?: "This takes a few seconds."
         }
@@ -130,7 +132,7 @@ class MainActivity : Activity() {
 
     private fun unlock() {
         if (asking != null) return
-        val b = BiometricPrompt.Builder(this).setTitle("Attendance Server").setSubtitle("Unlock to see names and photos").setConfirmationRequired(false)
+        val b = BiometricPrompt.Builder(this).setTitle(applicationInfo.loadLabel(packageManager)).setSubtitle("Unlock to see names and photos").setConfirmationRequired(false)
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
         else @Suppress("DEPRECATION") b.setDeviceCredentialAllowed(true)
         val stop = CancellationSignal().also { asking = it }

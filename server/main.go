@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-var version = "1.7.0"
+var version = "1.8.0"
 
 const (
 	defaultPort = 8787
@@ -165,13 +165,16 @@ func main() {
 	// kept elsewhere. Tests that run without a window stay servers unless asked.
 	client := newClient(*dir, token, system{})
 	asks := !*headless || os.Getenv("ATT_APP") != "" || *choose
+	// The tablet has an app for each, which says so here. Windows is one program that asks.
+	role := os.Getenv("ATT_ROLE")
 	switch {
-	case client.link() != nil || asks && blank(filepath.Join(*dir, "attendance.db")):
-		client.beServer = func() {
-			if stays.Load() {
-				return
+	case role == "client" || role != "server" && (client.link() != nil || asks && blank(filepath.Join(*dir, "attendance.db"))):
+		if role != "client" {
+			client.beServer = func() {
+				if !stays.Load() {
+					server()
+				}
 			}
-			server()
 		}
 		serve(client.Handler())
 		if *headless {

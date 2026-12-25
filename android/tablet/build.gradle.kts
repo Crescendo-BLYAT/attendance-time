@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// The tablet server has the same version and signing key as the phone app.
+// The two tablet apps, server and client, have the same version and signing key as the phone app.
 val signing = Properties().apply { rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 val phone = file("../app/build.gradle.kts").readText()
 fun fromPhone(key: String) = Regex("$key = \"?([0-9.]+)").find(phone)!!.groupValues[1]
@@ -23,6 +23,13 @@ android {
         targetSdk = 35
         versionCode = fromPhone("versionCode").toInt()
         versionName = fromPhone("versionName")
+    }
+    // Two apps from one code base, which install beside each other. The server keeps the
+    // list; the client helps with a list kept elsewhere (src/client drops what only a server needs).
+    flavorDimensions += "role"
+    productFlavors {
+        create("server") { dimension = "role"; manifestPlaceholders["label"] = "Attendance Server" }
+        create("client") { dimension = "role"; applicationId = "com.attendancetime.client"; manifestPlaceholders["label"] = "Attendance Client" }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

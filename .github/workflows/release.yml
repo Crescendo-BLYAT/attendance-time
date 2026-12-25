@@ -88,9 +88,10 @@ jobs:
       - name: Check the signature
         run: |
           mv app/build/outputs/apk/release/app-release.apk "AttendanceTime-$VERSION.apk"
-          mv tablet/build/outputs/apk/release/tablet-release.apk "AttendanceTablet-$VERSION.apk"
+          mv tablet/build/outputs/apk/server/release/tablet-server-release.apk "AttendanceTabletServer-$VERSION.apk"
+          mv tablet/build/outputs/apk/client/release/tablet-client-release.apk "AttendanceTabletClient-$VERSION.apk"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          for apk in "AttendanceTime-$VERSION.apk" "AttendanceTablet-$VERSION.apk"; do
+          for apk in "AttendanceTime-$VERSION.apk" "AttendanceTabletServer-$VERSION.apk" "AttendanceTabletClient-$VERSION.apk"; do
             "$apksigner" verify --print-certs "$apk" | tee certs.txt
             if ! grep -q "SHA-256 digest: $CERT_SHA256" certs.txt; then
               echo "::error::$apk was signed with a different key, so it would not install over the current app."
@@ -155,5 +156,5 @@ jobs:
       - name: Attach the files
         run: |
           scripts/release-notes.sh "$VERSION" > notes.md
-          gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe" "files/AttendanceServer-Setup-$VERSION.exe"
+          gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTabletServer-$VERSION.apk" "files/AttendanceTabletClient-$VERSION.apk" "files/AttendanceServer-$VERSION.exe" "files/AttendanceServer-Setup-$VERSION.exe"
           gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md

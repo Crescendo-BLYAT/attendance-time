@@ -10,7 +10,7 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 | --- | --- |
 | `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
 | `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite, light and dark) |
-| `android/tablet/` | Attendance Server for Android tablets (Android 10 and up, light and dark). The program from `server/` inside an app |
+| `android/tablet/` | Two apps for Android tablets (Android 10 and up, light and dark): **Attendance Server** and **Attendance Client**. Each is the program from `server/` inside an app |
 | Apple version | An iPhone app is planned. It is not available yet |
 
 ## What it looks like
@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceServer-Setup-1.7.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceServer-Setup-1.8.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first; swipe the time wheels or tap a number.
@@ -52,7 +52,7 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing.
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTablet-1.7.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTabletServer-1.8.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Devices**, **Pair a phone**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
@@ -69,16 +69,18 @@ Use one server at a time. A PC and a tablet do not share their lists with each o
 
 ## Several people at once
 
-One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. They run the same program or app.
+One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. A PC runs the same program as the server. A tablet has its own app for this, **Attendance Client**.
 
 1. **On the server:** open **Devices**, and under **Add a helper** choose **Show the code**.
-2. **On the other PC or tablet:** install Attendance Server and open it. A device with nothing on it yet asks to **Connect to a server**. Type your name and the code. If the server is not found, type its address too.
+2. **On the other PC:** install Attendance Server and open it. A PC with nothing on it yet asks to **Connect to a server**.
+   **On another tablet:** install `AttendanceTabletClient-1.8.0.apk` and open **Attendance Client**. It only connects; it cannot be a server.
+3. Type your name and the code. If the server is not found, type its address too.
 
 A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and saving the Excel file to their own device. Changes show on every screen within a few seconds. **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
 
 **One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
 
-A device that already keeps its own list stays a server. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
+A PC that already keeps its own list stays a server. The tablet client runs only while you use it: it has no notification and does not start with the tablet. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
 
 ## How counting works
 
@@ -235,7 +237,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "Attenda
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceServer-Setup-1.7.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
+It writes `AttendanceServer-Setup-1.8.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
 
 Tests:
 
@@ -255,7 +257,7 @@ Releases are built on your own computer and their files are attached by hand. Pu
 3. Commit and push to `main`.
 4. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
 
-`Release.cmd` updates `main`, runs the tests, builds `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk` and `AttendanceServer-Setup-1.0.2.exe` into `dist/release/1.0.2/`, and shows what will be published. After you type `YES` it creates the release with its tag, notes and the three files.
+`Release.cmd` updates `main`, runs the tests, builds `AttendanceTime-1.0.2.apk`, `AttendanceTabletServer-1.0.2.apk`, `AttendanceTabletClient-1.0.2.apk` and `AttendanceServer-Setup-1.0.2.exe` into `dist/release/1.0.2/`, and shows what will be published. After you type `YES` it creates the release with its tag, notes and the four files.
 
 - **Signing:** it reads `X:\My Drive\GitHub signing keys\attendance-time-signing-secrets.txt` (only that file). `Release.cmd -PickKey` chooses another, and it is remembered. The APKs must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they would not install over the current apps. Never put this file in the repository.
 - **Needs:** GitHub Desktop or Git, JDK 17 or newer, the Android SDK with the NDK, Go, NSIS 3 and the GitHub CLI. It offers to install Go, NSIS and the GitHub CLI if they are missing, and asks you to sign in to GitHub once.
