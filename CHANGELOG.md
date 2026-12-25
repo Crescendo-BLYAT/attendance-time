@@ -19,6 +19,7 @@ Update the PC first, then the phones. Phones stay paired. They load the list of 
 ### Windows server
 
 - New look to match the phone app, with dark mode that follows Windows.
+- New tray icon that stays clear at small sizes, on light and dark taskbars.
 - New: **Review** under People keeps the faces a phone was not sure about. They are not counted until you say who it is, and stay until you decide.
 - New: backups are encrypted, older ones too. Write down the recovery code in Maintenance: another PC needs it to open them.
 - New: a second backup folder, such as a USB drive.
