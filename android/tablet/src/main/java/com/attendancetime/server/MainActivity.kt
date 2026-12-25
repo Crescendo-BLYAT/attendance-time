@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         }
         button.visibility = if (shut || !on || broken) View.VISIBLE else View.GONE
         button.text = if (shut) "Unlock" else if (on) "Try again" else "Start"
-        button.setOnClickListener { if (locked && !open) unlock() else if (broken) recreate() else { ServerService.start(this); show() } }
+        button.setOnClickListener { if (locked && !open) { asking?.cancel(); asking = null; unlock() } else if (broken) recreate() else { ServerService.start(this); show() } }
     }
 
     private fun unlock() {
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
         runCatching {
             b.build().authenticate(stop, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { asking = null; open = true; leftAt = 0; show() }
-                override fun onAuthenticationError(code: Int, text: CharSequence) { asking = null }
+                override fun onAuthenticationError(code: Int, text: CharSequence) { if (asking === stop) asking = null }
             })
         }.onFailure { asking = null }
     }
