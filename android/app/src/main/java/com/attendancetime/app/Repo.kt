@@ -61,7 +61,7 @@ class Vault(private val dir: File, private val key: () -> SecretKey = ::hardware
     }
 }
 
-private fun Person.json() = JSONObject().put("id", id).put("name", name).put("birthday", birthday).put("gender", gender).put("status", status).put("hasPhoto", hasPhoto).put("faces", JSONArray().also { f -> faces.forEach { f.put(it.json()) } })
+private fun Person.json() = JSONObject().put("id", id).put("name", name).put("birthday", birthday).put("gender", gender).put("status", status).put("hasPhoto", hasPhoto).put("num", num).put("was", JSONArray(was)).put("faces", JSONArray().also { f -> faces.forEach { f.put(it.json()) } })
 
 data class AppState(
     val loaded: Boolean = false,
@@ -81,9 +81,15 @@ data class AppState(
 ) {
     /** Counts, or whole sessions, the PC has not heard of yet. */
     val unsent: Boolean get() = waiting > 0 || sessions.any { it.local }
+
+    private val shared by lazy { people.groupingBy { it.name.lowercase() }.eachCount().filterValues { it > 1 }.keys }
+    /** The number to show beside a name: only when someone else has that name too. */
+    fun tag(p: Person): String = if (p.name.lowercase() in shared) p.pid else ""
+    /** The name in a sentence or a small label, with the number when it is needed. */
+    fun called(p: Person): String = tag(p).let { if (it.isEmpty()) p.name else "${p.name} ($it)" }
 }
 
-class SameName(val other: Person) : Exception()
+class SameName(val others: List<Person>) : Exception()
 
 class Repo(private val context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
     private val _state = MutableStateFlow(AppState())
@@ -507,7 +513,11 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     /** Saves the details. Throws [SameName] when that name is taken, unless [asIs]. */
     suspend fun edit(id: String, name: String, birthday: String, gender: String, asIs: Boolean) {
         val clean = name.trim().replace(Regex("\\s+"), " ")
-        if (!asIs) _state.value.people.firstOrNull { it.id != id && it.name.equals(clean, true) }?.let { throw SameName(it) }
+        // Two people can share a name: only ask when the name is being changed to one that is taken.
+        if (!asIs && _state.value.people.none { it.id == id && it.name.equals(clean, true) }) {
+            val others = _state.value.people.filter { it.id != id && it.name.equals(clean, true) }
+            if (others.isNotEmpty()) throw SameName(others)
+        }
         call { it.json("/v1/person", JSONObject().put("id", id).put("name", clean).put("birthday", birthday).put("gender", gender)) }
         _state.update { s -> s.copy(people = s.people.map { if (it.id == id) it.copy(name = clean, birthday = birthday, gender = gender) else it }.sortedBy { it.name.lowercase() }) }
     }

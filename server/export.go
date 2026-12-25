@@ -11,6 +11,7 @@ import (
 )
 
 type sheetRow struct {
+	ID   string `json:"id"` // shown number, such as AT-00001
 	Name string `json:"name"`
 	Days []int  `json:"days"`
 }
@@ -25,14 +26,16 @@ func (s *Store) month(month string) (map[string][]*sheetRow, time.Time, error) {
 	}
 	pages := map[string][]*sheetRow{}
 	byID := map[string]*sheetRow{}
-	rows, err := s.db.Query(`SELECT id,name,status FROM people p WHERE deleted=0 OR EXISTS(SELECT 1 FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.person_id=p.id AND x.present=1 AND s.deleted=0 AND s.date LIKE ?) ORDER BY name COLLATE NOCASE`, month+"-%")
+	rows, err := s.db.Query(`SELECT id,name,status,IFNULL((SELECT MIN(n) FROM numbers WHERE person_id=p.id AND old=0),0) FROM people p WHERE deleted=0 OR EXISTS(SELECT 1 FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.person_id=p.id AND x.present=1 AND s.deleted=0 AND s.date LIKE ?) ORDER BY name COLLATE NOCASE`, month+"-%")
 	if err != nil {
 		return nil, t, err
 	}
 	for rows.Next() {
 		var id, status string
 		r := &sheetRow{Days: []int{}}
-		rows.Scan(&id, &r.Name, &status)
+		var n int64
+		rows.Scan(&id, &r.Name, &status, &n)
+		r.ID = showNumber(n)
 		byID[id] = r
 		pages[status] = append(pages[status], r)
 	}
@@ -90,38 +93,41 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 		f.SetCellValue(sheet, "A1", t.Format("January 2006"))
 		f.SetCellStyle(sheet, "A1", "A1", title)
 		f.SetRowHeight(sheet, 1, 34)
-		f.SetCellValue(sheet, "A2", "Name")
-		f.SetCellStyle(sheet, "A2", "A2", hName)
-		f.SetCellStyle(sheet, "A3", cell(1, last), name)
-		f.SetCellStyle(sheet, "B2", cell(days+1, 2), hDay)
-		f.SetCellStyle(sheet, "B3", cell(days+1, last), dot)
-		f.SetCellStyle(sheet, cell(1, last+1), cell(1, last+1), hName)
-		f.SetCellStyle(sheet, cell(2, last+1), cell(days+1, last+1), total)
+		f.SetCellValue(sheet, "A2", "ID")
+		f.SetCellValue(sheet, "B2", "Name")
+		f.SetCellStyle(sheet, "A2", "B2", hName)
+		f.SetCellStyle(sheet, "A3", cell(2, last), name)
+		f.SetCellStyle(sheet, "C2", cell(days+2, 2), hDay)
+		f.SetCellStyle(sheet, "C3", cell(days+2, last), dot)
+		f.SetCellStyle(sheet, cell(1, last+1), cell(2, last+1), hName)
+		f.SetCellStyle(sheet, cell(3, last+1), cell(days+2, last+1), total)
 		for i, r := range list {
-			f.SetCellStr(sheet, cell(1, 3+i), r.Name)
+			f.SetCellStr(sheet, cell(1, 3+i), r.ID)
+			f.SetCellStr(sheet, cell(2, 3+i), r.Name)
 		}
 		for d := 1; d <= days; d++ {
-			f.SetCellValue(sheet, cell(d+1, 2), d)
+			f.SetCellValue(sheet, cell(d+2, 2), d)
 			c := 0
 			for i, r := range list {
 				if r.has(d) {
-					f.SetCellStr(sheet, cell(d+1, 3+i), "●")
+					f.SetCellStr(sheet, cell(d+2, 3+i), "●")
 					c++
 				}
 			}
 			// Value first so viewers that do not calculate still show the count.
-			f.SetCellValue(sheet, cell(d+1, last+1), c)
-			f.SetCellFormula(sheet, cell(d+1, last+1), fmt.Sprintf(`COUNTIF(%s:%s,"●")`, cell(d+1, 3), cell(d+1, last)))
+			f.SetCellValue(sheet, cell(d+2, last+1), c)
+			f.SetCellFormula(sheet, cell(d+2, last+1), fmt.Sprintf(`COUNTIF(%s:%s,"●")`, cell(d+2, 3), cell(d+2, last)))
 		}
 		for r := 2; r <= last+1; r++ {
 			f.SetRowHeight(sheet, r, 20)
 		}
-		f.SetColWidth(sheet, "A", "A", 26)
-		lastCol, _ := excelize.ColumnNumberToName(days + 1)
-		f.SetColWidth(sheet, "B", lastCol, 4.3)
+		f.SetColWidth(sheet, "A", "A", 11)
+		f.SetColWidth(sheet, "B", "B", 26)
+		lastCol, _ := excelize.ColumnNumberToName(days + 2)
+		f.SetColWidth(sheet, "C", lastCol, 4.3)
 		no, yes, one, zero, land, a4 := false, true, 1, 0, "landscape", 9
 		f.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &no})
-		f.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: 2, TopLeftCell: "B3", ActivePane: "bottomRight"})
+		f.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 2, YSplit: 2, TopLeftCell: "C3", ActivePane: "bottomRight"})
 		f.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &yes})
 		f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &land, Size: &a4, FitToWidth: &one, FitToHeight: &zero})
 	}

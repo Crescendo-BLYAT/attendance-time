@@ -500,7 +500,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (p.unknown) Color(0xFFFFB347) else Cyan
                 drawRoundRect(c, Offset(x, y), Size(w, w), CornerRadius(min(w / 4, 16.dp.toPx())), Stroke(2.5.dp.toPx(), pathEffect = if (p?.unknown == true) PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())) else null))
                 if (p != null) {
-                    val t = pen.measure(if (p.unknown) p.name else p.name.substringBefore(' '), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
+                    val t = pen.measure(if (p.unknown) p.name else listOf(p.name.substringBefore(' '), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
                     val tw = t.size.width + 18.dp.toPx(); val th = 23.dp.toPx()
                     val tx = (x + w / 2 - tw / 2).coerceIn(4.dp.toPx(), max(4.dp.toPx(), size.width - tw - 4.dp.toPx()))
                     drawRoundRect(c, Offset(tx, y - th - 6.dp.toPx()), Size(tw, th), CornerRadius(th / 2))
@@ -527,7 +527,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(C.line))
             val rows = recent.mapNotNull { repo.current(it) }.distinctBy { it.id }.take(2)
             if (rows.isEmpty()) Say(broken ?: if (before) "Counting has not started yet" else "Point the camera at the room", "")
-            rows.forEach { p -> val m = s.marks[p.id]; Say(p.name, if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
+            rows.forEach { p -> val m = s.marks[p.id]; Say(s.called(p), if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
             if (unclear > 0) Say(if (unclear == 1) "1 face not recognised" else "$unclear faces not recognised", "Move closer", dot = Orange)
             if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad, Orange)
             val u = s.people.count { it.unknown && s.marks[it.id]?.present == true }
@@ -548,6 +548,13 @@ private fun Say(a: String, b: String, color: Color = C.sub, dot: Color? = null) 
 
 // ---- lists of people ----
 
+/** A name, with the person's number under it when there is one to show. */
+@Composable
+fun Named(name: String, id: String, modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE) = Column(modifier) {
+    T(name, weight = FontWeight.SemiBold, lines = lines)
+    if (id.isNotEmpty()) T(id, size = 13.sp, color = C.sub)
+}
+
 /** Opens someone's photo, with a way to their details. */
 @Composable
 fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
@@ -557,7 +564,8 @@ fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(C.chip), Alignment.Center) {
                 if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(note, Modifier.padding(20.dp), 15.sp, C.sub, align = TextAlign.Center)
             }
-            T(p.name, Modifier.padding(top = 14.dp, bottom = 16.dp), 20.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(p.name, Modifier.padding(top = 14.dp), 20.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(p.pid, Modifier.padding(bottom = 16.dp), 14.sp, C.sub)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Close", Modifier.weight(1f), main = false, onClick = close); Pill("Edit", Modifier.weight(1f), onClick = edit) }
         }
     }
@@ -582,10 +590,13 @@ private fun PersonButtons(p: Person, nav: Nav, photo: (Person) -> Unit) {
 @Composable
 fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
     var photo by remember { mutableStateOf<Person?>(null) }
-    val groups = listOf("Regular" to s.people.filter { it.status == "regular" }, "New" to s.people.filter { it.status == "new" }).filter { it.second.isNotEmpty() }
+    var find by rememberSaveable { mutableStateOf("") }
+    val found = s.people.filter { it.finds(find) }
+    val groups = listOf("Regular" to found.filter { it.status == "regular" }, "New" to found.filter { it.status == "new" }).filter { it.second.isNotEmpty() }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
             item { Dashed("Add a person") { nav.go("add") } }
+            if (s.people.isNotEmpty()) item { Card(Modifier.padding(top = 12.dp)) { Field("Search", find, "Name or ID", KeyboardOptions(autoCorrectEnabled = false)) { find = it } } }
             groups.asReversed().forEach { (title, list) ->
                 item(title) { Head(title, Modifier.padding(top = 10.dp)) { T("${list.size}", size = 14.sp, color = C.sub) } }
                 val order = list.sortedByDescending { it.unknown }
@@ -593,13 +604,13 @@ fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
                     Rows(i, order.size) {
                         Row(Modifier.fillMaxWidth().clickable { nav.go("edit:${p.id}") }.defaultMinSize(minHeight = 62.dp).padding(start = 14.dp, end = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
                             Initials(p)
-                            T(p.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                            Named(p.name, p.pid.ifEmpty { "ID after sync" }, Modifier.weight(1f))
                             Row { PersonButtons(p, nav) { photo = it } }
                         }
                     }
                 }
             }
-            if (groups.isEmpty()) item { T("Nobody yet. Start counting and new faces are added by themselves.", Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center) }
+            if (groups.isEmpty()) item { T(if (s.people.isNotEmpty()) "Nobody matches that search." else "Nobody yet. Start counting and new faces are added by themselves.", Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center) }
         }
         TitleBar("People", nav::back)
     }
@@ -638,7 +649,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
                     val m = s.marks[p.id]?.takeIf { it.present }
                     Row(Modifier.fillMaxWidth().clickable { repo.correct(p.id, m == null) }.defaultMinSize(minHeight = 58.dp).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Dot(if (m == null) C.off else Green)
-                        T(p.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                        Named(p.name, s.tag(p), Modifier.weight(1f))
                         T(if (m == null) "Not seen" else if (m.manual) "By hand" else clock(m.at), size = 14.sp, color = if (m == null) C.bad else C.sub, weight = FontWeight.Medium)
                         Row { PersonButtons(p, nav) { photo = it } }
                     }
@@ -680,17 +691,18 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
     var gender by rememberSaveable { mutableStateOf(p.gender) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
-    var same by remember { mutableStateOf<Person?>(null) }
+    var same by remember { mutableStateOf<List<Person>?>(null) }
     var busy by remember { mutableStateOf(false) }
     val (pic, text) = photoOf(repo, p)
     fun save(asIs: Boolean) {
         busy = true
-        scope.launch { try { repo.edit(p.id, name, birthday, gender, asIs); nav.back() } catch (e: SameName) { same = e.other } catch (e: IOException) { note = why(e) } finally { busy = false } }
+        scope.launch { try { repo.edit(p.id, name, birthday, gender, asIs); nav.back() } catch (e: SameName) { same = e.others } catch (e: IOException) { note = why(e) } finally { busy = false } }
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(216.dp).clip(RoundedCornerShape(40.dp)).background(C.card).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(40.dp)) else Modifier), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
             T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(if (p.num == 0L) "ID after sync" else p.pid + if (p.was.isEmpty()) "" else ", also had " + p.was.joinToString { showNumber(it) }, Modifier.padding(bottom = 4.dp), 14.sp, C.sub, align = TextAlign.Center)
             Row(Modifier.padding(top = 2.dp, bottom = 20.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Dot(if (p.status == "new") Orange else Green); T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", size = 14.sp, color = C.sub) }
             if (p.unknown && s.people.any { !it.unknown }) Card(Modifier.padding(bottom = 14.dp)) { Feature(Glyph.People, "Already registered?", "Pick who it is from the photos", Modifier.clickable { nav.go("same:${p.id}") }) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) } }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name)
@@ -698,12 +710,16 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
         TitleBar(if (p.unknown) p.name else "Edit person", nav::back)
         Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
-    same?.let { o ->
+    same?.let { others ->
         Dialog({ same = null }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp), Arrangement.spacedBy(10.dp)) {
-                T("${o.name} already exists", size = 20.sp, weight = FontWeight.Bold)
+            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+                T("${others[0].name} already exists", size = 20.sp, weight = FontWeight.Bold)
                 T("If this is the same person, both entries and their attendance are joined. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
-                Pill("Same person, join them", Modifier.fillMaxWidth()) { same = null; busy = true; scope.launch { try { repo.merge(o.id, p.id); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } } }
+                others.forEach { o ->
+                    val born = runCatching { ", born " + LocalDate.parse(o.birthday).short() }.getOrDefault("")
+                    if (o.pid.isNotEmpty()) T(o.pid + born, size = 14.sp, color = C.sub)
+                    Pill("Same person, join them", Modifier.fillMaxWidth()) { same = null; busy = true; scope.launch { try { repo.merge(o.id, p.id); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } } }
+                }
                 Pill("Different person", Modifier.fillMaxWidth(), main = false) { same = null; save(true) }
             }
         }
@@ -721,7 +737,7 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val order = remember(s.people, p.id) { alike(p, s.people) }
-    val list = order.filter { it.name.contains(find.trim(), true) }
+    val list = order.filter { it.finds(find) }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop + 4.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -729,14 +745,15 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
                     Portrait(repo, p, Modifier.size(132.dp))
                     T("Who is this?", Modifier.padding(top = 12.dp), 21.sp, weight = FontWeight.Bold)
                     T("Not sure? Go back and they stay ${p.name}.", Modifier.padding(top = 2.dp, bottom = 16.dp), 14.sp, C.sub, align = TextAlign.Center)
-                    Card { Field("Search", find, "Name", KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { find = it } }
-                    T(if (list.isEmpty()) "Nobody by that name" else "Most alike first", Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp), 14.sp, C.sub)
+                    Card { Field("Search", find, "Name or ID", KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { find = it } }
+                    T(if (list.isEmpty()) "Nobody by that name or ID" else "Most alike first", Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp), 14.sp, C.sub)
                 }
             }
             items(list, { it.id }) { o ->
                 Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable(enabled = !busy) { pick = o }.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                     Portrait(repo, o, Modifier.fillMaxWidth().aspectRatio(1f))
-                    T(o.name, Modifier.padding(horizontal = 4.dp, vertical = 7.dp), 14.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 2)
+                    T(o.name, Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp), 14.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 2)
+                    T(o.pid, size = 12.sp, color = C.sub)
                 }
             }
         }
@@ -746,10 +763,10 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
         Dialog({ pick = null }) {
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp), Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                    listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2) } }
+                    listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2); T(x.pid, size = 12.sp, color = C.sub) } }
                 }
-                T("Is this ${o.name}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
-                T("${p.name} and their attendance move to ${o.name}, and the app learns this look. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
+                T("Is this ${s.called(o)}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
+                T("${p.name} and their attendance move to ${s.called(o)}, and the app learns this look. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
                 Pill("Yes, same person", Modifier.fillMaxWidth()) {
                     pick = null; busy = true
                     scope.launch { try { repo.merge(o.id, p.id); nav.back(); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } }
@@ -858,7 +875,7 @@ fun ExportPage(repo: Repo, nav: Nav) {
     val scope = rememberCoroutineScope()
     val now = YearMonth.from(dayAndMinute(repo.now()).first)
     var month by rememberSaveable { mutableStateOf(now.toString()) }
-    var pages by remember { mutableStateOf<Map<String, List<Pair<String, Set<Int>>>>?>(null) }
+    var pages by remember { mutableStateOf<Map<String, List<SheetRow>>?>(null) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -866,7 +883,7 @@ fun ExportPage(repo: Repo, nav: Nav) {
     val file = "Attendance $month.xlsx"
     LaunchedEffect(month) {
         pages = null
-        try { val j = repo.month(month); pages = listOf("regular", "new").associateWith { k -> j.getJSONArray(k).map { getString("name") to getJSONArray("days").let { d -> (0 until d.length()).map { d.getInt(it) }.toSet() } } } } catch (e: IOException) { note = why(e) }
+        try { val j = repo.month(month); pages = listOf("regular", "new").associateWith { k -> j.getJSONArray(k).map { SheetRow(optString("id"), getString("name"), getJSONArray("days").let { d -> (0 until d.length()).map { d.getInt(it) }.toSet() }) } } } catch (e: IOException) { note = why(e) }
     }
     fun get(then: suspend (ByteArray) -> Unit) { busy = true; scope.launch { try { then(repo.sheet(month)) } catch (e: IOException) { note = why(e) } finally { busy = false } } }
     Box(Modifier.fillMaxSize()) {
@@ -901,30 +918,33 @@ fun ExportPage(repo: Repo, nav: Nav) {
     Notice(note) { note = null }
 }
 
-/** A corner of the sheet: up to five people, five days and the daily count. */
+internal class SheetRow(val id: String, val name: String, val days: Set<Int>)
+
+/** A corner of the sheet: up to five people, four days and the daily count. */
 @Composable
-internal fun Preview(m: YearMonth, today: Int, list: List<Pair<String, Set<Int>>>?) {
-    val last = (list?.flatMap { it.second }?.maxOrNull() ?: today).coerceAtLeast(5)
-    val days = last - 4..last
+internal fun Preview(m: YearMonth, today: Int, list: List<SheetRow>?) {
+    val last = (list?.flatMap { it.days }?.maxOrNull() ?: today).coerceAtLeast(4)
+    val days = last - 3..last
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).semantics(mergeDescendants = true) { contentDescription = "Preview of the ${m.title()} sheet" }) {
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             T(m.title(), size = 17.sp, weight = FontWeight.Bold)
             if (!list.isNullOrEmpty()) T(if (list.size == 1) "1 person" else "${list.size} people", size = 13.sp, color = C.sub)
         }
-        PreviewRow("Name", days.map { "$it" }, C.text, FontWeight.SemiBold)
+        PreviewRow("ID", "Name", days.map { "$it" }, C.text, FontWeight.SemiBold)
         Box(Modifier.fillMaxWidth().height(140.dp)) {
             if (list != null && list.isEmpty()) T("Nobody on this page", Modifier.padding(top = 12.dp), 14.sp, C.sub)
-            Column { list?.take(5)?.forEach { (name, on) -> PreviewRow(name, days.map { if (it in on) "\u25CF" else "" }, C.sub, FontWeight.Normal) } }
+            Column { list?.take(5)?.forEach { r -> PreviewRow(r.id, r.name, days.map { if (it in r.days) "\u25CF" else "" }, C.sub, FontWeight.Normal) } }
         }
-        PreviewRow("Present", days.map { d -> if (list == null) "" else "${list.count { d in it.second }}" }, C.text, FontWeight.Bold)
+        PreviewRow("", "Present", days.map { d -> if (list == null) "" else "${list.count { d in it.days }}" }, C.text, FontWeight.Bold)
     }
 }
 
 @Composable
-private fun PreviewRow(name: String, cells: List<String>, color: Color, weight: FontWeight) = Column {
+private fun PreviewRow(id: String, name: String, cells: List<String>, color: Color, weight: FontWeight) = Column {
     Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(id, Modifier.width(66.dp), 11.sp, C.sub, weight, lines = 1)
         T(name, Modifier.weight(1f), 13.sp, color, weight, lines = 1)
-        cells.forEach { T(it, Modifier.width(32.dp), if (it == "\u25CF") 10.sp else 13.sp, C.text, weight, TextAlign.Center) }
+        cells.forEach { T(it, Modifier.width(28.dp), if (it == "\u25CF") 10.sp else 13.sp, C.text, weight, TextAlign.Center) }
     }
     if (name != "Present") Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }

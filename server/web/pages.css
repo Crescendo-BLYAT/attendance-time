@@ -48,11 +48,12 @@ section{min-width:0}
 .sheet{overflow:auto;max-height:calc(100vh - 112px);overscroll-behavior:contain}
 .sheet table{border-collapse:separate;border-spacing:0}
 .sheet th,.sheet td{height:31px;padding:0 2px;text-align:center;font-size:13px;width:auto;min-width:40px;background:var(--card)}
-.sheet tr>:first-child{position:sticky;left:0;z-index:1;min-width:168px;max-width:220px;padding:0 8px 0 18px;text-align:left;font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet tr>:first-child{position:sticky;left:0;z-index:1;width:92px;min-width:92px;max-width:92px;padding:0 0 0 18px;text-align:left;font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sheet tr>:nth-child(2){position:sticky;left:92px;z-index:1;min-width:168px;max-width:220px;padding:0 8px 0 18px;text-align:left;font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet tr>:last-child{padding-right:8px;text-align:center}
-.sheet thead th{position:sticky;top:0;z-index:2;padding-top:10px;padding-bottom:4px;line-height:16px}.sheet thead th:first-child{z-index:3}
+.sheet thead th{position:sticky;top:0;z-index:2;padding-top:10px;padding-bottom:4px;line-height:16px}.sheet thead th:first-child,.sheet thead th:nth-child(2){z-index:3}
 .sheet td{color:var(--blue)}.sheet .now{background:var(--soft)}
-.sheet tfoot td{position:sticky;bottom:0;z-index:2;height:42px;font-weight:700;color:var(--text);border-top:2px solid var(--dash)}.sheet tfoot td:first-child{z-index:3}
+.sheet tfoot td{position:sticky;bottom:0;z-index:2;height:42px;font-weight:700;color:var(--text);border-top:2px solid var(--dash)}.sheet tfoot td:first-child,.sheet tfoot td:nth-child(2){z-index:3}
 dialog{width:480px}
 dialog .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--quiet);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600}

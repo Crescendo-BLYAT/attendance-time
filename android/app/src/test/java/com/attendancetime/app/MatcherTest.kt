@@ -25,4 +25,15 @@ class MatcherTest {
         assertEquals("stranger", match(person("Ann", 0.20f, 1)))
         assertTrue(Matcher(emptyList()).match(look) is Matcher.Unknown)
     }
+
+    @Test fun namesakesAreToldApartByNumber() {
+        val a = Person("a", "Maria Santos", "", "", "regular", emptyList(), num = 12)
+        val b = Person("b", "Maria Santos", "", "", "regular", emptyList(), num = 47, was = listOf(52L))
+        val c = Person("c", "Nadia Putri", "", "", "regular", emptyList(), num = 100000)
+        val s = AppState(people = listOf(a, b, c))
+        assertEquals("AT-00012", s.tag(a)); assertEquals("Maria Santos (AT-00047)", s.called(b))
+        assertEquals("", s.tag(c)); assertEquals("AT-100000", c.pid)
+        for (q in listOf("47", "at-47", "AT-00047", "at 52", "santos")) assertTrue(q, b.finds(q))
+        for (q in listOf("4", "at-00012", "nadia")) assertTrue(q, !b.finds(q))
+    }
 }

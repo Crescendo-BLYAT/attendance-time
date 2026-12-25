@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-var version = "1.6.0"
+var version = "1.7.0"
 
 const (
 	defaultPort = 8787

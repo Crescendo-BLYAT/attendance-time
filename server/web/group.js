@@ -22,7 +22,7 @@ views.group = () => {
   else h += `<div class="note" role="status">${tile(open ? 'people' : 'check')}<div><b>${all - open} of ${all} named</b><p class="sub">${open ? 'Choose a face in the photo, or go through them one by one. Faces you leave out are not saved.' : 'Everyone in this photo has a name.'}${tooSmall}</p></div>${open ? '<button class="btn go" data-do="groupnext">Name them</button>' : ''}</div>`;
   const at = (v) => (v * 100).toFixed(2) + '%';
   return h + `<div class="group"><img src="${G.url}" alt="The photo you chose">${G.faces.map((f, i) => {
-    const p = S.people.find((x) => x.id === (f.person || f.sure)), t = p ? p.name + (f.person ? '' : '?') : f.small ? 'Too small to recognise' : 'Not named yet';
+    const p = S.people.find((x) => x.id === (f.person || f.sure)), t = p ? called(p) + (f.person ? '' : '?') : f.small ? 'Too small to recognise' : 'Not named yet';
     return `<button data-gface="${i}" class="${f.person ? 'on' : f.small ? 'small' : ''}" style="left:${at(f.x)};top:${at(f.y)};width:${at(f.w)};height:${at(f.h)}" title="${esc(t)}" aria-label="Face ${i + 1}: ${esc(t)}" ${f.small ? 'disabled' : ''}>${p ? `<span>${esc(p.name.split(' ')[0] + (f.person ? '' : '?'))}</span>` : ''}</button>`;
   }).join('')}</div>`;
 };
@@ -76,9 +76,9 @@ async function nameFace(i) {
   let r; try { r = await api('/a/group/closest', { face: f.vec }); } catch (e) { return toast(e.message); }
   if (g !== G) return;
   const people = r.order.map((x) => S.people.find((p) => p.id === x)).filter(Boolean), sure = S.people.find((p) => p.id === r.sure), url = URL.createObjectURL(f.photo);
-  const d = dialog(`<img class="photo sm" src="${url}" alt="Face from the photo"><h3 class="mid">Who is this?</h3>${sure ? `<button type="button" class="btn go wide" data-known="${sure.id}">This is ${esc(sure.name)}</button>` : ''}
+  const d = dialog(`<img class="photo sm" src="${url}" alt="Face from the photo"><h3 class="mid">Who is this?</h3>${sure ? `<button type="button" class="btn go wide" data-known="${sure.id}">This is ${esc(called(sure))}</button>` : ''}
     <label class="f">Name<input class="in" name="n" maxlength="80" autocomplete="off" ${sure ? '' : 'autofocus'}></label>
-    ${people.length ? `<p class="sub" style="margin:0">Already registered? Pick them, most alike first.</p><div class="pickers">${people.map((p) => `<button type="button" data-known="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
+    ${people.length ? `<p class="sub" style="margin:0">Already registered? Pick them, most alike first.</p><div class="pickers">${people.map((p) => `<button type="button" data-known="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}${idLine(p)}</span></button>`).join('')}</div>` : ''}
     <div class="end"><button type="button" class="btn left" id="gclose">Close</button><button type="button" class="btn" id="gskip">Skip</button><button class="btn go" value="ok">Save</button></div>`);
   const form = d.querySelector('form'), words = () => form.n.value.trim().replace(/\s+/g, ' ');
   const see = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { see.unobserve(x.target); putPhoto(x.target, x.target.dataset.lazy); } }), { root: d.querySelector('.pickers'), rootMargin: '200px' });
@@ -96,18 +96,21 @@ async function nameFace(i) {
     }
     busy = false; await load(true); nextFace(i);
   };
-  const twin = (p, why, name) => {
-    const e = dialog(`<h3>Is this ${esc(p.name)}?</h3><p class="sub">${why} If it is the same person, the app learns this look too.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, () => save({ person: p.id }));
+  const twin = (p, why, name, all = [p]) => {
+    const which = all.length > 1 ? `<label class="f">Which one<select name="w">${all.map((x) => `<option value="${x.id}">${pid(x.num)}${x.birthday ? ', born ' + day(x.birthday) : ''}</option>`).join('')}</select></label>` : `<p class="sub">${pid(p.num)}</p>`;
+    const e = dialog(`<h3>Is this ${esc(p.name)}?</h3>${which}<p class="sub">${why} If it is the same person, the app learns this look too.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, (d) => { const w = d.querySelector('[name=w]'); save({ person: w ? w.value : p.id }); });
     $('#diff').onclick = () => { e.onclose = null; e.close(); save({ name, force: true }); };
   };
   // Typing narrows the photos down, so one field serves both a new name and a known one.
-  form.n.oninput = () => d.querySelectorAll('.pickers [data-known]').forEach((b) => b.hidden = !b.textContent.toLowerCase().includes(words().toLowerCase()));
+  form.n.oninput = () => d.querySelectorAll('.pickers [data-known]').forEach((b) => b.hidden = !finds(people.find((x) => x.id === b.dataset.known) || sure, words()));
   form.onsubmit = (e) => {
     e.preventDefault();
-    const name = words(), p = S.people.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const name = words(), all = meant(S.people, name), p = all[0];
     if (!name) return form.n.focus();
+    // A typed number means that one person; it is never a new name.
+    if (/^at-?\d+$/i.test(name)) { if (!p) return toast('Nobody has that ID'); shut(); return save({ person: p.id }); }
     shut();
-    if (p) twin(p, 'Someone with that name is already registered.', name); else save({ name });
+    if (p) twin(p, 'Someone with that name is already registered.', name, all); else save({ name });
   };
   d.querySelectorAll('[data-known]').forEach((b) => b.onclick = () => { shut(); save({ person: b.dataset.known }); });
   $('#gskip').onclick = () => { shut(); nextFace(i); };

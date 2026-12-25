@@ -110,12 +110,12 @@ func TestNewPageStartOverAndMerge(t *testing.T) {
 		t.Fatal("same face registered twice")
 	}
 	f, _ := s.Workbook(time.Now().Format("2006-01"))
-	if v, _ := f.GetCellValue("New", "A3"); v != "Budi" {
+	if v, _ := f.GetCellValue("New", "B3"); v != "Budi" {
 		t.Fatal("Budi should be on page 2, got", v)
 	}
 	s.SetStatus([]string{b.ID}, "regular")
 	f, _ = s.Workbook(time.Now().Format("2006-01"))
-	if v, _ := f.GetCellValue("Regular", "A4"); v != "Budi" {
+	if v, _ := f.GetCellValue("Regular", "B4"); v != "Budi" {
 		t.Fatal("Budi should have moved to page 1, got", v)
 	}
 	// Merge: Budi was counted, Aisha keeps one mark for the day.
@@ -263,4 +263,54 @@ func pic() []byte {
 	var b bytes.Buffer
 	jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil)
 	return b.Bytes()
+}
+
+func TestNumbers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	s, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := add(t, s, "Sam", 1), add(t, s, "Sam", 2)
+	if a.Num != 1 || b.Num != 2 || showNumber(a.Num) != "AT-00001" || showNumber(100000) != "AT-100000" {
+		t.Fatal("numbers", a.Num, b.Num)
+	}
+	backup, err := s.Backup("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := add(t, s, "Kim", 3)
+	if err := s.MergePeople(a.ID, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := s.People(0, false)
+	for _, p := range ps {
+		if p.ID == a.ID && (p.Num != 1 || len(p.Was) != 1 || p.Was[0] != 2) {
+			t.Fatal("merge", p.Num, p.Was)
+		}
+	}
+	// A restore brings back people, but no number given since is used again.
+	if err := s.Restore(backup.Name, ""); err != nil {
+		t.Fatal(err)
+	}
+	if d := add(t, s, "Lee", 4); d.Num != c.Num+1 {
+		t.Fatal("after restore", d.Num)
+	}
+	if err := s.StartOver(false); err != nil {
+		t.Fatal(err)
+	}
+	if e := add(t, s, "Ann", 5); e.Num != c.Num+2 {
+		t.Fatal("after erase", e.Num)
+	}
+	// People from before numbers existed get them in the order they were added.
+	s.db.Exec(`DELETE FROM numbers`)
+	epoch := s.meta("epoch")
+	s.Close()
+	if s, err = OpenStore(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if ps, _ = s.People(0, false); len(ps) != 1 || ps[0].Num == 0 || s.meta("epoch") == epoch {
+		t.Fatal("existing people", ps)
+	}
 }

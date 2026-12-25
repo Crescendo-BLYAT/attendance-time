@@ -30,7 +30,7 @@ class ExtraTest {
     private lateinit var admin: String
     private val phones = ArrayList<Repo>()
 
-    private fun launch() { server = ProcessBuilder(System.getenv("ATT_SERVER"), "-headless", "-data", data.path, "-port", "18797").redirectErrorStream(true).start(); admin = server!!.inputStream.bufferedReader().readLine() }
+    private fun launch() { server = ProcessBuilder(System.getenv("ATT_SERVER"), "-headless", "-data", data.path, "-port", "18797").redirectErrorStream(true).start(); admin = server!!.inputStream.bufferedReader().lineSequence().first { it.startsWith("http") } }
     private fun halt() { server?.destroy(); server?.waitFor(); server = null }
     @After fun down() { phones.forEach { it.stop() }; halt(); data.deleteRecursively() }
 

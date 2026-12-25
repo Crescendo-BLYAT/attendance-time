@@ -30,6 +30,8 @@ const (
 
 type Person struct {
 	ID        string      `json:"id"`
+	Num       int64       `json:"num,omitempty"` // shown as AT-00001
+	Was       []int64     `json:"was,omitempty"` // numbers of entries merged into this one
 	Name      string      `json:"name"`
 	Birthday  string      `json:"birthday"`
 	Gender    string      `json:"gender"`
@@ -121,7 +123,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema + rollSchema + helperSchema); err != nil {
+	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -143,6 +145,12 @@ func OpenStore(path string) (*Store, error) {
 		s.setMeta("initial", "1")
 	} else if s.meta("rev") == "" {
 		// Written by 1.0.1 or older, which could count revisions backwards. Phones load everything once.
+		s.setMeta("epoch", newID())
+	}
+	if added, err := numberEveryone(db); err != nil {
+		db.Close()
+		return nil, err
+	} else if added {
 		s.setMeta("epoch", newID())
 	}
 	return s, nil
@@ -287,6 +295,19 @@ func (s *Store) People(since int64, withDeleted bool) ([]Person, error) {
 	if len(out) == 0 {
 		return out, nil
 	}
+	numbers, err := allNumbers(s.db)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range numbers {
+		if i, ok := at[x.person]; !ok {
+			continue
+		} else if x.old {
+			out[i].Was = append(out[i].Was, x.n)
+		} else if out[i].Num == 0 {
+			out[i].Num = x.n
+		}
+	}
 	rows, err = s.db.Query(`SELECT person_id,vec FROM faces ORDER BY id`)
 	if err != nil {
 		return nil, err
@@ -382,6 +403,13 @@ func (s *Store) insertPerson(tx *sql.Tx, p *Person, rev int64) error {
 		p.ID, p.Name, p.Birthday, p.Gender, p.Status, p.CreatedAt, p.CreatedBy, rev); err != nil {
 		return err
 	}
+	r, err := tx.Exec(`INSERT INTO numbers(person_id) VALUES(?)`, p.ID)
+	if err != nil {
+		return err
+	}
+	if p.Num, err = r.LastInsertId(); err != nil {
+		return err
+	}
 	for _, f := range p.Faces {
 		if _, err := tx.Exec(`INSERT INTO faces(person_id,vec) VALUES(?,?)`, p.ID, packVec(f)); err != nil {
 			return err
@@ -406,6 +434,7 @@ func known(tx *sql.Tx, p *Person) (bool, error) {
 	if deleted {
 		return true, Refusal("this person was removed on the server")
 	}
+	p.Num = numberOf(tx, p.ID)
 	return true, nil
 }
 
@@ -454,7 +483,7 @@ func (s *Store) AddUnknown(p Person) (Person, error) {
 			return err
 		}
 		if best >= sameUnknown {
-			p.ID, p.Name = id, name
+			p.ID, p.Name, p.Num = id, name, numberOf(tx, id)
 			return nil
 		}
 		if p.Name, err = nextUnknown(tx); err != nil {
@@ -541,6 +570,9 @@ func (s *Store) MergePeople(keep, drop string) error {
 			if _, err := tx.Exec(q, keep, rev, drop); err != nil {
 				return err
 			}
+		}
+		if _, err := tx.Exec(`UPDATE numbers SET person_id=?,old=1 WHERE person_id=?`, keep, drop); err != nil {
+			return err
 		}
 		return mergeRolls(tx, keep, drop)
 	})

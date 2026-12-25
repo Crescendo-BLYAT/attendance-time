@@ -51,7 +51,7 @@ class EndToEndTest {
 
     private fun launch() {
         server = ProcessBuilder(System.getenv("ATT_SERVER"), "-headless", "-data", data.path, "-port", "18787").redirectErrorStream(true).start()
-        admin = server.inputStream.bufferedReader().readLine()
+        admin = server.inputStream.bufferedReader().lineSequence().first { it.startsWith("http") }
     }
 
     private fun pc(path: String, body: JSONObject? = null): String {
@@ -145,6 +145,8 @@ class EndToEndTest {
         // Naming them on one phone shows on the other.
         b.edit(new.id, "  Miguel   Aquino ", "1998-05-14", "male", false)
         until("name arrives") { a.state.value.people.any { it.name == "Miguel Aquino" } }
+        val numbers = a.state.value.people.map { it.num }
+        assertEquals(numbers.size, numbers.filter { it > 0 }.toSet().size)
         try { b.edit(a.state.value.people.first { it.unknown }.id, "miguel aquino", "", "", false); throw AssertionError("same name was not noticed") } catch (_: SameName) {}
 
         // Server goes away: counting carries on and arrives later.

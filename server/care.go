@@ -193,6 +193,10 @@ func (s *Store) Restore(name, code string) error {
 	}
 	hrows.Close()
 	name0 := s.meta("name")
+	numbers, err := allNumbers(s.db)
+	if err != nil {
+		return err
+	}
 	s.db.Close()
 	old := s.path + ".old"
 	os.Remove(old)
@@ -213,6 +217,12 @@ func (s *Store) Restore(name, code string) error {
 	}
 	s.db = db
 	if err != nil {
+		return err
+	}
+	if err := keepNumbers(s.db, numbers); err != nil {
+		return err
+	}
+	if _, err := numberEveryone(s.db); err != nil {
 		return err
 	}
 	s.db.Exec(`DELETE FROM helpers`)

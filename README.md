@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceServer-Setup-1.6.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceServer-Setup-1.7.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
@@ -52,7 +52,7 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing.
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTablet-1.6.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTablet-1.7.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Devices**, **Pair a phone**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
@@ -140,6 +140,18 @@ While counting, the phone says when it is someone's birthday, when someone is ba
 - Birthdays come from the details saved for each person.
 - It is all worked out on the PC from the attendance already there. Turn it off with **Notice moments** on the PC, for the phones too.
 
+## Everyone has an ID
+
+Each person gets a number such as `AT-00001`, so two people with the same name and birthday can still be told apart.
+
+- The server gives it out and it never changes, also after a rename. It is never used again, not after someone is removed, after **Start over** or after restoring an older backup. After `AT-99999` it only gets longer.
+- People added before 1.7.0 are numbered in the order they were added.
+- When two entries are merged, the one that stays keeps its ID, and searching the other one still finds them.
+- **People** shows every ID, on the phone, Windows and tablet. Other lists show it only where two people share a name.
+- Search by name or ID: `47`, `AT-47` and `AT-00047` all find the same person.
+- A stranger added while the phone is away from the server shows **ID after sync** until it arrives.
+- Backups and moving to a tablet server keep the IDs.
+
 ## Regular and New
 
 The first count is the **initial scan**. Everyone added during it goes to **Regular**. It ends by itself after the first session, or from **Maintenance** on the PC. People added later go to **New** until you move them to Regular in **People** on the PC.
@@ -148,7 +160,7 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 ## The Excel file
 
-One file per month, saved from the phone or the server. The PC window and the tablet also show the month on screen under **Sheets**. The phone shows the last five days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+One file per month, saved from the phone or the server. The PC window and the tablet also show the month on screen under **Sheets**. The phone shows the last four days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has an ID column, a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
 
 ## Looking after the database
 
@@ -223,7 +235,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "Attenda
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceServer-Setup-1.6.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.1 installer/setup.nsi`.
+It writes `AttendanceServer-Setup-1.7.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
 
 Tests:
 

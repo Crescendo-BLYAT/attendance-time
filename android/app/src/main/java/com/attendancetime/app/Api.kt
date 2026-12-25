@@ -20,10 +20,21 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
-data class Person(val id: String, val name: String, val birthday: String, val gender: String, val status: String, val faces: List<FloatArray>, val hasPhoto: Boolean = false) {
+data class Person(val id: String, val name: String, val birthday: String, val gender: String, val status: String, val faces: List<FloatArray>, val hasPhoto: Boolean = false,
+    /** Tells people of the same name apart. 0 until the server has given one. */
+    val num: Long = 0, val was: List<Long> = emptyList()) {
     /** Added by the camera and not named yet. */
     val unknown get() = name.startsWith("Unknown") && name.drop(7).all { it == '-' || it.isDigit() }
+    /** The number as it is written, such as AT-00001. */
+    val pid get() = if (num > 0) showNumber(num) else ""
+    /** Whether a search finds this person: by part of the name, or by their number, old ones too. */
+    fun finds(q: String): Boolean {
+        val t = q.trim()
+        val n = Regex("(?:at)?[- ]?0*(\\d+)", RegexOption.IGNORE_CASE).matchEntire(t)?.groupValues?.get(1)?.toLongOrNull()
+        return name.contains(t, true) || n != null && (n == num || n in was)
+    }
 }
+fun showNumber(n: Long) = "AT-" + n.toString().padStart(5, '0')
 data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int) {
     /** Begun without the PC, which has not heard of it yet. */
     val local get() = id.startsWith(Repo.LOCAL)
@@ -140,7 +151,8 @@ class Api(private val host: String, private val port: Int, private val print: St
 }
 
 fun JSONObject.person() = Person(getString("id"), getString("name"), optString("birthday"), optString("gender"), getString("status"),
-    optJSONArray("faces")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } } ?: emptyList(), optBoolean("hasPhoto"))
+    optJSONArray("faces")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } } ?: emptyList(), optBoolean("hasPhoto"),
+    optLong("num"), optJSONArray("was")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList())
 fun JSONObject.session() = Session(getString("id"), getString("date"), getInt("start"), getInt("end"), optString("room"), optBoolean("closed"), optInt("count"))
 fun JSONObject.mark() = Mark(getString("person"), getBoolean("present"), getLong("at"), optString("device"), optBoolean("manual"))
 fun JSONArray.floats() = FloatArray(length()) { getDouble(it).toFloat() }

@@ -145,10 +145,10 @@ fun MomentsPage(repo: Repo, s: AppState, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
             if (late.isNotEmpty()) group("Not seen yet", "Usually here at this time", late) { p ->
-                Who(p, "Not counted today") { Chip("Here", Glyph.Check, "Count ${p.name} by hand") { repo.correct(p.id, true) } }
+                Who(p, s.tag(p), "Not counted today") { Chip("Here", Glyph.Check, "Count ${p.name} by hand") { repo.correct(p.id, true) } }
             }
-            if (away.isNotEmpty()) group("Missing lately", "Missed at least three of their usual days in a row", away) { (p, a) -> Who(p, "Last here ${a.last.long()}") { T(count(a.missed, "day", "days"), size = 14.sp, color = C.sub) } }
-            if (born.isNotEmpty()) group("Birthdays this week", null, born) { (p, d) -> Who(p, if (d == today) "Today" else d.long()) { if (d == today) Draw(Glyph.Cake, 24.dp, Orange, 2f) } }
+            if (away.isNotEmpty()) group("Missing lately", "Missed at least three of their usual days in a row", away) { (p, a) -> Who(p, s.tag(p), "Last here ${a.last.long()}") { T(count(a.missed, "day", "days"), size = 14.sp, color = C.sub) } }
+            if (born.isNotEmpty()) group("Birthdays this week", null, born) { (p, d) -> Who(p, s.tag(p), if (d == today) "Today" else d.long()) { if (d == today) Draw(Glyph.Cake, 24.dp, Orange, 2f) } }
             if (late.isEmpty() && away.isEmpty() && born.isEmpty()) item { T("Nothing to point out today. Birthdays come from the details you save. It takes about two weeks of counting to learn who usually comes.", Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center) }
         }
         TitleBar("Moments", nav::back)
@@ -161,9 +161,9 @@ private fun <E> LazyListScope.group(title: String, sub: String?, list: List<E>, 
 }
 
 @Composable
-private fun Who(p: Person, sub: String, end: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 66.dp).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+private fun Who(p: Person, id: String, sub: String, end: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 66.dp).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
     Initials(p)
-    Column(Modifier.weight(1f)) { T(p.name, weight = FontWeight.SemiBold); T(sub, size = 14.sp, color = C.sub) }
+    Column(Modifier.weight(1f)) { T(p.name, weight = FontWeight.SemiBold); if (id.isNotEmpty()) T(id, size = 13.sp, color = C.sub); T(sub, size = 14.sp, color = C.sub) }
     end()
 }
 
@@ -211,7 +211,7 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (r.people[p.id]?.expected == true) Green else Cyan
                 drawRoundRect(c, Offset(left, top), Size(w, w), CornerRadius(min(w / 4, 16.dp.toPx())), Stroke(2.5.dp.toPx()))
                 if (p != null) {
-                    val t = pen.measure(p.name.substringBefore(' '), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
+                    val t = pen.measure(listOf(p.name.substringBefore(' '), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
                     val tw = t.size.width + 18.dp.toPx(); val th = 23.dp.toPx(); val tx = left + w / 2 - tw / 2; val ty = top - th - 6.dp.toPx()
                     drawRoundRect(c, Offset(tx, ty), Size(tw, th), CornerRadius(th / 2)); drawText(t, topLeft = Offset(tx + 9.dp.toPx(), ty + (th - t.size.height) / 2))
                 }
@@ -235,7 +235,7 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 Column { T("Everyone is accounted for", size = 17.sp, weight = FontWeight.Bold); T("In ${spent(r.done - r.started)}", size = 14.sp, color = C.sub) }
             } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
                 items(missing, { it.id }) { p ->
-                    Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(48.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(p.name, Modifier.weight(1f), weight = FontWeight.Medium, lines = 1); Chip("Here", Glyph.Check, "${p.name} is here") { repo.extra.byHand(p.id, true) } }
+                    Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(48.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(s.called(p), Modifier.weight(1f), weight = FontWeight.Medium, lines = 1); Chip("Here", Glyph.Check, "${p.name} is here") { repo.extra.byHand(p.id, true) } }
                 }
             }
             broken?.let { T(it, Modifier.padding(6.dp), 14.sp, C.bad) }
@@ -261,7 +261,7 @@ private fun RollEnd(s: AppState, r: Roll, nav: Nav) {
                         "${found.size} of ${found.size + missing.size}, " + if (missing.isEmpty()) "in ${spent(r.done - r.started)}" else "ended at ${clock(r.ended)}", fill = if (missing.isEmpty()) BlueFill else OrangeFill)
                 }
             }
-            val row: @Composable (Pair<Person, RollPerson>) -> Unit = { (p, x) -> Who(p, if (!x.found) "Not found" else (if (x.manual) "By hand at ${clock(x.at)}" else "Seen at ${clock(x.at)}") + if (x.device.isNotEmpty()) ", ${x.device}" else "") { Dot(if (x.found) Green else Orange) } }
+            val row: @Composable (Pair<Person, RollPerson>) -> Unit = { (p, x) -> Who(p, s.tag(p), if (!x.found) "Not found" else (if (x.manual) "By hand at ${clock(x.at)}" else "Seen at ${clock(x.at)}") + if (x.device.isNotEmpty()) ", ${x.device}" else "") { Dot(if (x.found) Green else Orange) } }
             if (missing.isNotEmpty()) group("Not found", null, missing, row)
             if (found.isNotEmpty()) group("Found", null, found, row)
             if (extra.isNotEmpty()) group("Also there", "Not counted today before the roll call", extra, row)

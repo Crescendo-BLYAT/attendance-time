@@ -49,7 +49,7 @@ class ScreensTest(private val dark: Boolean) {
     private fun repo(): Repo {
         val ctx = RuntimeEnvironment.getApplication()
         val names = "Aisha Rahman,Andi Pratama,Bea Santos,Carlo Reyes,Dewi Lestari,Elena Cruz,Farid Hakim,Grace Tan,Hana Kim,Ivan Mendoza,Joy Navarro,Kevin Lim".split(',')
-        val people = names.mapIndexed { i, n -> Person("p$i", n, "1998-05-14", if (i % 2 == 0) "female" else "male", "regular", emptyList(), true) } + (1..2).map { Person("u$it", "Unknown-$it", "", "male", "new", emptyList(), true) }
+        val people = names.mapIndexed { i, n -> Person("p$i", n, "1998-05-14", if (i % 2 == 0) "female" else "male", "regular", emptyList(), true, num = i + 1L) } + (1..2).map { Person("u$it", "Unknown-$it", "", "male", "new", emptyList(), true, num = 20L + it) }
         val at = today.atTime(8, 5).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val x = Session("s", today.toString(), 0, 1439, "Main room", false, 12)
         val marks = people.filterIndexed { i, _ -> i != 4 && i != 9 }.mapIndexed { i, p -> p.id to Mark(p.id, true, at + i * 97_000, if (i % 3 == 0) "Phone 2" else "Phone 1", false) }.toMap()
@@ -177,10 +177,11 @@ class ScreensTest(private val dark: Boolean) {
     @Test fun export() { open("export"); shot("export") }
     @Test fun sheet() {
         val people = listOf("Aisha Rahman" to setOf(21, 22, 23, 24, 25), "Andi Pratama" to setOf(21, 22, 24), "Bartholomew Alexander Santos-Villanueva" to setOf(23), "Carlo Reyes" to emptySet(), "Dewi Lestari" to setOf(25), "Elena Cruz" to setOf(21, 25))
-        ui.setContent { AppTheme(dark) { Card { Preview(java.time.YearMonth.of(2026, 12), 28, people) } } }
+        val rows = people.mapIndexed { i, (n, d) -> SheetRow(showNumber(i + 1L), n, d) }
+        ui.setContent { AppTheme(dark) { Card { Preview(java.time.YearMonth.of(2026, 12), 28, rows) } } }
         shot("sheet")
         ui.onNodeWithText("6 people", useUnmergedTree = true).assertExists()
-        ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(2) // the 21st and the 25th
+        ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(1) // the 25th
     }
 
     @Test fun server() { open("server"); shot("server"); ui.onNodeWithText("Debug logging").performClick(); shot("server-debug"); ui.onNodeWithText("Debug logging").performClick() }
