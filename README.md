@@ -270,7 +270,7 @@ Releases are built on your own computer and their files are attached by hand. Pu
 - **Needs:** GitHub Desktop or Git, JDK 17 or newer, the Android SDK with the NDK, Go, NSIS 3 and the GitHub CLI. It offers to install Go, NSIS and the GitHub CLI if they are missing, and asks you to sign in to GitHub once.
 - **Try without publishing:** `Release.cmd -DryRun`.
 
-GitHub can still build the files itself if you want it to: under **Actions**, choose **Release**, **Run workflow**, and pick the release's tag. It replaces the title, notes and files with its own. It uses the signing key from four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+**Releases are immutable.** Once published, a release's files and tag cannot be changed, and the tag cannot be used again, even if the release is deleted. Attach every file before publishing (`Release.cmd` does), and fix a mistake with a new version. For the same reason the **Release** workflow under **Actions** can no longer add files to a published release.
 
 ## Models
 
