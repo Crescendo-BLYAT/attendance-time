@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
@@ -124,7 +125,10 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     BackHandler(nav.pages.size == 1 && !exit.armed) { exit.armed = true }
     if (s.link == null || page != "home") LightBars(s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L))
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
-    Box(Modifier.fillMaxSize().background(C.bg)) {
+    // In a wide window the pages stay a readable column in the middle. The camera takes it all.
+    val camera = s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L)
+    Box(Modifier.fillMaxSize().background(C.bg), Alignment.TopCenter) {
+        Box(if (camera) Modifier.fillMaxSize() else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).widthIn(max = PageWidth).fillMaxSize()) {
         when {
             !s.loaded -> {}
             s.link == null -> PairPage(repo, null)
@@ -139,6 +143,7 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
             page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
             page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
             else -> HomePage(repo, s, nav)
+        }
         }
         Hint("Go back again to exit", exit, Alignment.BottomCenter)
     }
@@ -208,9 +213,11 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
+            // In a low window the logo is smaller, so what is under it still shows.
+            val logo = min(width, maxHeight * 0.6f / 1.025f)
             // Tall status bars push the logo down so its name stays clear of them.
             val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
-            val hero = width * 1.025f + drop
+            val hero = logo * 1.025f + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
                 Box(Modifier.fillMaxWidth().height(hero - 8.dp)) {
                     // The logo sinks and fades as the page scrolls up over it.
@@ -222,7 +229,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Black, 0.74f to Color.Black, 0.81f to Color.Black.copy(alpha = 0.85f), 0.9f to Color.Black.copy(alpha = 0.5f), 0.96f to Color.Black.copy(alpha = 0.15f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                     }.clipToBounds().background(Color.Black)) {
-                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop - 8.dp).size(width * 1.092f), contentScale = ContentScale.Crop)
+                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.fillMaxWidth().wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop - 8.dp).size(logo * 1.092f), contentScale = ContentScale.Crop)
                     }
                 }
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
@@ -520,8 +527,8 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     DisposableEffect(tracker) { onDispose { val id = live.session?.id ?: session.id; kotlin.concurrent.thread { tracker.rest().forEach { repo.unclear(id, it) } } } }
 
     val here = s.people.count { s.marks[it.id]?.present == true }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CameraBox(Modifier.fillMaxSize()) { f ->
+    CameraPage { picture, panel ->
+        CameraBox(picture) { f ->
             try {
                 val found = faces.find(f)
                 if (counting) {
@@ -541,7 +548,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             } catch (e: Exception) { scope.launch { broken = why(e) } }
         }
         val pen = rememberTextMeasurer()
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(picture.clipToBounds()) {
             val (dim, list) = boxes
             val k = max(size.width / dim.first, size.height / dim.second)
             val ox = (size.width - dim.first * k) / 2
@@ -562,16 +569,16 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
+        Box(picture) { Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
             Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(session.room.ifEmpty { LocalDate.parse(session.date).long() }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
                 T("${hm(session.start)} till ${hm(session.end)}" + if (s.counting > 1) ", ${s.counting} phones counting" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
-        }
+        } }
         Hint("Go back again to stop counting", leave)
-        AllSeen(boxes.second.size > 1 && boxes.second.all { it.second != null })
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+        Box(picture) { AllSeen(boxes.second.size > 1 && boxes.second.all { it.second != null }) }
+        Column(panel, Arrangement.Center) {
         CheerBanner(repo, recent, Modifier.padding(bottom = 10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
@@ -591,6 +598,20 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
         }
         }
     }
+}
+
+/**
+ * The camera with its panel: under the picture on a phone held upright, beside it in a wide window.
+ * A panel too tall for a low window scrolls.
+ */
+@Composable
+fun CameraPage(content: @Composable BoxScope.(picture: Modifier, panel: Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+    val wide = maxWidth > maxHeight && maxWidth >= 560.dp
+    val side = if (wide) min(360.dp, maxWidth * 0.48f) else 0.dp
+    val panel = (if (wide) Modifier.align(Alignment.CenterEnd).width(side).fillMaxHeight().verticalScroll(rememberScrollState(), reverseScrolling = true).statusBarsPadding()
+        else Modifier.align(Alignment.BottomCenter).widthIn(max = PageWidth).heightIn(max = maxHeight * 0.66f).verticalScroll(rememberScrollState(), reverseScrolling = true))
+        .navigationBarsPadding().padding(12.dp)
+    content(Modifier.fillMaxSize().padding(end = side), panel)
 }
 
 @Composable
@@ -614,7 +635,7 @@ fun Named(name: String, id: String, modifier: Modifier = Modifier, lines: Int = 
 fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
     val (pic, note) = photoOf(repo, p)
     Dialog(close) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(C.chip), Alignment.Center) {
                 if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(note, Modifier.padding(20.dp), 15.sp, C.sub, align = TextAlign.Center)
             }

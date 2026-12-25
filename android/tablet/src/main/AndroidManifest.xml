@@ -20,6 +20,7 @@
         android:networkSecurityConfig="@xml/local_only"
         android:supportsRtl="true"
         android:theme="@style/Theme.App"
+        android:resizeableActivity="true"
         tools:targetApi="31">
         <activity
             android:name=".MainActivity"

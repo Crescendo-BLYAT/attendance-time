@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -188,8 +189,8 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     val missing = all.filter { !it.found }.mapNotNull { names[it.person] }
     val done = missing.isEmpty() && all.isNotEmpty()
     LaunchedEffect(done) { if (done) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CameraBox(Modifier.fillMaxSize()) { f ->
+    CameraPage { picture, panel ->
+        CameraBox(picture) { f ->
             try {
                 // Strangers are left out: a roll call only looks for people the app knows.
                 val seen = tracker.update(f, faces.find(f), match, System.currentTimeMillis())
@@ -198,9 +199,9 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 scope.launch { boxes = (f.w to f.h) to list; if (new > 0 && repo.sound) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
             } catch (e: Exception) { scope.launch { broken = e.message ?: "The camera stopped" } }
         }
-        AllSeen(done)
+        Box(picture) { AllSeen(done) }
         val pen = rememberTextMeasurer()
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(picture.clipToBounds()) {
             val (dim, list) = boxes
             val k = max(size.width / dim.first, size.height / dim.second)
             val ox = (size.width - dim.first * k) / 2; val oy = (size.height - dim.second * k) / 2
@@ -217,14 +218,14 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
+        Box(picture) { Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
             Small(Glyph.Back, "Back, the roll call goes on", Color.White, size = 24.dp) { nav.back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("Roll call", size = 18.sp, color = Color.White, weight = FontWeight.Bold)
                 T("Started at ${clock(r.started)}" + if (r.by.isNotEmpty() && r.by != s.link?.phone) " by ${r.by}" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
-        }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+        } }
+        Column(panel.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.SpaceBetween, Alignment.Bottom) {
                 Row(verticalAlignment = Alignment.Bottom) { T("${all.size - missing.size}", size = 50.sp, weight = FontWeight.Bold); T("of ${all.size} found", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
                 T(if (done) "" else "${missing.size} missing", Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.bad, FontWeight.SemiBold)

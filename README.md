@@ -57,9 +57,11 @@ The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Ser
 
 The single file `AttendanceServer-x.y.z.exe` still works without installing. Run like that, a PC with nothing on it asks on first start instead.
 
+**Samsung DeX and split screen:** the phone app and both tablet apps can be resized freely, and a count goes on while you do. The camera is still the phone's own back camera.
+
 ## A tablet as the server
 
-A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom. It also fits resized windows, such as on Samsung DeX and in split screen.
+A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
 1. **Install** `AttendanceTabletServer-1.9.3.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.

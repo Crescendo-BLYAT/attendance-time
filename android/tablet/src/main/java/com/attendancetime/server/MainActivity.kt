@@ -39,6 +39,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.io.File
@@ -116,6 +117,7 @@ class MainActivity : Activity() {
         val shut = locked && !open
         web.visibility = if (page != null && !shut) View.VISIBLE else View.INVISIBLE
         cover.visibility = if (web.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        (cover.parent as View).visibility = cover.visibility
         if (web.visibility != View.VISIBLE) black(false)
         else web.evaluateJavascript("window.fold && (dark = null, fold())", null)
         val on = prefs.getBoolean("run", true)
@@ -286,7 +288,9 @@ class MainActivity : Activity() {
             addView(button, LinearLayout.LayoutParams(dp(220), dp(54)).apply { topMargin = dp(26) })
         }
         strip = View(this)
-        val body = FrameLayout(this).apply { addView(web); addView(cover) }
+        // In a low window, such as on DeX, the cover scrolls rather than cutting off its button.
+        val scroller = ScrollView(this).apply { isFillViewport = true; addView(cover) }
+        val body = FrameLayout(this).apply { addView(web); addView(scroller) }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); addView(strip, LinearLayout.LayoutParams(-1, 0)); addView(body, LinearLayout.LayoutParams(-1, 0, 1f)) }
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 30) {

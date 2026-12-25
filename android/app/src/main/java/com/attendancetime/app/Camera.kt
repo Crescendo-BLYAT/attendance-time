@@ -3,6 +3,9 @@ package com.attendancetime.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
@@ -92,6 +95,14 @@ fun CameraBox(modifier: Modifier = Modifier, onFrame: (Frame) -> Unit) {
             .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).setResolutionStrategy(ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setOutputImageRotationEnabled(true)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        // The window stays as it is when the screen turns, so the camera is told here.
+        val screens = context.getSystemService(DisplayManager::class.java)
+        val turned = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) {}
+            override fun onDisplayRemoved(id: Int) {}
+            override fun onDisplayChanged(id: Int) { view.display?.rotation?.let { preview.targetRotation = it; analysis.targetRotation = it } }
+        }
+        screens.registerDisplayListener(turned, Handler(Looper.getMainLooper()))
         analysis.setAnalyzer(worker) { img -> img.use { if (!gone) handler(it.frame()) } }
         future.addListener({
             if (gone) return@addListener
@@ -100,7 +111,7 @@ fun CameraBox(modifier: Modifier = Modifier, onFrame: (Frame) -> Unit) {
                 preview.surfaceProvider = view.surfaceProvider
             } catch (_: Exception) { broken = true }
         }, ContextCompat.getMainExecutor(context))
-        onDispose { gone = true; analysis.clearAnalyzer(); provider?.unbind(preview, analysis); worker.shutdown() }
+        onDispose { gone = true; screens.unregisterDisplayListener(turned); analysis.clearAnalyzer(); provider?.unbind(preview, analysis); worker.shutdown() }
     }
     Box(modifier) { AndroidView({ view }, Modifier.fillMaxSize()) }
 }
