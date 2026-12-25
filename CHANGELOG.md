@@ -4,11 +4,11 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## 1.10.0 - 2026-12-26
 
+- **Update the server and all phones together**, because older phone apps still set their own date, time and room.
 - New **Rooms** page on the server: add, rename and delete rooms, each with an emoji, and set the date and time phones count in.
 - Phones only choose a room. They can no longer set the date or time, or type a room name.
 - The Excel file is saved on the server only. Phones and helper PCs and tablets no longer export it.
 - The Excel file has the pages **Global** (was Regular), **New** and one per room. A room's page lists who was first seen there each day.
-- Update the phones and the server together.
 - Fixed: making the Windows window small no longer squeezes text or cuts off buttons. Un-maximising gives a roomy window that fits your screen's scaling, it cannot be dragged smaller than its pages can show, and the pages rearrange to fit.
 - The tablet apps fit small, narrow and freely resized windows, such as on Samsung DeX and in split screen.
 - The phone app works on Samsung DeX and in split screen: its window can be any shape, pages stay a tidy column in wide windows, the camera has its panel beside it, and resizing does not stop a count. A phone with the app full screen stays upright as before.
