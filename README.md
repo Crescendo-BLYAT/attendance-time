@@ -88,6 +88,24 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 `EndToEndTest` runs two phones against the real server. It is skipped unless `ATT_SERVER` (a server built for your computer) and `ATT_FACES` (a folder of `person_shot.jpg` photos) are set.
 
+## Releasing a version
+
+GitHub builds and publishes releases by itself when a version tag is pushed.
+
+1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
+2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
+3. Commit, then push the tag:
+
+```sh
+git tag v1.0.2 && git push origin v1.0.2
+```
+
+The release gets that changelog section as its notes, with the signed APK and `AttendanceServer.exe` attached. It stops without publishing if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
+
+To try a build without publishing, open **Actions**, then **Release**, then **Run workflow**.
+
+The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+
 ## Models
 
 | File | Source | License |
