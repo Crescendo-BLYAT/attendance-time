@@ -29,6 +29,8 @@ import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -61,6 +63,7 @@ class MainActivity : Activity() {
     private var leftAt = 0L
     private var away = false // in a file picker or share sheet that this app opened
     private var sheet: Uri? = null
+    private var picking: ValueCallback<Array<Uri>>? = null
 
     private val night get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     private val canLock get() = getSystemService(KeyguardManager::class.java).isDeviceSecure
@@ -178,13 +181,14 @@ class MainActivity : Activity() {
     private fun go(code: Int, i: Intent) = runOnUiThread {
         away = true
         @Suppress("DEPRECATION")
-        try { if (code == 0) startActivity(i) else startActivityForResult(i, code) } catch (_: Exception) { away = false; problem("This tablet has no app for that") }
+        try { if (code == 0) startActivity(i) else startActivityForResult(i, code) } catch (_: Exception) { away = false; picking?.onReceiveValue(null); picking = null; problem("This tablet has no app for that") }
     }
 
     private val backups get() = File(dataFolder, "backups")
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        if (code == PICK) { picking?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); picking = null; return }
         val u = data?.data ?: return
         if (result != RESULT_OK) return
         thread {
@@ -238,6 +242,13 @@ class MainActivity : Activity() {
                 override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { recreate(); return true }
             }
         }
+        web.webChromeClient = object : WebChromeClient() {
+            // A file field on a page, such as for a photo.
+            override fun onShowFileChooser(v: WebView, back: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                picking?.onReceiveValue(null); picking = back
+                go(PICK, p.createIntent()); return true
+            }
+        }
         val type = resources.getFont(R.font.inter)
         fun label(size: Float, color: Int) = TextView(this).apply { typeface = type; setTextSize(TypedValue.COMPLEX_UNIT_SP, size); setTextColor(color); gravity = Gravity.CENTER }
         title = label(26f, text).apply { fontVariationSettings = "'wght' 700" }
@@ -274,6 +285,7 @@ class MainActivity : Activity() {
     private companion object {
         const val FOLDER = 1
         const val BACKUP = 2
+        const val PICK = 3
         const val FROM = " from file"
         const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     }

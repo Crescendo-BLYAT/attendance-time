@@ -280,3 +280,18 @@ func TestOldBackupsGetEncrypted(t *testing.T) {
 		t.Fatal("not restored", p)
 	}
 }
+
+func TestAlike(t *testing.T) {
+	s := newStore(t)
+	a, b := add(t, s, "Aisha", 1), add(t, s, "Bo", 7)
+	u := add(t, s, "Unknown-9", 20)
+	if err := s.AddReview(Review{ID: "review-one", Session: todaySession(t, s).ID, At: time.Now().UnixMilli(), Device: "P", Faces: [][]float32{face(7)}, Photo: pic()}); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := s.Alike("review-one"); err != nil || len(o) != 2 || o[0] != b.ID || o[1] != a.ID {
+		t.Fatal("the most alike registered person should come first", o, err)
+	}
+	if o, err := s.Alike(u.ID); err != nil || len(o) != 2 {
+		t.Fatal("only registered people can be picked", o, err)
+	}
+}

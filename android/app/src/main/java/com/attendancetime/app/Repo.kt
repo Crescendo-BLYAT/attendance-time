@@ -514,7 +514,13 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     }
 
     suspend fun merge(keep: String, drop: String) {
-        call { it.json("/v1/merge", JSONObject().put("keep", keep).put("drop", drop)) }
+        flush() // someone counted a moment ago may not be on the PC yet
+        val to = renamed[keep] ?: keep; val from = renamed[drop] ?: drop
+        if (to != from) call { it.json("/v1/merge", JSONObject().put("keep", to).put("drop", from)) }
+        _state.update { s ->
+            val m = s.marks[from]?.takeIf { it.present }
+            s.copy(people = s.people.filter { it.id != from }, marks = if (m == null || s.marks[to]?.present == true) s.marks - from else s.marks - from + (to to m.copy(person = to)))
+        }
         poke()
     }
 

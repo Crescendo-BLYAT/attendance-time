@@ -22,12 +22,16 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.2.0.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.3.0.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
 
-Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. The menu at the top opens **Add a person**, **Export to Excel** and **Server**.
+Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person**, **Server** and **Export to Excel** are there too.
+
+Nobody has to pose. People are added while you count, once they face the camera for a moment. **Add a person** takes one photo from the front.
+
+Going back on the home page asks for a second time before the app closes. The same goes for leaving a count.
 
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
@@ -38,6 +42,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 - Phones that start in the same time frame join the same session. Someone already counted by one phone is skipped by the rest.
 - A name needs two matching looks. A face the app is unsure about is never guessed.
 - A face nobody has registered is added as `Unknown-1`, `Unknown-2` and so on, with a photo from the counting. The person has to face the camera. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
+- When an Unknown is someone already registered, join them by hand: open the Unknown on the phone and tap **Already registered?**, or choose **Merge** under **People** on the PC. Pick the person from the photos, the most alike come first. Their attendance is joined and the app learns that look, so it knows them better next time. If you are not sure, leave it: they stay Unknown until you decide. Joining needs the PC and cannot be undone.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
 - A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
 - A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.

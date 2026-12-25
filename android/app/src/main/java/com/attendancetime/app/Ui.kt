@@ -225,7 +225,6 @@ enum class Glyph(d: String) {
     Next("M9 5l7 7-7 7"),
     Down("M5 9l7 7 7-7"),
     Plus("M12 5v14M5 12h14"),
-    More("M12 5h.01M12 12h.01M12 19h.01"),
     Check("M5 12.5l4.5 4.5L19 7.5"),
     Photo("M7 4h10a3.5 3.5 0 0 1 3.5 3.500v9a3.5 3.5 0 0 1-3.5 3.500H7a3.5 3.5 0 0 1-3.5-3.500v-9A3.5 3.5 0 0 1 7 4zM7.4 9.500a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M4 17l5-4.5 3.5 3 3-2.5 4.5 4"),
     Edit("M4.5 19.500l1.1-4.300L16 4.8 19.2 8 8.8 18.400z"),
@@ -248,7 +247,7 @@ enum class Glyph(d: String) {
 
 @Composable
 fun Draw(glyph: Glyph, size: Dp, ink: Color, width: Float = 1.9f) =
-    Box(Modifier.size(size).drawBehind { scale(this.size.width / 24, Offset.Zero) { drawPath(glyph.path, ink, style = Stroke(if (glyph == Glyph.More) 4f else width, cap = StrokeCap.Round, join = StrokeJoin.Round)) } })
+    Box(Modifier.size(size).drawBehind { scale(this.size.width / 24, Offset.Zero) { drawPath(glyph.path, ink, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)) } })
 
 /** Plain icon button. */
 @Composable

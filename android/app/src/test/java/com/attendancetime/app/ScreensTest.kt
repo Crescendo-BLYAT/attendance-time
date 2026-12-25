@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -90,8 +91,48 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNode(hasContentDescription("Start time", substring = true)).performScrollTo().performClick(); shot("home-time")
         ui.onNode(hasContentDescription("Start time", substring = true)).performClick()
         ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
-        ui.onNode(hasContentDescription("More options")).performClick()
-        check(ui.onAllNodesWithText("Server").fetchSemanticsNodes().size == 2) // the card heading and the menu
+        ui.onNodeWithText("Add a person").assertExists()
+        ui.onNodeWithText("Front desk PC").assertExists()
+    }
+
+    @Test fun backTwiceToExit() {
+        ui.mainClock.autoAdvance = false
+        open("home"); ui.mainClock.advanceTimeBy(500)
+        fun press() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle(); ui.mainClock.advanceTimeBy(200) }
+        press(); check(!ui.activity.isFinishing) { "one back closed the app" }
+        ui.onNodeWithText("Go back again to exit").assertExists(); shot("exit")
+        ui.mainClock.advanceTimeBy(3000); ui.onNodeWithText("Go back again to exit").assertDoesNotExist()
+        press(); check(!ui.activity.isFinishing) { "a late second back closed the app" }
+        press(); check(ui.activity.isFinishing) { "two quick backs did not close the app" }
+    }
+
+    @Test fun backTwiceToStopCounting() {
+        ui.mainClock.autoAdvance = false
+        open("home"); ui.mainClock.advanceTimeBy(500)
+        ui.onNodeWithText("Start counting").performClick()
+        repeat(50) { Thread.sleep(50); ui.mainClock.advanceTimeBy(50) }
+        ui.onNodeWithText("Finish").assertExists()
+        fun press() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle(); ui.mainClock.advanceTimeBy(200) }
+        press(); ui.onNodeWithText("Finish").assertExists(); ui.onNodeWithText("Go back again to stop counting").assertExists()
+        ui.mainClock.advanceTimeBy(3000)
+        ui.onNode(hasContentDescription("Stop and go back")).performClick(); ui.mainClock.advanceTimeBy(200); ui.onNodeWithText("Finish").assertExists()
+        press(); ui.onNodeWithText("Finish").assertDoesNotExist(); check(!ui.activity.isFinishing)
+    }
+
+    @Test fun pickWhoItIs() {
+        open("edit:u1"); ui.onNodeWithText("Already registered?").performScrollTo().performClick()
+        Thread.sleep(400); shot("same")
+        ui.onNode(hasContentDescription("Search")).performTextInput("grace")
+        ui.onNodeWithText("Aisha Rahman").assertDoesNotExist()
+        ui.onNodeWithText("Grace Tan").performClick()
+        ui.onNodeWithText("Is this Grace Tan?").assertExists(); Thread.sleep(400); shot("same-ask", true)
+        ui.onNodeWithText("No").performClick(); ui.onNodeWithText("Is this Grace Tan?").assertDoesNotExist()
+    }
+
+    @Test fun mostAlikeFirst() {
+        fun p(id: String, name: String, vararg v: Float) = Person(id, name, "", "", "regular", listOf(v), false)
+        val u = p("u", "Unknown-3", 1f, 0f)
+        check(alike(u, listOf(u, p("v", "Unknown-4", 1f, 0f), p("a", "Ana", 0f, 1f), p("b", "Bo", 0.9f, 0.1f), Person("c", "Cy", "", "", "regular", emptyList(), false))).map { it.id } == listOf("b", "a", "c"))
     }
 
     /** Things worth pointing out, and a roll call with some still missing. */

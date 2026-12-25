@@ -4,6 +4,21 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-25
+
+Update the PC first, then the phones. Phones stay paired.
+
+### Phone app
+
+- New: join an Unknown with someone already registered by picking them from the photos. Open the Unknown and tap **Already registered?** The most alike come first. If you are not sure, they stay Unknown.
+- **Add a person** takes one photo from the front. Nobody has to turn their head. With one photo the app misses a few more people than with three, and they show up as Unknown or under Review.
+- Going back on the home page closes the app only the second time, and so does leaving a count. One swipe by accident does nothing.
+- The menu with three dots is gone. Everything in it is on the home page.
+
+### Windows server
+
+- New: **Merge** beside every Unknown under People, with the same photo picker. It is also in **Review**, under **Who is it?**
+
 ## 1.2.0 - 2026-12-25
 
 Update the PC first, then the phones. Phones stay paired.

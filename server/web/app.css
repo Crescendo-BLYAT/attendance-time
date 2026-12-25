@@ -153,3 +153,13 @@ dialog .opt b{font-weight:600}
 @media(max-width:1000px){nav{width:214px}nav .logo{width:214px;height:210px}.search{width:150px}main{padding-right:18px}}
 @media(max-height:680px){nav .logo{height:200px;margin-bottom:0}nav button{height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.mid{text-align:center}
+.btn.wide{width:100%;margin-bottom:16px}
+.pickers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-height:340px;overflow:auto;margin-top:14px;padding:3px}
+.pickers button{border:0;background:none;padding:0 0 6px;font:inherit;font-size:14px;font-weight:600;line-height:19px;color:var(--text);cursor:pointer;border-radius:22px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.pickers button[hidden]{display:none}
+.pickers button:hover{background:var(--soft)}
+.pickers img,.pickers .tile{width:100%;height:auto;aspect-ratio:1;border-radius:22px;object-fit:cover;background:var(--chip);font-size:28px}
+.pair{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
+.pair .photo{flex:1;min-width:0;max-width:190px;height:auto;aspect-ratio:1;margin:0}
+#ps{width:100%}
