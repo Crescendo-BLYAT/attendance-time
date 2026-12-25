@@ -1,6 +1,6 @@
 'use strict';
 const token = location.hash.slice(1) || sessionStorage.t; sessionStorage.t = token;
-const machine = document.documentElement.dataset.machine || 'PC';
+const machine = document.documentElement.dataset.machine === 'tablet' ? 'tablet' : 'PC';
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', reviews = [], lastDraw = '';
@@ -54,76 +54,7 @@ function drawNav() {
     `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`;
 }
 
-const views = {
-  today() {
-    const s = shown && S.sessions.find((x) => x.id === shown) || current();
-    const past = S.sessions.filter((x) => !s || x.id !== s.id).slice(0, 12);
-    let h = `<div class="head"><h1>${s ? day(s.date) : 'Today'}</h1><div class="act">${s ? `<button class="btn" data-do="close">${s.closed ? 'Open again' : 'End session'}</button><button class="btn warn" data-do="delsession">Delete</button>` : ''}</div></div>`;
-    if (S.initial) h += `<div class="note">${tile('people', 'hot')}<div><b>The initial scan is open</b><p class="sub">Everyone added now goes to the Regular page. It ends by itself after the first session.</p></div><button class="btn go" data-do="endinitial">End it now</button></div>`;
-    if (!s) h += `<div class="card empty">No session yet today. Start counting on any paired phone.</div>`;
-    else {
-      const at = {}; marks.forEach((m) => { if (m.present) at[m.person] = m; });
-      const ph = S.devices.filter((d) => d.counting === s.id);
-      h += `<div class="card pad hero">${tile('people', 'xl')}<div><div class="big"><span>${Object.keys(at).filter((id) => S.people.some((p) => p.id === id)).length}</span>of ${S.people.length} present</div><p class="sub">${hm(s.start)} till ${hm(s.end)}${s.room ? ', ' + esc(s.room) : ''}</p></div><div class="sub st">${dot(ph.length ? 'on' : '')}<span>${ph.length ? 'Counting now:<br>' + ph.map((d) => esc(d.name)).join(', ') : s.closed ? 'Session ended' : 'No phone is counting'}</span></div></div>`;
-      h += ['regular', 'new'].map((k) => { const l = by(k); return l.length ? `<section><h2>${k === 'regular' ? 'Regular' : 'New'}</h2><div class="card names">${l.map((p) => `<div class="nm"><button data-mark="${p.id}" aria-pressed="${!!at[p.id]}" title="Click to correct"><span class="who">${dot(at[p.id] ? 'on' : '')}<span>${esc(p.name)}</span></span>${at[p.id] ? `<span class="sub" title="${esc(at[p.id].device)}">${at[p.id].manual ? 'By hand' : time(at[p.id].at)}</span>` : '<span class="sub bad">Not seen</span>'}</button>${photoBtn(p)}</div>`).join('')}</div></section>` : ''; }).join('');
-    }
-    if (past.length) h += `<section><h2>Other sessions</h2><div class="card">${past.map((x) => `<div class="row">${tile('today')}<div><b>${day(x.date)}</b><p class="sub">${hm(x.start)} till ${hm(x.end)}${x.room ? ', ' + esc(x.room) : ''}</p></div><div style="display:flex;align-items:center;gap:16px"><span class="sub">${x.count} present</span><button class="btn sm" data-session="${x.id}">Open</button></div></div>`).join('')}</div></section>`;
-    return h;
-  },
-  people() {
-    const all = by(page), l = all.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())), to = page === 'new' ? 'Regular' : 'New';
-    picked = new Set([...picked].filter((id) => all.some((p) => p.id === id)));
-    const tab = (k, t, c) => `<button data-page="${k}" aria-pressed="${page === k}">${t} ${c}</button>`;
-    const seg = `<div class="seg">${tab('regular', 'Regular', by('regular').length)}${tab('new', 'New', by('new').length)}${tab('review', 'Review', S.reviews)}</div>`;
-    if (page === 'review') return `<div class="head"><h1>People</h1></div><div class="head">${seg}</div>
-    <p class="sub" style="padding:0 4px;margin-top:-8px">Faces a phone was not sure about. They are not counted until you decide, and stay here until then.</p>
-    ${reviews.length ? `<div class="faces">${reviews.map((x) => { const m = S.people.find((p) => p.id === x.maybe); return `<div class="card look"><img data-face="${x.id}" alt="Face to review"><div><b>${m ? 'Looks like ' + esc(m.name) : 'Nobody similar'}</b><p class="sub">${m && x.counted ? 'Already counted that day. ' : ''}${short(x.at)}, ${time(x.at)}${x.device ? ', ' + esc(x.device) : ''}</p></div><div class="act">${m ? `<button class="btn sm go" data-is="${m.id}" data-review="${x.id}">Yes, count</button>` : ''}<button class="btn sm" data-who="${x.id}">${m ? 'Someone else' : 'Who is it?'}</button><button class="btn sm warn" data-drop-review="${x.id}">Remove</button></div></div>`; }).join('')}</div>` : '<div class="card empty">No faces to review.</div>'}`;
-    return `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}"><button class="btn" data-do="dups">${pic('find')}Find duplicates</button><button class="btn go" data-do="group">${pic('people')}Add from a photo</button></div></div>
-    <div class="head">${seg}
-    <button class="btn go" data-do="move" ${picked.size ? '' : 'disabled'}>Move ${picked.size || ''} to ${to}</button></div>
-    <p class="sub" style="padding:0 4px;margin-top:-8px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them.' : 'On page 1 of the sheet.'}</p>
-    <div class="card">${l.length ? `<table><thead><tr><th><input type="checkbox" id="all" aria-label="Choose everyone" ${l.every((p) => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Birthday</th><th>Gender</th><th>Added</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><input type="checkbox" data-pick="${p.id}" aria-label="Choose ${esc(p.name)}" ${picked.has(p.id) ? 'checked' : ''}></td><td><span class="who">${face(p)}<button class="t ${unknown(p) ? 'bad' : ''}" data-edit="${p.id}" title="Edit">${esc(p.name)}</button>${photoBtn(p)}</span></td><td>${p.birthday ? short(new Date(p.birthday + 'T00:00').getTime()) : '<span class="sub">Not set</span>'}</td><td>${{ male: 'Male', female: 'Female' }[p.gender] || '<span class="sub">Not set</span>'}</td><td class="sub">${short(p.createdAt)}, ${esc(p.createdBy)}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${p.id}">Edit</button> ${unknown(p) ? `<button class="btn sm" data-merge="${p.id}">Merge</button> ` : ''}<button class="btn sm" data-one="${p.id}">Move to ${to}</button></td></tr>`).join('')}</tbody></table>`
-      : `<div class="empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Choose Add from a photo to name everyone in a photo of the room, or start counting on a paired phone.'}</div>`}</div>`;
-  },
-  phones() {
-    return `<div class="head"><h1>Phones</h1><button class="btn go" data-do="pair">${pic('plus')}Pair a phone</button></div>
-    <div class="card">${S.devices.length ? S.devices.map((d) => `<div class="row">${tile('phones')}<div><b>${esc(d.name)}</b><p class="sub">${d.online ? d.counting ? 'Counting now' : 'Connected' : 'Last seen ' + short(d.lastSeen) + ', ' + time(d.lastSeen)}</p></div><div style="display:flex;align-items:center;gap:16px"><span class="st ${d.online ? 'ok' : 'sub'}">${dot(d.online ? 'on' : '')}${d.online ? 'Online' : 'Offline'}</span><button class="btn sm" data-unpair="${d.id}">Unpair</button></div></div>`).join('') : '<div class="empty">No phones yet. Choose Pair a phone, then scan the code with the app.</div>'}</div>
-    <div class="card"><div class="row">${tile('shield', 'hot')}<div><b>Phones cannot connect?</b><p class="sub">Let this program through Windows Firewall on private networks. Windows will ask you to confirm.</p></div><button class="btn" data-do="firewall">Allow</button></div></div>`;
-  },
-  sheets() {
-    if (!month) month = today().slice(0, 7);
-    const [y, m] = month.split('-').map(Number), ss = S.sessions.filter((x) => x.date.startsWith(month));
-    return `<div class="head"><h1>Sheets</h1></div>
-    <div class="card"><div class="row"><button class="btn arrow" data-month="-1" aria-label="Previous month">${pic('prev')}</button><b style="font-size:19px;font-weight:700">${ML[m - 1]} ${y}</b><button class="btn arrow" data-month="1" ${month >= today().slice(0, 7) ? 'disabled' : ''} aria-label="Next month">${pic('next')}</button></div>
-    <div class="row">${tile('people')}<div><b>Page 1, Regular</b><p class="sub">${n(by('regular').length, 'person', 'people')}</p></div></div><div class="row">${tile('people', 'hot')}<div><b>Page 2, New</b><p class="sub">${n(by('new').length, 'person', 'people')}</p></div></div>
-    <div class="row">${tile('today')}<div><b>Days counted</b><p class="sub">${new Set(ss.map((x) => x.date)).size}</p></div><button class="btn go" data-do="export">${pic('save')}Save as Excel</button></div></div>`;
-  },
-  care() {
-    const c = counts || {}, box = (k, t, sub, v) => `<label class="pick"><input type="checkbox" data-plan="${k}" ${plan[k] ? 'checked' : ''}><span>${t}<br><span class="sub">${sub}</span></span><span class="c">${v ?? ''}</span></label>`;
-    return `<div class="head"><h1>Maintenance</h1></div>
-    <div class="two"><section><h2>Database</h2><div class="card"><div class="row">${tile('shrink')}<div><b>Compact</b><p class="sub">Now ${size(S.size)}. Checks the file, then frees unused space.</p></div><button class="btn" data-do="compact">Compact</button></div>
-    <div class="row">${tile('check')}<div><b>Check for problems</b><p class="sub">Reads the whole file. Changes nothing.</p></div><button class="btn" data-do="check">Check</button></div></div></section>
-    <section><h2>Initial scan</h2><div class="card"><div class="row">${tile('people')}<div><b>${S.initial ? 'Open now' : 'Finished'}</b><p class="sub">${S.initial ? 'New people now go to Regular.' : 'New people now go to New.'}</p></div>${S.initial ? '<button class="btn" data-do="endinitial">End it now</button>' : ''}</div>
-    <div class="row">${tile('again', 'hot')}<div><b>Start over</b><p class="sub">Goes back to the initial scan.</p></div><button class="btn warn" data-do="startover">Start over</button></div></div></section></div>
-    <section><h2>Cleanup</h2><div class="card">
-    <label class="pick"><input type="checkbox" data-plan="old" ${plan.oldMonths ? 'checked' : ''}><span>Old attendance<br><span class="sub">Deletes whole months, so save the sheets first</span></span><select id="months" aria-label="Older than">${[3, 6, 12, 24, 36].map((x) => `<option value="${x}" ${x === (plan.oldMonths || 12) ? 'selected' : ''}>Older than ${x} months</option>`).join('')}</select><span class="c">${counts ? n(c.oldSessions, 'session') : ''}</span></label>
-    ${box('empty', 'Empty sessions', 'Past sessions where nobody was counted', counts && n(c.empty, 'session'))}${box('leftovers', 'Removed people', 'Names left behind with no attendance', counts && n(c.leftovers, 'name'))}${box('phones', 'Unused phones', 'Not connected for 90 days. They need pairing again', counts && n(c.phones, 'phone'))}${box('log', 'Old activity', 'Activity lines older than 90 days', counts && n(c.log, 'line'))}
-    <div class="row"><p class="sub">A backup is made first.</p><button class="btn go" data-do="clean" ${counts && Object.values(counts).some(Boolean) ? '' : 'disabled'}>Clean up</button></div></div></section>
-    <section><h2>Backups</h2><div class="card"><div class="row">${tile('care')}<div><b>${S.backups.length ? 'Last backup ' + short(S.backups[0].at) + ', ' + time(S.backups[0].at) : 'No backup yet'}</b><p class="sub">Made every day by itself. The last 14 are kept.</p></div><div class="act"><button class="btn" data-do="folder">Open folder</button><button class="btn" data-do="backup">Back up now</button></div></div>
-    <div class="row">${tile('sheets')}<div><b>Second folder</b><p class="sub ${S.backupFolder && !S.backupFolderOk ? 'bad' : ''}">${!S.backupFolder ? 'Not set. Use a USB drive or another PC, so a broken disk does not take everything' : esc(S.backupFolder) + (S.backupFolderOk ? '' : '. Not found, plug the drive in. Copies are caught up then')}</p></div><button class="btn" data-do="second">${S.backupFolder ? 'Change' : 'Set up'}</button></div>
-    <div class="row">${tile('shield', 'hot')}<div><b>Recovery code</b><p class="sub">Backups are encrypted. Another PC needs this code to open them, so write it down</p></div><button class="btn" data-do="code">Show</button></div>
-    ${S.backups.slice(0, 5).map((b) => `<div class="row"><div>${short(b.at)}, ${time(b.at)}<p class="sub">${esc(b.name.replace(/^\S+ \S+ /, '').replace(/\.(db|attbak)$/, '').replace(/^./, (x) => x.toUpperCase()))}, ${size(b.size)}${b.away ? ', in the second folder' : ''}</p></div><button class="btn sm" data-restore="${esc(b.name)}">Restore</button></div>`).join('')}</div></section>
-    <section><h2>Activity</h2><div class="card">${S.log.length ? S.log.slice(0, 8).map((l) => `<div class="row" style="min-height:46px"><span>${esc(l.text)}</span><span class="sub" style="flex:none">${short(l.at)}, ${time(l.at)}</span></div>`).join('') : '<div class="empty">Nothing yet.</div>'}</div></section>`;
-  },
-  settings() {
-    return `<div class="head"><h1>Settings</h1><button class="btn go" data-do="save">${pic('check')}Save</button></div>
-    <div class="card"><div class="row">${tile('pc')}<div><b>Server name</b><p class="sub">Shown on the phones</p></div><input class="in" id="sname" maxlength="40" value="${esc(S.name)}" aria-label="Server name"></div>
-    <label class="row">${tile('clock', 'hot')}<div><b>Start with Windows</b><p class="sub">Opens quietly in the tray</p></div><input type="checkbox" class="sw" role="switch" id="auto" ${S.autostart ? 'checked' : ''}></label>
-    <label class="row">${tile('settings', 'hot')}<div><b>Debug logging</b><p class="sub">Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file</p></div><input type="checkbox" class="sw" role="switch" id="debug" ${S.debug ? 'checked' : ''}></label>
-    <div class="row">${tile('today', 'hot')}<div><b>Delete old attendance by itself</b><p class="sub">Checked once a day, after the backup</p></div><select id="automonths" aria-label="Delete old attendance">${[0, 6, 12, 24, 36].map((x) => `<option value="${x}" ${x === S.autoMonths ? 'selected' : ''}>${x ? 'After ' + x + ' months' : 'Never'}</option>`).join('')}</select></div></div>
-    <div class="card"><div class="row">${tile('net')}<div><b>Address</b><p class="sub">Phones find this by themselves after pairing</p></div><span>${S.ips.length ? esc(S.ips[0]) + ', port ' + S.port : 'Not on a network'}</span></div><div class="row">${tile('tag')}<div><b>Version</b></div><span>${esc(S.version)}</span></div></div>`;
-  }
-};
+const views = {}; // pages.js fills this in
 
 function draw(force) {
   if (!S) return;
@@ -208,8 +139,7 @@ const acts = {
     });
     const f = $('#dlg form'), up = () => { const er = f.k.value === 'erase'; $('#conf').hidden = !er; $('#conf').style.display = er ? '' : 'none'; $('#so').disabled = er && f.c.value.trim() !== 'ERASE'; };
     f.oninput = up; up();
-  },
-  save() { run(() => api('/a/settings', { name: $('#sname').value, autoMonths: +$('#automonths').value, autostart: $('#auto').checked, debug: $('#debug').checked }), 'Saved'); }
+  }
 };
 function move(ids) { const to = page === 'new' ? 'regular' : 'new'; picked.clear(); run(() => api('/a/move', { ids, status: to }), `${n(ids.length, 'person', 'people')} moved to ${to === 'new' ? 'New' : 'Regular'}`); }
 function restore(name, code) {
@@ -309,5 +239,6 @@ document.addEventListener('change', async (e) => {
     try { counts = await api('/a/clean', { ...plan, run: false }); } catch (x) { toast(x.message); } t.blur(); draw(true);
   }
 });
-load(true);
+// The pages come from scripts that follow this one.
+addEventListener('DOMContentLoaded', () => load(true));
 setInterval(() => { if (!document.hidden) load(false); }, 1500);

@@ -24,6 +24,10 @@ Update the server first, then the phones. Phones stay paired. This also brings e
 
 ### Windows server
 
+- New layout, the same as the tablet's: it fills a wide window with two columns, has clear space around the edges and shows no scroll bars. Scrolling works as before.
+- New: the month's sheet can be read on screen under **Sheets**.
+- **People** shows the chosen person's photo and details beside the list.
+- Settings are saved as soon as you change them.
 - New: **Add from a photo** under People. Upload one photo of the room and say who each face is, or pick someone already registered. The phones know them from then on. The photo stays on the PC and is not kept.
 - The program file is larger, about 60 MB, because it now finds faces itself.
 

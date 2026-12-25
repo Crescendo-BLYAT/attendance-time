@@ -12,7 +12,8 @@
   --chip:#26262e;--picked:#474853;--quiet:#2b2b34;--quiet2:#383843;--off:#5a5b68;--dash:#4b4d60;--tint:#1d3040;--ontint:#c5e6fb;
   --good:#5fd68c;--bad:#ffa06b;--warn:#3a2018;--warn2:#4c2a1f;--field:#101014;--shadow:none
 }}
-*{box-sizing:border-box}
+*{box-sizing:border-box;scrollbar-width:none}
+::-webkit-scrollbar{display:none}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/21px Inter,"Segoe UI Variable Text","Segoe UI",sans-serif}
 button,input,select{font:inherit;color:inherit}

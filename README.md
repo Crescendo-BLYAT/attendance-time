@@ -40,7 +40,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 
 ## A tablet as the server
 
-A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages, laid out for a large touch screen. The month's sheet can be read on the screen too.
+A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
 1. **Install** `AttendanceTablet-1.5.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
@@ -125,7 +125,7 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 ## The Excel file
 
-One file per month, saved from the phone or the PC. The phone shows the last five days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+One file per month, saved from the phone or the server. The PC window and the tablet also show the month on screen under **Sheets**. The phone shows the last five days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
 
 ## Looking after the database
 

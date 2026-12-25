@@ -1,0 +1,95 @@
+/* The layout of the server window on a wide screen, shared by the PC and the tablet. */
+nav{width:236px}
+nav .logo{width:236px;height:236px}
+nav button{height:52px;color:var(--text)}
+nav button svg{width:36px;height:36px;padding:8px;border-radius:12px}
+main{padding:24px 24px 28px 12px}
+main>div{max-width:none;gap:18px}
+h1{font-size:29px;line-height:38px}
+.btn{height:48px;border-radius:24px;padding:0 22px;font-size:16px}
+.btn.sm{height:44px;border-radius:22px;padding:0 18px;font-size:15px}
+.btn.arrow{width:48px;padding:0}
+.seg{border-radius:27px}.seg button{height:46px;border-radius:23px;padding:0 18px;white-space:nowrap}
+.seg.full{display:grid;grid-template-columns:repeat(3,1fr)}.seg.full button{padding:0}
+.in,select{height:50px;border-radius:16px;font-size:16px}
+.search{width:230px;border-radius:25px}
+.ph{width:44px;height:44px;border-radius:22px}
+input[type=checkbox]:not(.sw){width:24px;height:24px}
+.split{display:grid;gap:20px;align-items:start}
+.split.today{grid-template-columns:minmax(0,1fr) 300px}.split.people{grid-template-columns:380px minmax(0,1fr)}.split.phones{grid-template-columns:minmax(0,1fr) 380px}
+
+.ctr{align-items:center;padding:28px 24px}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+section{min-width:0}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.names{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+.names button{min-height:52px;font-size:16px}
+.big span{font-size:68px;line-height:70px}
+.bar{height:10px;border-radius:5px;background:var(--chip);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;border-radius:5px;background:var(--go)}
+.tile.face{width:42px;height:42px;border-radius:13px;font-size:14px}.tile.face.hot{font-size:19px}
+.plist{padding:8px;overflow:auto;max-height:calc(100vh - 230px);overscroll-behavior:contain}
+.plist>div{display:flex;align-items:center;border-radius:18px;padding-right:14px}
+.plist>div.on{background:var(--soft)}
+.plist button{flex:1;min-width:0;min-height:60px;padding:8px 14px;border:0;border-radius:18px;background:transparent;display:flex;align-items:center;gap:14px;text-align:left}
+.plist b{display:block;font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.pic{flex:none;width:200px;height:200px;border-radius:24px;background:var(--tint);color:var(--ontint);display:grid;place-items:center;overflow:hidden;font-size:56px;font-weight:700}
+.pic.hot{background:var(--hot);color:#fff}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--sub)}.f .in,.f select{color:var(--text);width:100%}
+.who2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}.who2 .f:first-child{grid-column:1/3}
+.title{font-size:26px;line-height:34px;font-weight:700;overflow-wrap:anywhere}
+.qr{width:236px;height:236px;margin:12px auto 14px}
+.miss{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.miss .card{padding:18px;display:flex;flex-direction:column;gap:14px}
+.miss .tile.face{width:64px;height:64px;border-radius:20px;font-size:22px;background:var(--hot);color:#fff}
+.miss b{font-size:20px;line-height:26px;font-weight:700;overflow-wrap:anywhere}
+.runs{display:flex}.runs>div{flex:1;min-width:0;padding:22px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.runs .d{font-size:26px;line-height:34px;font-weight:700}
+.sheet{overflow:auto;max-height:calc(100vh - 112px);overscroll-behavior:contain}
+.sheet table{border-collapse:separate;border-spacing:0}
+.sheet th,.sheet td{height:31px;padding:0 2px;text-align:center;font-size:13px;width:auto;min-width:40px;background:var(--card)}
+.sheet tr>:first-child{position:sticky;left:0;z-index:1;min-width:168px;max-width:220px;padding:0 8px 0 18px;text-align:left;font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet tr>:last-child{padding-right:8px;text-align:center}
+.sheet thead th{position:sticky;top:0;z-index:2;padding-top:10px;padding-bottom:4px;line-height:16px}.sheet thead th:first-child{z-index:3}
+.sheet td{color:var(--blue)}.sheet .now{background:var(--soft)}
+.sheet tfoot td{position:sticky;bottom:0;z-index:2;height:42px;font-weight:700;color:var(--text);border-top:2px solid var(--dash)}.sheet tfoot td:first-child{z-index:3}
+dialog{width:480px}
+dialog .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--quiet);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.all{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:0 22px;margin:-4px 0 -8px;cursor:pointer}
+.names .ph{width:36px}
+/* A photo of the room never grows past the window. */
+.group{width:fit-content;max-width:100%;margin:0 auto}
+.group img{width:auto;max-width:100%;max-height:calc(100vh - 230px)}
+
+/* The PC window: clear space around everything, so nothing sits against the edges. */
+html[data-machine=pc] .app{gap:12px;padding:24px 32px;max-width:1860px;margin:0 auto}
+html[data-machine=pc] nav{padding:0;width:236px}
+html[data-machine=pc] nav .logo{margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
+html[data-machine=pc] main{padding:0 0 0 12px}
+html[data-machine=pc] .head{padding-top:2px}
+html[data-machine=pc] .plist{max-height:calc(100vh - 270px)}
+html[data-machine=pc] .sheet{max-height:calc(100vh - 130px)}
+@media(max-width:1250px){
+  html[data-machine=pc] .app{padding:18px 20px}
+  html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:200px}
+  html[data-machine=pc] nav .logo{height:190px}
+  html[data-machine=pc] .split.today{grid-template-columns:minmax(0,1fr) 250px}
+  html[data-machine=pc] .split.people{grid-template-columns:290px minmax(0,1fr)}
+  html[data-machine=pc] .split.phones{grid-template-columns:minmax(0,1fr) 320px}
+  html[data-machine=pc] .pic{width:130px;height:130px}
+  html[data-machine=pc] .search{width:160px}
+}
+@media(max-width:980px){
+  html[data-machine=pc] .split.today,html[data-machine=pc] .split.people,html[data-machine=pc] .split.phones,html[data-machine=pc] .two{grid-template-columns:minmax(0,1fr)}
+  html[data-machine=pc] .plist{max-height:340px}
+}
+@media(max-height:740px){html[data-machine=pc] nav .logo{height:150px;object-fit:contain}}
+@media(max-height:640px){
+  html[data-machine=pc] .app{padding-top:14px;padding-bottom:14px}
+  html[data-machine=pc] nav{gap:2px}
+  html[data-machine=pc] nav .logo{height:104px;margin-bottom:6px}
+  html[data-machine=pc] nav button{height:40px}
+  html[data-machine=pc] nav button svg{width:30px;height:30px;padding:6px}
+  html[data-machine=pc] nav .foot{padding-top:6px}
+}

@@ -90,6 +90,8 @@ func (a *Admin) Handler() http.Handler {
 	m.HandleFunc("GET /tablet", page("tablet.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /tablet.css", page("tablet.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /tablet.js", page("tablet.js", "text/javascript; charset=utf-8"))
+	m.HandleFunc("GET /pages.css", page("pages.css", "text/css; charset=utf-8"))
+	m.HandleFunc("GET /pages.js", page("pages.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /extra.js", page("extra.js", "text/javascript; charset=utf-8"))
