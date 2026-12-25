@@ -35,6 +35,9 @@ var (
 	showWindow   = user32.NewProc("ShowWindow")
 	isVisible    = user32.NewProc("IsWindowVisible")
 	isIconic     = user32.NewProc("IsIconic")
+	metrics      = user32.NewProc("GetSystemMetrics")
+	loadImage    = user32.NewProc("LoadImageW")
+	sendMessage  = user32.NewProc("SendMessageW")
 	foreground   = user32.NewProc("SetForegroundWindow")
 	setWndProc   = user32.NewProc("SetWindowLongPtrW")
 	callWndProc  = user32.NewProc("CallWindowProcW")
@@ -158,6 +161,19 @@ func darkTitle(h uintptr) {
 	}
 }
 
+// smallIcon gives the title bar the picture drawn for its size. The window
+// library only loads the large one, which Windows would shrink.
+func smallIcon(h uintptr) {
+	var self windows.Handle
+	if windows.GetModuleHandleEx(0, nil, &self) != nil {
+		return
+	}
+	cx, _, _ := metrics.Call(49) // SM_CXSMICON
+	if i, _, _ := loadImage.Call(uintptr(self), 1, 1, cx, cx, 0); i != 0 {
+		sendMessage.Call(h, 0x0080, 0, i) // WM_SETICON, ICON_SMALL
+	}
+}
+
 // runWindow shows the page in a maximised window. Closing it leaves the server in
 // the tray, so phones keep counting; Quit in the tray menu stops it.
 func runWindow(page, profile string, hidden bool) {
@@ -185,6 +201,7 @@ func runWindow(page, profile string, hidden bool) {
 		old, _, _ = setWndProc.Call(h, ^uintptr(3), cb) // GWLP_WNDPROC = -4
 		show = func() { bringUp(h) }
 		darkTitle(h)
+		smallIcon(h)
 		go func() {
 			<-quit
 			w.Dispatch(func() { closing = true; w.Terminate() })

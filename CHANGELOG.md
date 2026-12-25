@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+### Windows server
+
+- New icon for the taskbar, the window and the program file, drawn from the neon logo to stay clear at small sizes.
+
 ## 1.0.2 - 2026-12-25
 
 Update the PC first, then the phones. Phones stay paired. They load the list of people once more after the update.
