@@ -214,8 +214,8 @@ func (s *Store) SettleReview(id, person, name string) error {
 			}
 		}
 		// A session deleted meanwhile has nothing to count in; the person still counts as decided.
-		if _, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) SELECT id,?,1,?,'this PC',1,? FROM sessions WHERE id=? AND deleted=0
-		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,manual=1,rev=excluded.rev WHERE presence.present=0`, person, x.At, rev, x.Session); err != nil {
+		if _, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) SELECT id,?,1,?,?,1,? FROM sessions WHERE id=? AND deleted=0
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,manual=1,rev=excluded.rev WHERE presence.present=0`, person, x.At, "this "+machine, rev, x.Session); err != nil {
 			return err
 		}
 		return closeReview(tx, id)

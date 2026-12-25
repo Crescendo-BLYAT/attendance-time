@@ -31,7 +31,7 @@ const (
 	findPort    = 8788
 )
 
-func hostName() string {
+var hostName = func() string {
 	h, _ := os.Hostname()
 	if h == "" {
 		h = "Attendance Server"

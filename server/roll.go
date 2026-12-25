@@ -289,7 +289,7 @@ func (a *Admin) adminExtra(do func(string, func(http.ResponseWriter, *http.Reque
 		if q.Ended != 0 {
 			q.Ended = a.st.now().UnixMilli()
 		}
-		a.putRoll(w, q, "this PC")
+		a.putRoll(w, q, "this "+machine)
 	})
 	do("POST /a/notice", func(w http.ResponseWriter, r *http.Request) {
 		var q struct{ On bool }

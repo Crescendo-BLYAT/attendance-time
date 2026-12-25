@@ -1,5 +1,6 @@
 'use strict';
 const token = location.hash.slice(1) || sessionStorage.t; sessionStorage.t = token;
+const machine = document.documentElement.dataset.machine || 'PC';
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', reviews = [], lastDraw = '';
@@ -193,7 +194,7 @@ const acts = {
   },
   async code() {
     let c; try { c = await api('/a/backup/code'); } catch (e) { return toast(e.message); }
-    dialog(`<h3>Recovery code</h3><p class="sub">Write this down and keep it away from the PC and the USB drive. If this PC breaks, a backup cannot be opened without it.</p><div class="code small">${esc(c.code)}</div><div class="end"><button class="btn go" value="">Done</button></div>`);
+    dialog(`<h3>Recovery code</h3><p class="sub">Write this down and keep it away from the ${machine} and the USB drive. If this ${machine} breaks, a backup cannot be opened without it.</p><div class="code small">${esc(c.code)}</div><div class="end"><button class="btn go" value="">Done</button></div>`);
   },
   folder() { api('/a/open', {}).catch((e) => toast(e.message)); },
   startover() {
@@ -215,7 +216,7 @@ function restore(name, code) {
   run(async () => {
     try { await api('/a/restore', { name, code }); toast('Backup restored'); } catch (e) {
       if (!e.code) throw e;
-      dialog(`<h3>${code ? 'That code does not fit' : 'Recovery code'}</h3><p class="sub">This backup was made on another PC. Type the recovery code of that PC.</p><label class="f">Code<input class="in" name="c" required autocomplete="off" spellcheck="false" placeholder="ABCD-2345-..."></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Restore</button></div>`, (d) => restore(name, d.querySelector('form').c.value));
+      dialog(`<h3>${code ? 'That code does not fit' : 'Recovery code'}</h3><p class="sub">This backup was made on another server. Type the recovery code shown there, under Maintenance.</p><label class="f">Code<input class="in" name="c" required autocomplete="off" spellcheck="false" placeholder="ABCD-2345-..."></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Restore</button></div>`, (d) => restore(name, d.querySelector('form').c.value));
     }
   });
 }
@@ -243,15 +244,19 @@ function edit(id) {
   const p = S.people.find((x) => x.id === id), others = S.people.filter((x) => x.id !== id && !unknown(x));
   const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3><label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" list="known" autocomplete="off"></label><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
   <div class="end"><button type="button" class="btn warn left" id="rm">Remove</button><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
-    const f = d.querySelector('form'), data = { id, name: f.n.value, birthday: f.b.value, gender: f.g.value };
-    const same = others.find((x) => x.name.toLowerCase() === data.name.trim().replace(/\s+/g, ' ').toLowerCase());
-    if (!same) return run(() => api('/a/person', data), 'Saved');
-    const e = dialog(`<h3>${esc(same.name)} already exists</h3><p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, () => run(() => api('/a/merge', { keep: same.id, drop: id }), 'Joined'));
-    $('#diff').onclick = () => { e.close(); run(() => api('/a/person', data), 'Saved'); };
+    const f = d.querySelector('form'); saveDetails(id, f.n.value, f.b.value, f.g.value);
   });
   if (p.hasPhoto) putPhoto($('#pimg'), id);
-  $('#rm').onclick = () => { d.close(); ask('Remove ' + esc(p.name) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id }), 'Removed'), true); };
+  $('#rm').onclick = () => { d.close(); removePerson(p); };
 }
+function saveDetails(id, name, birthday, gender) {
+  const data = { id, name, birthday, gender }, plain = name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const same = S.people.find((x) => x.id !== id && !unknown(x) && x.name.toLowerCase() === plain);
+  if (!same) return run(() => api('/a/person', data), 'Saved');
+  const e = dialog(`<h3>${esc(same.name)} already exists</h3><p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, () => run(() => api('/a/merge', { keep: same.id, drop: id }), 'Joined'));
+  $('#diff').onclick = () => { e.close(); run(() => api('/a/person', data), 'Saved'); };
+}
+function removePerson(p) { ask('Remove ' + esc(p.name) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id: p.id }), 'Removed'), true); }
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

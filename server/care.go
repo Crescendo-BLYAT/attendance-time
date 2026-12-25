@@ -147,7 +147,7 @@ func (s *Store) Restore(name, code string) error {
 	if err := writeWhole(tmp, data); err != nil {
 		return err
 	}
-	chk, err := sql.Open("sqlite", "file:"+filepath.ToSlash(tmp))
+	chk, err := openFile(tmp, false)
 	if err != nil {
 		return err
 	}

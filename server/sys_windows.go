@@ -47,6 +47,9 @@ var (
 
 type system struct{}
 
+// machine is what the texts call the computer this runs on.
+const machine = "PC"
+
 func shell(verb, file, args string) error {
 	v, _ := windows.UTF16PtrFromString(verb)
 	f, _ := windows.UTF16PtrFromString(file)

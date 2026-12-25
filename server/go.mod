@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	fyne.io/systray v1.12.2
 	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/sys v0.51.0

@@ -129,6 +129,22 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 	return f, nil
 }
 
+// hMonth is the month's sheet as data, for a phone or tablet to show.
+func (s *Server) hMonth(w http.ResponseWriter, r *http.Request) {
+	pages, _, err := s.st.month(r.URL.Query().Get("month"))
+	if err != nil {
+		fail(w, 400, err)
+		return
+	}
+	out := map[string][]sheetRow{"regular": {}, "new": {}}
+	for k, l := range pages {
+		for _, x := range l {
+			out[k] = append(out[k], *x)
+		}
+	}
+	reply(w, 200, out)
+}
+
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	month := r.URL.Query().Get("month")
 	f, err := s.st.Workbook(month)

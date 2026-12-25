@@ -61,12 +61,12 @@ func (p *Pairing) Use(nonce, got, fp string) (string, error) {
 	defer p.mu.Unlock()
 	if p.code == "" || time.Now().After(p.until) {
 		p.code = ""
-		return "", errors.New("the pairing code has expired. Make a new one on the PC")
+		return "", errors.New("the pairing code has expired. Make a new one on the " + machine)
 	}
 	if len(nonce) < 16 || !hmac.Equal([]byte(got), []byte(proof(p.code, "phone", nonce, fp))) {
 		if p.fails++; p.fails >= 5 {
 			p.code = ""
-			return "", errors.New("too many wrong tries. Make a new code on the PC")
+			return "", errors.New("too many wrong tries. Make a new code on the " + machine)
 		}
 		return "", errors.New("the pairing code is not right")
 	}
@@ -232,20 +232,7 @@ func (s *Server) PhoneHandler() http.Handler {
 	m.HandleFunc("GET /v1/notice", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hNotice(w, r) }))
 	m.HandleFunc("POST /v1/roll", s.auth(s.hRoll))
 	m.HandleFunc("GET /v1/export", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.export(w, r) }))
-	m.HandleFunc("GET /v1/month", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) {
-		pages, _, err := s.st.month(r.URL.Query().Get("month"))
-		if err != nil {
-			fail(w, 400, err)
-			return
-		}
-		out := map[string][]sheetRow{"regular": {}, "new": {}}
-		for k, l := range pages {
-			for _, x := range l {
-				out[k] = append(out[k], *x)
-			}
-		}
-		reply(w, 200, out)
-	}))
+	m.HandleFunc("GET /v1/month", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hMonth(w, r) }))
 	m.HandleFunc("POST /v1/unpair", s.auth(func(w http.ResponseWriter, r *http.Request, d Device) {
 		s.Unpair(d.ID)
 		reply(w, 200, map[string]bool{"ok": true})

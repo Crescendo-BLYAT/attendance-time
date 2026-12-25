@@ -19,7 +19,7 @@ const backupExt = ".attbak"
 
 var backupMagic = []byte("ATTBAK1\n")
 
-var errCode = errors.New("this backup needs the recovery code of the PC that made it")
+var errCode = errors.New("this backup needs the recovery code of the server that made it")
 
 func (s *Store) codeFile() string { return filepath.Join(filepath.Dir(s.path), "recovery-code.txt") }
 

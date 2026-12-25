@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !android
 
 package main
 
@@ -9,6 +9,8 @@ import (
 
 // Development stand-in, so the server can be run and tested on Linux and macOS.
 type system struct{}
+
+const machine = "PC"
 
 func (system) Open(string) error       { return nil }
 func (system) Reveal(string) error     { return nil }

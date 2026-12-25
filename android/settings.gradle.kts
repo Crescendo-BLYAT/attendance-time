@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "AttendanceTime"
-include(":app")
+include(":app", ":tablet")

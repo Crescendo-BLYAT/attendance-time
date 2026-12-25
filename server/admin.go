@@ -40,7 +40,9 @@ type System interface {
 	AllowFirewall(port int) error
 }
 
-func lanIPs() []string {
+// lanIPs lists the addresses phones can use, best first. Android hides them from
+// programs, so there the app around the server passes them in.
+var lanIPs = func() []string {
 	type c struct {
 		ip    string
 		score int
@@ -85,6 +87,9 @@ func (a *Admin) Handler() http.Handler {
 		}
 	}
 	m.HandleFunc("GET /{$}", page("index.html", "text/html; charset=utf-8"))
+	m.HandleFunc("GET /tablet", page("tablet.html", "text/html; charset=utf-8"))
+	m.HandleFunc("GET /tablet.css", page("tablet.css", "text/css; charset=utf-8"))
+	m.HandleFunc("GET /tablet.js", page("tablet.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /extra.js", page("extra.js", "text/javascript; charset=utf-8"))
@@ -187,7 +192,7 @@ func (a *Admin) Handler() http.Handler {
 	do("POST /a/mark", func(w http.ResponseWriter, r *http.Request) {
 		var q Mark
 		if body(w, r, &q) {
-			done(w, a.st.SetPresent(q.Session, q.Person, "this PC", q.Present))
+			done(w, a.st.SetPresent(q.Session, q.Person, "this "+machine, q.Present))
 		}
 	})
 	do("POST /a/session/close", func(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +324,7 @@ func (a *Admin) Handler() http.Handler {
 		}
 		a.st.Log("Backup made")
 		if err := a.st.Mirror(); err != nil {
-			fail(w, 500, errors.New("The backup was made on this PC, but "+err.Error()))
+			fail(w, 500, errors.New("The backup was made on this "+machine+", but "+err.Error()))
 			return
 		}
 		reply(w, 200, b)
@@ -339,6 +344,8 @@ func (a *Admin) Handler() http.Handler {
 		}
 	})
 	do("POST /a/export", a.saveExport)
+	do("GET /a/sheet", a.export)
+	do("GET /a/month", a.hMonth)
 	do("POST /a/settings", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Name       string
