@@ -171,11 +171,21 @@ cd android
 
 It has the version number and signing key of the phone app. Add `-Pabis=x86_64` to run it in an emulator.
 
+On Windows use `gradlew.bat` in place of `./gradlew`.
+
 Windows server (Go 1.24 or newer, from any system):
 
 ```sh
 cd server
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o AttendanceServer.exe .
+```
+
+The same in PowerShell on Windows:
+
+```powershell
+cd server
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -H windowsgui" -o AttendanceServer.exe .
 ```
 
 Tests:
@@ -189,20 +199,16 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 ## Releasing a version
 
-GitHub builds and publishes releases by itself when a version tag is pushed.
+GitHub builds the apps only when a release is published there. Pushing, tagging or changing the version starts nothing.
 
 1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
 2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
 3. Commit and push to `main`.
-4. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2`, choose **Create new tag**, and press **Publish release**. Leave the title and notes empty. Or push the tag with git:
-
-```sh
-git tag v1.0.2 && git push origin v1.0.2
-```
+4. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2`, choose **Create new tag**, and press **Publish release**. Leave the title and notes empty.
 
 The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
 
-To try a build without publishing, open **Actions**, then **Release**, then **Run workflow**.
+To try a build without publishing, build on your own computer as described under [Build](#build).
 
 The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
 

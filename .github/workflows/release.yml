@@ -1,11 +1,10 @@
 name: Release
 
-# Pushing a tag such as v1.0.1 builds all apps and publishes them as a GitHub Release.
-# "Run workflow" on the Actions page does the same build without publishing anything.
+# Runs only when someone publishes a release on GitHub. It builds all apps and attaches them to that release.
+# Pushes, tags and version changes start nothing.
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -28,7 +27,7 @@ jobs:
             echo "::error::versionName in android/app/build.gradle.kts must look like 1.2.3, found '$version'."
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME but the app says $version. Update versionName and versionCode first."
             exit 1
           fi
@@ -137,7 +136,6 @@ jobs:
 
   publish:
     needs: [check, android, windows]
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -150,14 +148,8 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - name: Create the release
+      - name: Attach the files
         run: |
           scripts/release-notes.sh "$VERSION" > notes.md
-          # The release already exists when the tag was made on the GitHub Releases page.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
-            gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md
-          else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Attendance Time $VERSION" --notes-file notes.md \
-              "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
-          fi
+          gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
+          gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md

@@ -43,15 +43,34 @@ android {
     lint { checkReleaseBuilds = false }
 }
 
-val buildServer by tasks.registering(Exec::class) {
-    val source = rootProject.file("../server")
-    inputs.files(fileTree(source) { include("*.go", "go.mod", "go.sum", "web/**", "build-android.sh") })
-    inputs.property("version", fromPhone("versionName"))
-    inputs.property("abis", abis)
-    outputs.dir(programs)
-    val out = programs.get().asFile
-    doFirst { out.deleteRecursively() }
-    environment("ANDROID_HOME", androidComponents.sdkComponents.sdkDirectory.get().asFile.path)
-    commandLine(listOf(File(source, "build-android.sh").path, fromPhone("versionName"), out.path) + abis)
+// Needs Go, and the Android NDK (ANDROID_NDK_HOME, or the newest one installed in the SDK).
+fun clang(): File {
+    val ndks = File(androidComponents.sdkComponents.sdkDirectory.get().asFile, "ndk").listFiles().orEmpty().filter { it.isDirectory }
+    val newest = ndks.maxByOrNull { it.name.split(".").fold(0L) { n, part -> n * 100_000_000 + (part.toLongOrNull() ?: 0) } }
+    val ndk = System.getenv("ANDROID_NDK_HOME")?.let(::File) ?: newest ?: throw GradleException("The tablet app needs the Android NDK. Install it with the SDK Manager.")
+    return File(ndk, "toolchains/llvm/prebuilt").listFiles().orEmpty().map { File(it, "bin") }.flatMap { listOf(File(it, "clang.exe"), File(it, "clang")) }.firstOrNull { it.isFile }
+        ?: throw GradleException("No compiler in the Android NDK at $ndk")
 }
-tasks.named("preBuild") { dependsOn(buildServer) }
+val buildServer = abis.map { abi ->
+    val (arch, target) = when (abi) {
+        "arm64-v8a" -> "arm64" to "aarch64-linux-android29"
+        "armeabi-v7a" -> "arm" to "armv7a-linux-androideabi29"
+        "x86_64" -> "amd64" to "x86_64-linux-android29"
+        else -> throw GradleException("Unknown processor type $abi")
+    }
+    tasks.register<Exec>("buildServer-$abi") {
+        val version = fromPhone("versionName")
+        // Android only unpacks and runs files that are named like a library.
+        val program = programs.get().file("$abi/libattendance.so").asFile
+        workingDir = rootProject.file("../server")
+        inputs.files(fileTree(workingDir) { include("*.go", "go.mod", "go.sum", "web/**") })
+        inputs.property("version", version)
+        outputs.file(program)
+        environment("CGO_ENABLED" to "1", "GOOS" to "android", "GOARCH" to arch, "GOARM" to "7")
+        doFirst { environment("CC", "\"${clang().invariantSeparatorsPath}\" --target=$target") }
+        commandLine("go", "build", "-trimpath", "-buildmode=pie", "-ldflags", "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384", "-o", program.path, ".")
+    }
+}
+// Programs for processor types that are not wanted this time.
+val oldPrograms by tasks.registering(Delete::class) { delete(provider { programs.get().asFile.listFiles().orEmpty().filter { it.name !in abis } }) }
+tasks.named("preBuild") { dependsOn(buildServer, oldPrograms) }
