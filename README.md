@@ -42,7 +42,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages, laid out for a large touch screen. The month's sheet can be read on the screen too.
 
-1. **Install** `AttendanceTablet-1.4.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTablet-1.5.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Phones**, **Show the code**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 

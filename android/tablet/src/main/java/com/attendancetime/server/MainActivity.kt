@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private var asking: CancellationSignal? = null
     private var leftAt = 0L
     private var away = false // in a file picker or share sheet that this app opened
+    private var broken = false // the web view failed twice in a row
     private var sheet: Uri? = null
     private var picking: ValueCallback<Array<Uri>>? = null
 
@@ -106,7 +107,7 @@ class MainActivity : Activity() {
 
     /** Picks what is on the screen: the pages, or why they are not there. */
     private fun show() {
-        val page = Status.page
+        val page = Status.page.takeIf { !broken }
         if (page != null && page != shown) { shown = page; web.loadUrl(page) }
         val shut = locked && !open
         web.visibility = if (page != null && !shut) View.VISIBLE else View.INVISIBLE
@@ -114,15 +115,16 @@ class MainActivity : Activity() {
         if (web.visibility != View.VISIBLE) black(false)
         else web.evaluateJavascript("window.fold && (dark = null, fold())", null)
         val on = prefs.getBoolean("run", true)
-        title.text = when { shut -> "Locked"; !on -> "The server is stopped"; Status.problem != null -> "The server has a problem"; else -> "Starting the server" }
+        title.text = when { shut -> "Locked"; !on -> "The server is stopped"; broken -> "The pages cannot be shown"; Status.problem != null -> "The server has a problem"; else -> "Starting the server" }
         words.text = when {
             shut -> if (on) "The server keeps running. Unlock to see names and photos." else "Unlock to start the server."
             !on -> "Phones keep what they count and send it once the server runs again."
+            broken -> "The server keeps running. Update Android System WebView in the Play Store, then try again."
             else -> Status.problem ?: "This takes a few seconds."
         }
-        button.visibility = if (shut || !on) View.VISIBLE else View.GONE
-        button.text = if (shut) "Unlock" else "Start"
-        button.setOnClickListener { if (locked && !open) unlock() else { ServerService.start(this); show() } }
+        button.visibility = if (shut || !on || broken) View.VISIBLE else View.GONE
+        button.text = if (shut) "Unlock" else if (on) "Try again" else "Start"
+        button.setOnClickListener { if (locked && !open) unlock() else if (broken) recreate() else { ServerService.start(this); show() } }
     }
 
     private fun unlock() {
@@ -239,7 +241,12 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 // Nothing but the server's own page may load next to the bridge.
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = shown?.let { !r.url.toString().startsWith(it.substringBefore("/tablet") + "/") } ?: true
-                override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { recreate(); return true }
+                override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
+                    // Android stops it to free memory at times. If it fails again at once, do not go round in circles.
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - goneAt > 60_000) { goneAt = now; recreate() } else { broken = true; show() }
+                    return true
+                }
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -283,6 +290,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        var goneAt = -60_001L
         const val FOLDER = 1
         const val BACKUP = 2
         const val PICK = 3
