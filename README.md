@@ -40,7 +40,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 
 ## Installing on Windows
 
-Setup asks what the PC is for. Nothing is chosen ahead.
+Setup asks what the PC is for. Nothing is chosen ahead. On its last page, **Add a desktop shortcut** is ticked; untick it if you want none.
 
 - **Server:** this PC keeps the list, and phones connect to it. Choose this for your first or only PC.
 - **Client:** this PC helps with a list kept on another PC or tablet. It appears as **Attendance Client** in the Start menu.

@@ -49,6 +49,10 @@ VIAddVersionKey "LegalCopyright" "Apache 2.0"
 !define MUI_UNICON "..${S}build${S}icon.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\AttendanceServer.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open it now"
+; The finish page's second tick box, on every setup, also an update.
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Add a desktop shortcut"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopShortcut
 
 !define MUI_WELCOMEPAGE_TEXT "This installs Attendance Time ${VERSION} on this PC for your Windows account, or updates it.$\r$\n$\r$\nWhat this PC already keeps stays: everyone registered, their attendance and the paired phones."
 !insertmacro MUI_PAGE_WELCOME
@@ -156,6 +160,10 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+Function DesktopShortcut
+  CreateShortcut "$DESKTOP\$AppName.lnk" "$INSTDIR\AttendanceServer.exe"
+FunctionEnd
+
 Function RolePage
   ${If} $Fixed = 1
     Abort
@@ -225,6 +233,13 @@ Section "Install"
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$SMPROGRAMS\${CLIENT}.lnk"
   CreateShortcut "$SMPROGRAMS\$AppName.lnk" "$INSTDIR\AttendanceServer.exe"
+  ; A desktop shortcut from before follows a changed name.
+  ${If} ${FileExists} "$DESKTOP\${NAME}.lnk"
+  ${OrIf} ${FileExists} "$DESKTOP\${CLIENT}.lnk"
+    Delete "$DESKTOP\${NAME}.lnk"
+    Delete "$DESKTOP\${CLIENT}.lnk"
+    CreateShortcut "$DESKTOP\$AppName.lnk" "$INSTDIR\AttendanceServer.exe"
+  ${EndIf}
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "$AppName"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
@@ -259,6 +274,8 @@ Section "Uninstall"
   ${EndIf}
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$SMPROGRAMS\${CLIENT}.lnk"
+  Delete "$DESKTOP\${NAME}.lnk"
+  Delete "$DESKTOP\${CLIENT}.lnk"
   Delete "$INSTDIR\AttendanceServer.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
