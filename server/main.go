@@ -114,8 +114,21 @@ func main() {
 	headless := flag.Bool("headless", false, "run without a window and print the page address")
 	hidden := flag.Bool("hidden", false, "start in the tray")
 	choose := flag.Bool("choose", false, "with -headless: ask a new device whether to be a server or a helper")
+	kept := flag.Bool("kept", false, "for the installer: exit 10 if this PC keeps a list, 11 if it helps another, else 0")
 	flag.Parse()
 
+	if *kept {
+		os.Exit(keeps(*dir))
+	}
+	// The Windows installer and each tablet app say which this is. Without that,
+	// as with the single file run by itself, a new device is asked.
+	role := os.Getenv("ATT_ROLE")
+	if role == "" {
+		role = strings.TrimSpace(readRole(*dir))
+	}
+	if _, err := os.Stat(filepath.Join(*dir, "helper.json")); role == "client" || role == "" && err == nil {
+		title = "Attendance Client"
+	}
 	if !*headless && !firstCopy() {
 		return
 	}
@@ -165,8 +178,6 @@ func main() {
 	// kept elsewhere. Tests that run without a window stay servers unless asked.
 	client := newClient(*dir, token, system{})
 	asks := !*headless || os.Getenv("ATT_APP") != "" || *choose
-	// The tablet has an app for each, which says so here. Windows is one program that asks.
-	role := os.Getenv("ATT_ROLE")
 	switch {
 	case role == "client" || role != "server" && (client.link() != nil || asks && blank(filepath.Join(*dir, "attendance.db"))):
 		if role != "client" {
@@ -216,6 +227,33 @@ func blank(path string) bool {
 	var n int
 	err = st.db.QueryRow(`SELECT (SELECT COUNT(*) FROM people)+(SELECT COUNT(*) FROM devices)+(SELECT COUNT(*) FROM sessions)`).Scan(&n)
 	return err == nil && n == 0 && st.meta("mode") != "server"
+}
+
+// keeps tells the installer what must not change on this PC. A list that cannot be
+// read counts as kept, so that a server is never turned into a client by mistake.
+func keeps(dir string) int {
+	if newClient(dir, "", system{}).link() != nil && strings.TrimSpace(readRole(dir)) != "server" {
+		return 11
+	}
+	path := filepath.Join(dir, "attendance.db")
+	if _, err := os.Stat(path); err != nil {
+		return 0
+	}
+	db, err := openFile(path, false)
+	if err != nil {
+		return 10
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM people)+(SELECT COUNT(*) FROM devices)+(SELECT COUNT(*) FROM sessions)`).Scan(&n); err != nil || n > 0 {
+		return 10
+	}
+	return 0
+}
+
+func readRole(dir string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, "role.txt"))
+	return string(b)
 }
 
 // keepUp does the server's background work.

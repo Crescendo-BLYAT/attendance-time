@@ -13,6 +13,8 @@ import (
 // On a tablet the server runs as a program inside the Attendance Server app
 // (android/tablet). The app shows the pages, keeps the server alive and does everything
 // that needs Android: files, notifications, starting with the tablet.
+var title = "Attendance Server"
+
 type system struct{}
 
 const machine = "tablet"

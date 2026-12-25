@@ -27,9 +27,14 @@ import (
 //go:embed build/icon.ico
 var icon []byte
 
+// title names the window and tray icon. main changes it on a client.
+var title = "Attendance Server"
+
 const (
-	title  = "Attendance Server"
-	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
+	// appName is what "Start with Windows" and the firewall rule are filed under,
+	// the same as in installer/setup.nsi.
+	appName = "Attendance Server"
+	runKey  = `Software\Microsoft\Windows\CurrentVersion\Run`
 	// Written by installer/setup.nsi, which uses the same names.
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\AttendanceServer`
 	quitName     = `Local\AttendanceServerQuit`
@@ -76,7 +81,7 @@ func (system) Autostart() bool {
 		return false
 	}
 	defer k.Close()
-	_, _, err = k.GetStringValue(title)
+	_, _, err = k.GetStringValue(appName)
 	return err == nil
 }
 
@@ -122,7 +127,7 @@ func (system) SetAutostart(on bool) error {
 	}
 	defer k.Close()
 	if !on {
-		if err = k.DeleteValue(title); err == registry.ErrNotExist {
+		if err = k.DeleteValue(appName); err == registry.ErrNotExist {
 			err = nil
 		}
 		return err
@@ -131,7 +136,7 @@ func (system) SetAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue(title, `"`+exe+`" -hidden`)
+	return k.SetStringValue(appName, `"`+exe+`" -hidden`)
 }
 
 // AllowFirewall asks Windows for permission, then lets phones on private
@@ -142,9 +147,9 @@ func (system) AllowFirewall(port int) error {
 		return err
 	}
 	rule := func(proto string, p int) string {
-		return fmt.Sprintf(`netsh advfirewall firewall add rule name="%s" dir=in action=allow program="%s" protocol=%s localport=%d profile=private`, title, exe, proto, p)
+		return fmt.Sprintf(`netsh advfirewall firewall add rule name="%s" dir=in action=allow program="%s" protocol=%s localport=%d profile=private`, appName, exe, proto, p)
 	}
-	return shell("runas", "cmd.exe", fmt.Sprintf(`/c netsh advfirewall firewall delete rule name="%s" & %s & %s`, title, rule("TCP", port), rule("UDP", findPort)))
+	return shell("runas", "cmd.exe", fmt.Sprintf(`/c netsh advfirewall firewall delete rule name="%s" & %s & %s`, appName, rule("TCP", port), rule("UDP", findPort)))
 }
 
 func hwnd() uintptr {

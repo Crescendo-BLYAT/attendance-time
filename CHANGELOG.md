@@ -8,7 +8,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 - The tablet now has two apps: **Attendance Server** keeps the list, and the new **Attendance Client** (`AttendanceTabletClient-1.8.0.apk`) connects to a server. Neither asks which one to be. The server app is now the file `AttendanceTabletServer-1.8.0.apk` and updates the old one in place.
 - A tablet that was helping through Attendance Server needs Attendance Client and a new code.
-- Windows is unchanged.
+- Windows: **setup now asks Server or Client**, instead of the program asking when it first opens. A client is called **Attendance Client** in the Start menu. An update keeps what the PC already is, with its data.
 
 ## 1.7.0 - 2026-12-25
 

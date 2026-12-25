@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceServer-Setup-1.8.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceServer-Setup-1.8.0.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first; swipe the time wheels or tap a number.
@@ -40,13 +40,20 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 
 ## Installing on Windows
 
+Setup asks what the PC is for. Nothing is chosen ahead.
+
+- **Server:** this PC keeps the list, and phones connect to it. Choose this for your first or only PC.
+- **Client:** this PC helps with a list kept on another PC or tablet. It appears as **Attendance Client** in the Start menu.
+
+An update does not ask again once a PC keeps a list or is connected to a server. Until then, run the setup again to change the choice.
+
 The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Server` for your Windows account, with a Start menu entry and an entry under **Settings**, **Apps** in Windows. It does not need an administrator.
 
 - **Updating:** run the newer setup file. It closes the running server, replaces it and keeps everyone, their attendance and the paired phones.
 - **Moving from the single file:** if you have been opening `AttendanceServer-x.y.z.exe` from a folder, just run the setup. The installed copy uses the same data, and **Start with Windows** moves to it. Windows may ask about the network once more. Afterwards you can delete the old file.
 - **Uninstalling:** removes the program. It asks whether to delete the attendance data too, and keeps it unless you choose **Yes**. A second backup folder is never touched.
 
-The single file `AttendanceServer-x.y.z.exe` still works without installing.
+The single file `AttendanceServer-x.y.z.exe` still works without installing. Run like that, a PC with nothing on it asks on first start instead.
 
 ## A tablet as the server
 
@@ -69,10 +76,10 @@ Use one server at a time. A PC and a tablet do not share their lists with each o
 
 ## Several people at once
 
-One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. A PC runs the same program as the server. A tablet has its own app for this, **Attendance Client**.
+One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. A PC uses the same setup file as the server, where you choose **Client**. A tablet has its own app for this, **Attendance Client**.
 
 1. **On the server:** open **Devices**, and under **Add a helper** choose **Show the code**.
-2. **On the other PC:** install Attendance Server and open it. A PC with nothing on it yet asks to **Connect to a server**.
+2. **On the other PC:** run the setup file and choose **Client**.
    **On another tablet:** install `AttendanceTabletClient-1.8.0.apk` and open **Attendance Client**. It only connects; it cannot be a server.
 3. Type your name and the code. If the server is not found, type its address too.
 
@@ -80,7 +87,7 @@ A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sh
 
 **One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
 
-A PC that already keeps its own list stays a server. The tablet client runs only while you use it: it has no notification and does not start with the tablet. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
+A PC that keeps people, sessions or paired phones stays a server, also after an update. The tablet client runs only while you use it: it has no notification and does not start with the tablet. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
 
 ## How counting works
 

@@ -15,19 +15,28 @@ Unicode true
 !endif
 
 !include "MUI2.nsh"
+!include "nsDialogs.nsh"
 
 !define NAME "Attendance Server"
+; A PC set up as a client has this name in the Start menu and on its window.
+!define CLIENT "Attendance Client"
 ; The same names as in sys_windows.go.
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttendanceServer"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
-Name "${NAME}"
+Name "Attendance Time"
 OutFile "..${S}AttendanceServer-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${NAME}"
 RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 BrandingText "Attendance Time ${VERSION}"
+
+Var Role    ; "server", "client", or nothing in a silent first install
+Var Fixed   ; 1 when this PC already is one of them and must stay so
+Var AppName
+Var ServerButton
+Var ClientButton
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Attendance Time"
@@ -39,10 +48,11 @@ VIAddVersionKey "LegalCopyright" "Apache 2.0"
 !define MUI_ICON "..${S}build${S}icon.ico"
 !define MUI_UNICON "..${S}build${S}icon.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\AttendanceServer.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open ${NAME}"
+!define MUI_FINISHPAGE_RUN_TEXT "Open it now"
 
-!define MUI_WELCOMEPAGE_TEXT "This installs ${NAME} ${VERSION} for your Windows account, or updates it.$\r$\n$\r$\nEveryone registered, their attendance and the paired phones are kept.$\r$\n$\r$\nClick Install to continue."
+!define MUI_WELCOMEPAGE_TEXT "This installs Attendance Time ${VERSION} on this PC for your Windows account, or updates it.$\r$\n$\r$\nWhat this PC already keeps stays: everyone registered, their attendance and the paired phones."
 !insertmacro MUI_PAGE_WELCOME
+Page custom RolePage RoleLeave
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -93,6 +103,9 @@ Function ${un}StopServer
   ${If} $1 <> 0
     ; End the program that owns the server window. The database is safe against this.
     System::Call 'user32::FindWindowW(w "webview", w "${NAME}") p .r0'
+    ${If} $0 = 0
+      System::Call 'user32::FindWindowW(w "webview", w "${CLIENT}") p .r0'
+    ${EndIf}
     ${If} $0 <> 0
       System::Call 'user32::GetWindowThreadProcessId(p r0, *i .r3) i'
       System::Call 'kernel32::OpenProcess(i 0x100001, i 0, i r3) p .r0'
@@ -114,16 +127,106 @@ FunctionEnd
 !insertmacro StopServer ""
 !insertmacro StopServer "un."
 
+; The program itself looks at what this PC holds. It is unpacked once, here.
+Function .onInit
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\app.exe" "..${S}AttendanceServer-${VERSION}.exe"
+  StrCpy $Role ""
+  StrCpy $Fixed 0
+  ClearErrors
+  FileOpen $0 "$LOCALAPPDATA\${NAME}\role.txt" r
+  ${IfNot} ${Errors}
+    FileRead $0 $Role
+    FileClose $0
+  ${EndIf}
+  ${If} ${FileExists} "$LOCALAPPDATA\${NAME}\*.*"
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\app.exe" -kept' $0
+    ${If} ${Errors}
+    ${OrIf} $0 = 10
+      ; Also when it could not be asked: never turn a PC with a list into a client.
+      ${If} ${FileExists} "$LOCALAPPDATA\${NAME}\attendance.db"
+        StrCpy $Role "server"
+        StrCpy $Fixed 1
+      ${EndIf}
+    ${ElseIf} $0 = 11
+      StrCpy $Role "client"
+      StrCpy $Fixed 1
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function RolePage
+  ${If} $Fixed = 1
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "What is this PC for?" "Choose one. It cannot be changed once this PC keeps people."
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateRadioButton} 0 0 100% 14u "Server: this PC keeps the list"
+  Pop $ServerButton
+  ${NSD_CreateLabel} 12u 16u 95% 30u "Choose this for your first or only PC. Phones connect to it, and the list, photos and backups are kept here."
+  Pop $0
+  ${NSD_CreateRadioButton} 0 56u 100% 14u "Client: this PC helps with a server you already have"
+  Pop $ClientButton
+  ${NSD_CreateLabel} 12u 72u 95% 30u "Choose this only if another PC or a tablet is already the server. You type a code from it. Phones do not connect to this PC."
+  Pop $0
+  ${NSD_OnClick} $ServerButton RoleChosen
+  ${NSD_OnClick} $ClientButton RoleChosen
+  GetDlgItem $0 $HWNDPARENT 1
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:Install"
+  ; Nothing is chosen ahead, so it is never passed by without reading.
+  ${If} $Role == "server"
+    ${NSD_Check} $ServerButton
+  ${ElseIf} $Role == "client"
+    ${NSD_Check} $ClientButton
+  ${Else}
+    EnableWindow $0 0
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function RoleChosen
+  Pop $0
+  GetDlgItem $0 $HWNDPARENT 1
+  EnableWindow $0 1
+FunctionEnd
+
+Function RoleLeave
+  ${NSD_GetState} $ClientButton $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy $Role "client"
+  ${Else}
+    StrCpy $Role "server"
+  ${EndIf}
+FunctionEnd
+
 Section "Install"
   Call StopServer
   SetOutPath "$INSTDIR"
   ; The same file name in every version, so the shortcut, "Start with Windows"
   ; and the firewall rule stay valid after an update.
-  File "/oname=AttendanceServer.exe" "..${S}AttendanceServer-${VERSION}.exe"
+  ClearErrors
+  CopyFiles /SILENT "$PLUGINSDIR\app.exe" "$INSTDIR\AttendanceServer.exe"
+  ${If} ${Errors}
+    Abort "The program could not be copied."
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\AttendanceServer.exe"
+  StrCpy $AppName "${NAME}"
+  ${If} $Role == "client"
+    StrCpy $AppName "${CLIENT}"
+  ${EndIf}
+  ${If} $Role != ""
+    CreateDirectory "$LOCALAPPDATA\${NAME}"
+    FileOpen $0 "$LOCALAPPDATA\${NAME}\role.txt" w
+    FileWrite $0 $Role
+    FileClose $0
+  ${EndIf}
+  Delete "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$SMPROGRAMS\${CLIENT}.lnk"
+  CreateShortcut "$SMPROGRAMS\$AppName.lnk" "$INSTDIR\AttendanceServer.exe"
 
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${NAME}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "$AppName"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\AttendanceServer.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Attendance Time"
@@ -139,7 +242,11 @@ Section "Install"
   ClearErrors
   ReadRegStr $0 HKCU "${RUN_KEY}" "${NAME}"
   ${IfNot} ${Errors}
-    WriteRegStr HKCU "${RUN_KEY}" "${NAME}" '"$INSTDIR\AttendanceServer.exe" -hidden'
+    ${If} $Role == "client"
+      DeleteRegValue HKCU "${RUN_KEY}" "${NAME}" ; a client has nothing to run in the background
+    ${Else}
+      WriteRegStr HKCU "${RUN_KEY}" "${NAME}" '"$INSTDIR\AttendanceServer.exe" -hidden'
+    ${EndIf}
   ${EndIf}
 SectionEnd
 
@@ -151,6 +258,7 @@ Section "Uninstall"
     DeleteRegValue HKCU "${RUN_KEY}" "${NAME}"
   ${EndIf}
   Delete "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$SMPROGRAMS\${CLIENT}.lnk"
   Delete "$INSTDIR\AttendanceServer.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

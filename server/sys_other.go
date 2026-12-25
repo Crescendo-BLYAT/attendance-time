@@ -8,6 +8,8 @@ import (
 )
 
 // Development stand-in, so the server can be run and tested on Linux and macOS.
+var title = "Attendance Server"
+
 type system struct{}
 
 const machine = "PC"
