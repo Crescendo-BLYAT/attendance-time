@@ -154,6 +154,12 @@ func main() {
 	}
 	a := &Admin{Server: s, token: newID() + newID(), sys: system{}}
 	go http.Serve(al, a.Handler())
+	// Each version has its own file name, so "Start with Windows" has to follow the copy in use.
+	if !*headless && a.sys.Autostart() {
+		if err := a.sys.SetAutostart(true); err != nil {
+			log.Print("start with Windows: ", err)
+		}
+	}
 	page := "http://" + al.Addr().String() + "/#" + a.token
 	if *headless {
 		fmt.Println(page)

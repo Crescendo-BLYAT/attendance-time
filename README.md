@@ -14,7 +14,7 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 
 ## Set up
 
-1. **PC:** open `AttendanceServer.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.0.1.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** on the phone set the date, time and room, then **Start counting**.
@@ -101,7 +101,7 @@ GitHub builds and publishes releases by itself when a version tag is pushed.
 git tag v1.0.2 && git push origin v1.0.2
 ```
 
-The release gets that changelog section as its notes, with the signed APK and `AttendanceServer.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
+The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
 
 To try a build without publishing, open **Actions**, then **Release**, then **Run workflow**.
 
