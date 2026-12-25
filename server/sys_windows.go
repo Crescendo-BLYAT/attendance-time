@@ -18,18 +18,14 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// Drawn from build/tray-big.svg and tray-mid.svg. Windows takes the double-size picture and halves
+// Drawn from build/icon-big.svg (64 and up) and icon-small.svg. Windows takes the double-size picture and halves
 // it for the tray, so the shapes sit on whole pixels at 16.
 //
-//go:embed build/tray.ico
-var trayIcon []byte
+//go:embed build/icon.ico
+var icon []byte
 
 const (
-	title = "Attendance Server"
-	// The program file shows the whole neon sign. The window and taskbar use this
-	// second icon, the clock alone, because the lettering is too fine there.
-	windowIcon = 2
-
+	title  = "Attendance Server"
 	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 )
 
@@ -173,7 +169,7 @@ func smallIcon(h uintptr) {
 		return
 	}
 	cx, _, _ := metrics.Call(49) // SM_CXSMICON
-	if i, _, _ := loadImage.Call(uintptr(self), windowIcon, 1, cx, cx, 0); i != 0 {
+	if i, _, _ := loadImage.Call(uintptr(self), 1, 1, cx, cx, 0); i != 0 {
 		sendMessage.Call(h, 0x0080, 0, i) // WM_SETICON, ICON_SMALL
 	}
 }
@@ -183,7 +179,7 @@ func smallIcon(h uintptr) {
 func runWindow(page, profile string, hidden bool) {
 	runtime.LockOSThread()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{DataPath: profile, AutoFocus: true,
-		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: windowIcon}})
+		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: 1}})
 	show := func() {}
 	quit := make(chan struct{})
 	if w == nil {
@@ -220,7 +216,7 @@ func runWindow(page, profile string, hidden bool) {
 	go func() {
 		runtime.LockOSThread()
 		systray.Run(func() {
-			systray.SetIcon(trayIcon)
+			systray.SetIcon(icon)
 			systray.SetTooltip(title + " is running")
 			systray.SetOnTapped(func() { show() })
 			open := systray.AddMenuItem("Open", "")
