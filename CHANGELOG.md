@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.5.1 - 2026-12-25
+
+The phone's Server card now shows only **Connected** or **Not connected**, so it fits on one line. The number of paired phones is gone from the phone app. Phones stay paired.
+
 ## 1.5.0 - 2026-12-25
 
 Update the server first, then the phones. Phones stay paired. This also brings everything listed under 1.3.0, which was published without its files. There is no version 1.4.0.

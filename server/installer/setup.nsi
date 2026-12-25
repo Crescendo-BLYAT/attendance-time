@@ -1,5 +1,5 @@
 ; Setup for Attendance Server on Windows, built with NSIS 3 from the server folder:
-;   makensis -DVERSION=1.5.0 installer/setup.nsi
+;   makensis -DVERSION=1.5.1 installer/setup.nsi
 ; It packs AttendanceServer-VERSION.exe and writes AttendanceServer-Setup-VERSION.exe next to it.
 ; It installs for the signed-in user, so it needs no administrator. The data in
 ; %LOCALAPPDATA%\Attendance Server is not part of the installation.

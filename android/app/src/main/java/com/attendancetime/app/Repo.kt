@@ -70,7 +70,6 @@ data class AppState(
     val notice: String? = null,
     val people: List<Person> = emptyList(),
     val initial: Boolean = true,
-    val phones: Int = 0,
     val counting: Int = 0,
     val sessions: List<Session> = emptyList(),
     /** The session being counted or looked at, with everything the server and this phone know about it. */
@@ -309,7 +308,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                 withFresh(m.values.sortedBy { it.name.lowercase() })
             }
             val same = s.session?.id == asked && asked != ""
-            s.copy(online = true, people = people, initial = r.getBoolean("initial"), phones = r.optInt("phones"), counting = r.optInt("counting"),
+            s.copy(online = true, people = people, initial = r.getBoolean("initial"), counting = r.optInt("counting"),
                 sessions = r.optJSONArray("sessions")?.map { session() }?.let { l -> s.sessions.filter { it.local } + l } ?: s.sessions, reviews = r.optInt("reviews"),
                 session = if (same) r.optJSONObject("session")?.session() ?: s.session else s.session,
                 marks = if (same) mine + (r.optJSONArray("marks")?.map { mark() }?.associateBy { it.person } ?: emptyMap()) + byHand else s.marks,

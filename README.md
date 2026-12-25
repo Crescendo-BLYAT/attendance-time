@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceServer-Setup-1.5.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceServer-Setup-1.5.1.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
@@ -52,7 +52,7 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing.
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTablet-1.5.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTablet-1.5.1.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Phones**, **Show the code**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
@@ -203,13 +203,13 @@ The installer needs [NSIS 3](https://nsis.sourceforge.io) as well. It packs the 
 ```powershell
 cd server
 winget install NSIS.NSIS   # once
-$v = "1.5.0"
+$v = "1.5.1"
 $env:CGO_ENABLED = "0"
 go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "AttendanceServer-$v.exe" .
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceServer-Setup-1.5.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.0 installer/setup.nsi`.
+It writes `AttendanceServer-Setup-1.5.1.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.1 installer/setup.nsi`.
 
 Tests:
 

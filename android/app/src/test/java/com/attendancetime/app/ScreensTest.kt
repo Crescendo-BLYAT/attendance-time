@@ -54,7 +54,7 @@ class ScreensTest(private val dark: Boolean) {
         val x = Session("s", today.toString(), 0, 1439, "Main room", false, 12)
         val marks = people.filterIndexed { i, _ -> i != 4 && i != 9 }.mapIndexed { i, p -> p.id to Mark(p.id, true, at + i * 97_000, if (i % 3 == 0) "Phone 2" else "Phone 1", false) }.toMap()
         return Repo(ctx, Vault(ctx.filesDir) { SecretKeySpec(ByteArray(32), "AES") }).apply {
-            fill(AppState(true, Link("192.168.1.20", 1, "0".repeat(64), "t", "Phone 1", "Front desk PC"), true, null, people, false, 3, 3,
+            fill(AppState(true, Link("192.168.1.20", 1, "0".repeat(64), "t", "Phone 1", "Front desk PC"), true, null, people, false, 3,
                 (1..4L).map { x.copy(id = "o$it", date = today.minusDays(it).toString(), start = 480, end = 600, count = 14 - it.toInt()) }, x, marks), photo?.let { f -> people.associate { it.id to f.readBytes() } } ?: emptyMap())
         }
     }

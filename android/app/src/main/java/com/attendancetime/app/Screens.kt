@@ -267,8 +267,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     Column {
                         Head("Server")
                         Card {
-                            val paired = if (s.waiting > 0) "${s.waiting} waiting to be sent" else "${s.phones} ${if (s.phones == 1) "phone" else "phones"} paired"
-                            Feature(Glyph.Computer, s.link?.server ?: "", "${if (s.online) "Connected" else "Not connected"} \u00B7 $paired", Modifier.clickable { nav.go("server") }, s.link?.host, if (s.online) Green else Orange) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
+                            Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", Modifier.clickable { nav.go("server") }, s.link?.host, if (s.online) Green else Orange) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
                         }
                     }
                     Column {
@@ -422,8 +421,7 @@ fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
             Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange) }
             Card {
                 Item("Address") { T(s.link?.host ?: "", size = 15.sp, color = C.sub) }; Line()
-                Item("This phone") { T(s.link?.phone ?: "", size = 15.sp, color = C.sub) }; Line()
-                Item("Phones paired") { T("${s.phones}", size = 15.sp, color = C.sub) }
+                Item("This phone") { T(s.link?.phone ?: "", size = 15.sp, color = C.sub) }
             }
             Card {
                 Toggle(Glyph.Edit, "Debug logging", "Only needed when looking for a problem", debug) { debug = it; repo.debug = it }
