@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- The code is now under the **GNU GPL, version 3 or later**, instead of Apache 2.0. Versions up to 1.8.0 stay available under Apache 2.0.
+
 ## 1.8.0 - 2026-12-25
 
 - The tablet now has two apps: **Attendance Server** keeps the list, and the new **Attendance Client** (`AttendanceTabletClient-1.8.0.apk`) connects to a server. Neither asks which one to be. The server app is now the file `AttendanceTabletServer-1.8.0.apk` and updates the old one in place.

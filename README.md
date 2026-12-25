@@ -285,4 +285,4 @@ Releases are built on your own computer and their files are attached by hand. Pu
 
 All apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 
-The code is under the [Apache 2.0 license](LICENSE).
+The code is free software under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. The models, libraries and font keep their own licenses.
