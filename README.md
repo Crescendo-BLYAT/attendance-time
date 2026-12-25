@@ -22,7 +22,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.3.0.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.4.0.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
@@ -45,7 +45,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 - When an Unknown is someone already registered, join them by hand: open the Unknown on the phone and tap **Already registered?**, or choose **Merge** under **People** on the PC. Pick the person from the photos, the most alike come first. Their attendance is joined and the app learns that look, so it knows them better next time. If you are not sure, leave it: they stay Unknown until you decide. Joining needs the PC and cannot be undone.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
 - A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
-- A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
+- A face the phone cannot settle on, or that was gone too quickly, is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
 - Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.
 
@@ -55,7 +55,8 @@ People can walk past without stopping or looking at the phone.
 
 - Point it at people as they walk towards it, a little beside their path and at face height. From the side it misses many.
 - It works best for people who are already registered. Someone new has to be close and facing the camera for about a second, so add people first.
-- Someone who passes too fast can be missed without being noted anywhere. Check the list when it matters.
+- Someone who passes too fast to be recognised is not counted, but their photo waits under **People**, **Review** on the PC when the camera saw their face clearly once. Look there after a busy count.
+- Someone the camera never saw clearly, such as behind another person, is still missed. Check the list when it matters.
 
 This was measured in a simulation with public photos, not yet with a phone at a real door.
 

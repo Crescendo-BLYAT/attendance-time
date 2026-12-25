@@ -110,7 +110,9 @@ class ScreensTest(private val dark: Boolean) {
         ui.mainClock.autoAdvance = false
         open("home"); ui.mainClock.advanceTimeBy(500)
         ui.onNodeWithText("Start counting").performClick()
-        repeat(50) { Thread.sleep(50); ui.mainClock.advanceTimeBy(50) }
+        // The PC in this test does not exist. How long the phone takes to find that out depends on the network.
+        for (i in 1..400) { if (ui.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty()) break; Thread.sleep(50); ui.mainClock.advanceTimeBy(50) }
+        ui.mainClock.advanceTimeBy(500)
         ui.onNodeWithText("Finish").assertExists()
         fun press() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle(); ui.mainClock.advanceTimeBy(200) }
         press(); ui.onNodeWithText("Finish").assertExists(); ui.onNodeWithText("Go back again to stop counting").assertExists()

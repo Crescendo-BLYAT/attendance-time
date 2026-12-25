@@ -235,6 +235,7 @@ class Tracker(private val faces: Faces) {
         internal var doubtSince = 0L
         internal val doubtLooks = ArrayList<FloatArray>()
         internal var doubtBest = 0f
+        internal var clear = false
         internal var doubtPhoto: ByteArray? = null
         internal var doubtGender = ""
         internal var reported = false
@@ -243,6 +244,12 @@ class Tracker(private val faces: Faces) {
     }
 
     class Seen(val known: List<Person>, val fresh: List<Pair<Track, Newcomer>>, val unclear: List<Unclear> = emptyList())
+
+    /** Someone who left the picture before they were settled. Held for a moment, in case the next picture settles them. */
+    private class Passer(val lead: String?, val at: Long, var clue: Unclear)
+    private val passers = ArrayList<Passer>()
+    /** Faces settled a moment ago, so a last glimpse of them is not taken for someone else. */
+    private val recent = ArrayList<Pair<Long, List<FloatArray>>>()
 
     private var looks = 0L
     @Volatile var tracks: List<Track> = emptyList()
@@ -258,7 +265,8 @@ class Tracker(private val faces: Faces) {
         }
         val left = ArrayList<Unclear>()
         for (t in next) t.seen++
-        for (t in free) if (++t.missed <= 3) next += t else report(t)?.let { left += it }
+        for (t in free) if (++t.missed <= 3) next += t else report(t)?.let { left += it } ?: passed(t, now)
+        recent.removeAll { now - it.first > HOLD }
         tracks = next
 
         val known = ArrayList<Person>()
@@ -271,34 +279,64 @@ class Tracker(private val faces: Faces) {
                 is Matcher.Known -> {
                     forget(t)
                     if (t.lead == r.person.id) t.agree++ else { t.lead = r.person.id; t.agree = 1; if (t.person?.id != r.person.id) t.person = null }
-                    if (t.agree >= 2 && t.person == null) { t.person = r.person; known += r.person; settled(t) }
+                    // Someone walking fast can jump too far between two pictures to be followed. Both looks still count.
+                    if (t.agree == 1 && t.person == null && glimpsed(r.person.id, now)) t.agree = 2
+                    if (t.agree >= 2 && t.person == null) { t.person = r.person; known += r.person; settled(t); done(r.person.faces + listOf(v), r.person.id, now) }
+                    else if (t.person == null) doubt(f, t, v, now, false)
                 }
                 Matcher.Unknown -> {
                     t.agree = 0; t.lead = null
-                    if (t.person == null) { val n = newcomer(f, t, v); if (n != null) { fresh += t to n; settled(t); t.reported = true } else doubt(f, t, v, now) }
+                    if (t.person == null) { val n = newcomer(f, t, v); if (n != null) { fresh += t to n; settled(t); t.reported = true; done(n.faces, null, now) } else doubt(f, t, v, now) }
                 }
                 Matcher.Unsure -> if (t.person == null) doubt(f, t, v, now)
             }
             t.nextLook = now + if (t.person != null) 2500 else 0
         }
         for (t in next) if (t.doubts > 0 && now - t.doubtSince > LONG) report(t)?.let { left += it }
+        passers.removeAll { p -> (now - p.at > HOLD).also { if (it) left += p.clue } }
         return Seen(known, fresh, left)
     }
 
     /** What is still unsettled when counting ends. */
-    @Synchronized fun rest(): List<Unclear> = tracks.mapNotNull { report(it) }
+    @Synchronized fun rest(): List<Unclear> {
+        val left = tracks.mapNotNull { t -> report(t).also { if (it == null) passed(t, 0) } }
+        return left + passers.map { it.clue }.also { passers.clear() }
+    }
 
-    private fun doubt(f: Frame, t: Track, v: FloatArray, now: Long) {
+    /** One look at this person moments ago, by a face that is not in the picture any more. */
+    private fun glimpsed(id: String, now: Long) = passers.any { it.lead == id && now - it.at <= HOLD } || tracks.any { it.missed > 0 && it.person == null && it.lead == id }
+
+    private fun like(a: List<FloatArray>, b: List<FloatArray>) = a.any { x -> b.any { Faces.same(x, it) >= SAME } }
+
+    /** Drops earlier glimpses of someone who is settled now. */
+    private fun done(faces: List<FloatArray>, id: String?, now: Long) {
+        recent += now to faces
+        passers.removeAll { it.lead != null && it.lead == id || like(it.clue.faces, faces) }
+        for (t in tracks) if (t.missed > 0 && t.person == null && (t.lead != null && t.lead == id || like(t.doubtLooks, faces))) { settled(t); t.reported = true }
+    }
+
+    /** Left too soon for a name, but seen clearly at least once: a person can still say who it was. */
+    private fun passed(t: Track, now: Long) {
+        if (t.person != null || t.reported || !t.clear || recent.any { like(it.second, t.doubtLooks) }) return
+        t.reported = true
+        val clue = Unclear(t.doubtLooks.toList(), t.doubtPhoto!!, t.doubtGender)
+        val same = passers.find { like(it.clue.faces, clue.faces) }
+        // Later looks at someone coming closer are the better ones.
+        if (same == null) passers += Passer(t.lead, now, clue) else same.clue = Unclear((clue.faces + same.clue.faces).take(6), clue.photo, clue.gender.ifEmpty { same.clue.gender })
+    }
+
+    private fun doubt(f: Frame, t: Track, v: FloatArray, now: Long, stranger: Boolean = true) {
         if (t.reported) return
         if (t.doubts++ == 0) t.doubtSince = now
         val quality = t.face.w * t.face.score * (1 - 0.5f * min(1f, abs(t.face.turn)))
         if (quality > t.doubtBest * 1.1f) {
-            t.doubtBest = quality; t.doubtPhoto = faces.photo(f, t.face); t.doubtGender = if (faces.male(f, t.face) >= 0.5f) "male" else "female"
+            t.doubtBest = quality; t.doubtPhoto = faces.photo(f, t.face); t.clear = t.clear || t.face.w >= PASS_FACE && t.face.score >= 0.8f
+            if (stranger) t.doubtGender = if (faces.male(f, t.face) >= 0.5f) "male" else "female"
             t.doubtLooks.add(0, v); if (t.doubtLooks.size > 3) t.doubtLooks.removeAt(3)
         }
     }
 
-    private fun settled(t: Track) { t.doubts = 0; t.doubtLooks.clear(); t.doubtBest = 0f; t.doubtPhoto = null }
+    private fun settled(t: Track) { t.doubts = 0; t.doubtLooks.clear(); t.doubtBest = 0f; t.doubtPhoto = null; t.clear = false }
 
     /** Each unsettled face once, and only if it was looked at often enough to be more than a flicker. */
     private fun report(t: Track): Unclear? {
@@ -327,6 +365,11 @@ class Tracker(private val faces: Faces) {
         const val LOOKS = 4
         const val DOUBTS = 8
         const val LONG = 40_000L
+        /** A face this wide, about 3 m away, is clear enough for someone to recognise on the PC. */
+        const val PASS_FACE = 48f
+        const val HOLD = 5_000L
+        /** Two looks are the same person above this, as on the PC. */
+        const val SAME = 0.42f
         /** Looks at one face in fair light agree above 0.8. In near darkness they drift apart, and a registered person can pass for a stranger. */
         const val STEADY = 0.75f
     }

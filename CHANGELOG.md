@@ -4,6 +4,15 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-25
+
+Update the PC first, then the phones. Phones stay paired. This also brings everything listed under 1.3.0, which was published without its files.
+
+### Phone app
+
+- People who walk past too quickly to be recognised are no longer missed silently. Their photo waits in **Review** on the PC, so you can say who it was.
+- Someone registered who walks fast is counted more often. Two matching looks count even when they moved far between the pictures.
+
 ### Windows server
 
 - New: **Add from a photo** under People. Upload one photo of the room and say who each face is, or pick someone already registered. The phones know them from then on. The photo stays on the PC and is not kept.
