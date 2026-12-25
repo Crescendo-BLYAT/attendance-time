@@ -98,6 +98,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     private var epoch = ""
     private var rev = 0L
+    private var unknowns = 0 // the highest Unknown-N the PC has given out, named since or not
     private var clock = 0L // server time minus phone time
     @Volatile private var live = false // this phone's camera is counting
     private var loop: Job? = null
@@ -141,11 +142,12 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         if (link != null) {
             vault.read("people")?.let { t ->
                 val j = JSONObject(t)
-                epoch = j.getString("epoch"); rev = j.getLong("rev"); clock = j.optLong("clock")
+                epoch = j.getString("epoch"); rev = j.getLong("rev"); clock = j.optLong("clock"); unknowns = j.optInt("unknowns")
                 _state.update { it.copy(people = j.getJSONArray("people").map { person() }, initial = j.optBoolean("initial")) }
             }
             vault.read("fresh")?.let { t ->
                 synchronized(queue) { JSONArray(t).map { Fresh(getJSONObject("p").person(), getString("s"), getLong("at"), Base64.decode(getString("photo"), Base64.NO_WRAP)) }.let { fresh += it } }
+                numberFresh()
             }
             extra.load()
             vault.read("queue")?.let { t -> synchronized(queue) { JSONArray(t).map { Waiting(getString("s"), getString("p"), getLong("at"), if (has("set")) getBoolean("set") else null) }.let { queue += it } } }
@@ -188,10 +190,20 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     private fun savePeople() {
         val s = _state.value
-        vault.write("people", JSONObject().put("epoch", epoch).put("rev", rev).put("clock", clock).put("initial", s.initial).put("people", JSONArray().also { a ->
+        vault.write("people", JSONObject().put("epoch", epoch).put("rev", rev).put("clock", clock).put("unknowns", unknowns).put("initial", s.initial).put("people", JSONArray().also { a ->
             val local = synchronized(queue) { fresh.map { it.person.id } }
             s.people.forEach { p -> if (p.id !in local) a.put(p.json()) }
         }).toString())
+    }
+
+    private fun nextUnknown(known: List<Person>) = "Unknown-" + ((known.maxOfOrNull { if (it.unknown) it.name.substringAfter('-', "").toIntOrNull() ?: 0 else 0 } ?: 0).coerceAtLeast(unknowns) + 1)
+
+    /** Strangers saved by an older version have no number yet. */
+    private fun numberFresh() = synchronized(queue) {
+        fresh.indices.forEach { i ->
+            val f = fresh[i]
+            if (f.person.name == "Unknown") fresh[i] = Fresh(f.person.copy(name = nextUnknown(_state.value.people + fresh.map { it.person })), f.session, f.at, f.photo)
+        }
     }
 
     private fun withFresh(l: List<Person>): List<Person> {
@@ -220,7 +232,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     suspend fun pair(p: PairCode, phone: String) {
         val l = withContext(Dispatchers.IO) { Api.pair(p, phone).also { saveLink(it) } }
-        epoch = ""; rev = 0
+        epoch = ""; rev = 0; unknowns = 0
         _state.update { it.copy(link = l, online = true, notice = null, people = emptyList()) }
         stop(); start()
     }
@@ -235,7 +247,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         synchronized(queue) { queue.clear(); fresh.clear(); doubts.clear(); starts.clear(); joined.clear() }
         extra.clear()
         renamed.clear(); photos.evictAll()
-        epoch = ""; rev = 0; live = false
+        epoch = ""; rev = 0; unknowns = 0; live = false
         _state.value = AppState(loaded = true, notice = why)
         tally()
     }
@@ -305,6 +317,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         val changed = full || list.length() > 0
         val was = _state.value.initial
         epoch = r.getString("epoch"); rev = r.getLong("rev"); clock = r.getLong("now") - System.currentTimeMillis()
+        unknowns = r.optInt("unknowns")
         val mine = mine(asked); val byHand = corrections(asked)
         _state.update { s ->
             val people = if (!changed) s.people else {
@@ -367,10 +380,10 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         scope.launch { saveQueue(); runCatching { flush() } }
     }
 
-    /** Adds a stranger as Unknown and counts them. The server gives the number, so phones never clash. */
+    /** Adds a stranger as Unknown-N and counts them. The number holds unless another phone got it to the PC first; the PC then gives the next one. */
     fun unknown(n: Newcomer): Person {
         val s = _state.value.session!!
-        val p = Person(newId(), "Unknown", "", n.gender, if (_state.value.initial) "regular" else "new", n.faces, true)
+        val p = Person(newId(), nextUnknown(_state.value.people + synchronized(queue) { fresh.map { it.person } }), "", n.gender, if (_state.value.initial) "regular" else "new", n.faces, true)
         val t = now()
         synchronized(queue) { fresh += Fresh(p, joined[s.id] ?: s.id, t, n.photo) }
         _state.update { st -> st.copy(people = withFresh(st.people), marks = st.marks + (p.id to Mark(p.id, true, t, "", false))) }
@@ -425,7 +438,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     private suspend fun flushFresh() {
         while (true) {
             val f = synchronized(queue) { fresh.firstOrNull() } ?: return
-            val j = JSONObject().put("id", f.person.id).put("gender", f.person.gender).put("session", f.session).put("at", f.at).put("photo", Base64.encodeToString(f.photo, Base64.NO_WRAP)).put("faces", JSONArray().also { a -> f.person.faces.forEach { a.put(it.json()) } })
+            val j = JSONObject().put("id", f.person.id).put("name", f.person.name).put("gender", f.person.gender).put("session", f.session).put("at", f.at).put("photo", Base64.encodeToString(f.photo, Base64.NO_WRAP)).put("faces", JSONArray().also { a -> f.person.faces.forEach { a.put(it.json()) } })
             val r = try { call { it.json("/v1/unknown", j) } } catch (e: ServerError) { if (e.code != 400) throw e; null } // 400: removed on the PC meanwhile
             val p = r?.getJSONObject("person")?.person()
             synchronized(queue) {

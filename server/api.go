@@ -345,7 +345,7 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "initial": s.st.meta("initial") == "1",
-		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount()}
+		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount(), "unknowns": s.st.unknowns()}
 	if session != "" {
 		// The session's own list is always sent whole: it is small and never out of step.
 		if res["marks"], err = s.st.Marks(session, 0); err != nil {

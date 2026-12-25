@@ -226,7 +226,7 @@ func (s *Store) SettleReview(id, person, name string) error {
 		if person == "" {
 			p := Person{ID: newID(), Name: name, Gender: x.Gender, CreatedBy: "review", Faces: unpackVecs(vecs), Photo: x.Photo}
 			if name == "" {
-				if p.Name, err = nextUnknown(tx); err != nil {
+				if p.Name, err = nextUnknown(tx, ""); err != nil {
 					return err
 				}
 			}
@@ -255,11 +255,24 @@ func (s *Store) SettleReview(id, person, name string) error {
 	})
 }
 
-// nextUnknown gives the next Unknown-N. Numbers are never used twice.
-func nextUnknown(tx *sql.Tx) (string, error) {
+// unknowns is the highest Unknown-N given out so far.
+func (s *Store) unknowns() int {
+	n, _ := strconv.Atoi(s.meta("unknowns"))
+	return n
+}
+
+// nextUnknown gives the next Unknown-N. Numbers are never used twice. A phone
+// that counted without the server has numbered its strangers already: asked is
+// kept when nobody has had a number that high.
+func nextUnknown(tx *sql.Tx, asked string) (string, error) {
 	var n int
 	if err := tx.QueryRow(`SELECT IFNULL(MAX(CAST(value AS INTEGER)),0)+1 FROM meta WHERE key='unknowns'`).Scan(&n); err != nil {
 		return "", err
+	}
+	if unknownName.MatchString(asked) {
+		if a, err := strconv.Atoi(asked[len("Unknown-"):]); err == nil && a > n && a < n+1000 {
+			n = a
+		}
 	}
 	_, err := tx.Exec(`INSERT INTO meta(key,value) VALUES('unknowns',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, strconv.Itoa(n))
 	return "Unknown-" + strconv.Itoa(n), err

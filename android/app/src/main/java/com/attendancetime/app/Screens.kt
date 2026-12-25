@@ -19,8 +19,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -80,6 +83,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.drop
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -331,15 +336,31 @@ private fun Month(day: LocalDate, pick: (LocalDate) -> Unit) {
 
 @Composable
 private fun Wheels(v: Int, set: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.Center, Alignment.CenterVertically) {
-    Wheel(listOf(-1, 0, 1).map { (v / 60 + it + 24) % 24 }, { "$it" }) { set(it * 60 + v % 60) }
+    Wheel(v / 60, 24, "Hour", { "$it" }) { set(it * 60 + v % 60) }
     T(":", Modifier.padding(horizontal = 16.dp), 28.sp, weight = FontWeight.SemiBold)
-    val q = v % 60 / 5 * 5
-    Wheel(listOf(-5, 0, 5).map { (q + it + 60) % 60 }, { "%02d".format(it) }) { set(v / 60 * 60 + it) }
+    Wheel(v % 60, 60, "Minute", { "%02d".format(it) }) { set(v / 60 * 60 + it) }
 }
 
+/** A wheel to flick or drag that goes round without end. It reports where it comes to rest; tapping a number turns to it. */
 @Composable
-private fun Wheel(values: List<Int>, text: (Int) -> String, pick: (Int) -> Unit) = Column(Modifier.width(84.dp)) {
-    values.forEachIndexed { i, x -> Box(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).clickable { pick(x) }, Alignment.Center) { T(text(x), size = if (i == 1) 28.sp else 20.sp, color = if (i == 1) C.text else C.sub, weight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal) } }
+private fun Wheel(value: Int, count: Int, label: String, text: (Int) -> String, pick: (Int) -> Unit) {
+    val row = 44.dp
+    val half = with(LocalDensity.current) { row.toPx() / 2 }
+    // The first row on screen is the one above the chosen one.
+    val list = rememberLazyListState(count * 500 + value - 1)
+    val middle by remember(list, half) { derivedStateOf { list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > half) 2 else 1 } }
+    val picked by rememberUpdatedState(pick)
+    var rests by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.drop(1).filter { !it }.collect { picked(middle % count); rests++ } }
+    // Turns back when the number it rests on was refused, and follows changes made elsewhere.
+    LaunchedEffect(value, rests) { if (!list.isScrollInProgress && middle % count != value) list.scrollToItem(middle - middle % count + value - 1) }
+    LazyColumn(Modifier.width(84.dp).height(row * 3).semantics { contentDescription = "$label ${text(value)}" }, list, flingBehavior = rememberSnapFlingBehavior(list)) {
+        items(count * 1000) { i ->
+            val on = i == middle
+            Box(Modifier.fillMaxWidth().height(row).clip(CircleShape).clickable { scope.launch { list.animateScrollToItem(i - 1) } }, Alignment.Center) { T(text(i % count), size = if (on) 28.sp else 20.sp, color = if (on) C.text else C.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
+        }
+    }
 }
 
 // ---- pairing ----

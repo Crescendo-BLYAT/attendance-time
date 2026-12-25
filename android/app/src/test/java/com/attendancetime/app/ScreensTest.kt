@@ -7,8 +7,10 @@ import android.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,9 +21,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,10 +40,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
-import javax.crypto.spec.SecretKeySpec
 
 /** Opens every page in light and dark. With ATT_SHOTS set to a folder it also saves pictures of them. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -89,6 +95,16 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("Date").performScrollTo().performClick(); shot("home-date")
         ui.onNodeWithText("Date").performClick()
         ui.onNode(hasContentDescription("Start time", substring = true)).performScrollTo().performClick(); shot("home-time")
+        // The wheels turn under a finger, and a tap on a number turns to it.
+        fun start() = ui.onNode(hasContentDescription("Start time", substring = true)).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].first().removePrefix("Start time ")
+        val before = start()
+        ui.onNode(hasContentDescription("Hour", substring = true)).performTouchInput { swipeUp() }
+        ui.waitForIdle()
+        val after = start()
+        assertTrue("the hour wheel did not turn from $before", after != before)
+        ui.onNode(hasContentDescription("Minute", substring = true)).performTouchInput { swipe(center, center - Offset(0f, height * 0.6f), 1000) }
+        ui.waitForIdle()
+        assertTrue("the minute wheel did not turn from $after", start() != after && start().substringBefore(':') == after.substringBefore(':'))
         ui.onNode(hasContentDescription("Start time", substring = true)).performClick()
         ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
         ui.onNodeWithText("Add a person").assertExists()

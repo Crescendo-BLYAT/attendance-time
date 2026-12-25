@@ -9,6 +9,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 Update the server first, then the phones and helpers. Phones stay paired.
 
 - New: **everyone has an ID** such as AT-00001, so people with the same name and birthday can be told apart. People you already have are numbered in the order they were added. A merge keeps the ID of the entry that stays, and the other one still finds them.
+- Fix: the start and end time wheels now scroll, and offer every minute.
+- Fix: strangers counted while the server is away are numbered Unknown-1, Unknown-2 and so on at once, not all called Unknown. Counts already waiting on a phone are numbered too.
 - Search by name or ID wherever you pick a person. The phone's **People** page now has a search box.
 - The Excel sheet and the month shown on screen have an **ID** column before **Name**.
 - Changing other details of one of two people with the same name no longer asks whether to join them.

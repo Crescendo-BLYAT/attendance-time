@@ -250,6 +250,13 @@ func TestUnknownPeople(t *testing.T) {
 	if q, _ := s.AddUnknown(Person{Faces: [][]float32{face(11)}}); q.Name != "Unknown-3" {
 		t.Fatal("numbers must not be used twice, got", q.Name)
 	}
+	// A phone that was away numbered its strangers itself: the number is kept while nobody has had it.
+	if q, _ := s.AddUnknown(Person{Name: "Unknown-7", Faces: [][]float32{face(13)}}); q.Name != "Unknown-7" {
+		t.Fatal("a free number was not kept, got", q.Name)
+	}
+	if q, _ := s.AddUnknown(Person{Name: "Unknown-5", Faces: [][]float32{face(14)}}); q.Name != "Unknown-8" {
+		t.Fatal("a passed number was used, got", q.Name)
+	}
 	s.RemovePerson(p.ID)
 	if s.Photo(p.ID) != nil {
 		t.Fatal("the photo outlived the person")

@@ -154,6 +154,7 @@ class EndToEndTest {
         until("offline shows") { !a.state.value.online }
         look(a, listOf(7), 0)
         assertEquals(1, a.state.value.waiting)
+        assertTrue("numbered before the server has seen them", a.state.value.people.any { it.name == "Unknown-8" })
         launch()
         until("sent after the server is back") { a.state.value.waiting == 0 && a.state.value.people.any { it.name == "Unknown-8" } }
         until("other phone too") { b.state.value.people.size == 8 }
