@@ -51,7 +51,7 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Shows the server's pages, or in the client app those of the server it helps, behind the tablet's own lock. */
-private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/user/Crescendo_BLYAT/")
+private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/r/CrescendoTime/")
 
 class MainActivity : Activity() {
     private lateinit var web: WebView

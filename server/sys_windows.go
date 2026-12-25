@@ -281,7 +281,7 @@ func runWindow(page, profile string, hidden bool) {
 		links := map[string]string{
 			"kofi":   "https://ko-fi.com/coffeetime_with_crescendo",
 			"paypal": "https://paypal.me/CrescendoCoffeeTime",
-			"reddit": "https://www.reddit.com/user/Crescendo_BLYAT/",
+			"reddit": "https://www.reddit.com/r/CrescendoTime/",
 		}
 		w.Bind("openLink", func(name string) error {
 			if u := links[name]; u != "" {

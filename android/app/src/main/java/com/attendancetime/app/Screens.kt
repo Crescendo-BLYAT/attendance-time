@@ -327,7 +327,7 @@ private fun SupportCard(open: (String) -> Unit) = Card {
             listOf(
                 Triple("Ko-fi", R.drawable.logo_kofi, "https://ko-fi.com/coffeetime_with_crescendo"),
                 Triple("PayPal", R.drawable.logo_paypal, "https://paypal.me/CrescendoCoffeeTime"),
-                Triple("Reddit", R.drawable.logo_reddit, "https://www.reddit.com/user/Crescendo_BLYAT/"),
+                Triple("Reddit", R.drawable.logo_reddit, "https://www.reddit.com/r/CrescendoTime/"),
             ).forEach { (name, logo, url) ->
                 val shape = RoundedCornerShape(20.dp)
                 Box(Modifier.weight(1f).height(60.dp).clip(shape).background(Color.White).border(1.dp, Color(0xFFD5DBE4), shape).clickable(role = Role.Button) { open(url) }.padding(14.dp), Alignment.Center) {

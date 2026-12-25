@@ -186,7 +186,7 @@ views.settings = () => {
   ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file', 'debug', S.debug)))}${support()}</div></div>`;
 };
 // The maker's donation links. The tablet and the Windows window open them in the browser.
-const support = () => card(`<div class="row">${'<img src="sticker.png" alt="" width="52" height="52">'}<div><b>Free to use</b><p class="sub">If it saves you a roll call by hand, buy me a coffee. Thank you!</p></div></div><div class="support">${[['kofi', 'Ko-fi', 'https://ko-fi.com/coffeetime_with_crescendo'], ['paypal', 'PayPal', 'https://paypal.me/CrescendoCoffeeTime'], ['reddit', 'Reddit', 'https://www.reddit.com/user/Crescendo_BLYAT/']].map(([k, t, url]) => `<a href="${url}" target="_blank" rel="noreferrer" data-link="${k}"><img src="logo_${k}.png" alt="${t}"></a>`).join('')}</div>`, 'support-card');
+const support = () => card(`<div class="row">${'<img src="sticker.png" alt="" width="52" height="52">'}<div><b>Free to use</b><p class="sub">If it saves you a roll call by hand, buy me a coffee. Thank you!</p></div></div><div class="support">${[['kofi', 'Ko-fi', 'https://ko-fi.com/coffeetime_with_crescendo'], ['paypal', 'PayPal', 'https://paypal.me/CrescendoCoffeeTime'], ['reddit', 'Reddit', 'https://www.reddit.com/r/CrescendoTime/']].map(([k, t, url]) => `<a href="${url}" target="_blank" rel="noreferrer" data-link="${k}"><img src="logo_${k}.png" alt="${t}"></a>`).join('')}</div>`, 'support-card');
 // In the Windows window a link would open a bare window of its own, so it asks for the browser.
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-link]');

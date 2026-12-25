@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.9.1 - 2026-12-26
+
+- The **Reddit** button now opens the support subreddit, [r/CrescendoTime](https://www.reddit.com/r/CrescendoTime/).
+
 ## 1.9.0 - 2026-12-25
 
 - New: a **Support** card with Ko-fi, PayPal and Reddit, at the bottom of the phone's home page and under **Settings** on the PC and tablet server. A helper finds it under **Moments**.
