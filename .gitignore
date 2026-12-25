@@ -10,3 +10,10 @@ Thumbs.db
 
 # Built programs and installers
 server/*.exe
+dist/
+
+# The signing key and its passwords never belong in the repository
+*signing-secrets*.txt
+signing.properties
+*.jks
+*.keystore

@@ -227,8 +227,13 @@ Releases are built on your own computer and their files are attached by hand. Pu
 1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
 2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
 3. Commit and push to `main`.
-4. Run the tests and build the signed APKs and the Windows setup file as described under [Build](#build). Name the APKs `AttendanceTime-1.0.2.apk` and `AttendanceTablet-1.0.2.apk`. Both must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they will not install over the current apps.
-5. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2` and choose **Create new tag** on `main`. Set the title to `Attendance Time 1.0.2`, paste that changelog section as the notes, attach the two APKs and `AttendanceServer-Setup-1.0.2.exe`, and press **Publish release**.
+4. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
+
+`Release.cmd` updates `main`, runs the tests, builds `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk` and `AttendanceServer-Setup-1.0.2.exe` into `dist/release/1.0.2/`, and shows what will be published. After you type `YES` it creates the release with its tag, notes and the three files.
+
+- **Signing:** it reads `X:\My Drive\GitHub signing keys\attendance-time-signing-secrets.txt` (only that file). `Release.cmd -PickKey` chooses another, and it is remembered. The APKs must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they would not install over the current apps. Never put this file in the repository.
+- **Needs:** GitHub Desktop or Git, JDK 17 or newer, the Android SDK with the NDK, Go, NSIS 3 and the GitHub CLI. It offers to install Go, NSIS and the GitHub CLI if they are missing, and asks you to sign in to GitHub once.
+- **Try without publishing:** `Release.cmd -DryRun`.
 
 GitHub can still build the files itself if you want it to: under **Actions**, choose **Release**, **Run workflow**, and pick the release's tag. It replaces the title, notes and files with its own. It uses the signing key from four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
 
