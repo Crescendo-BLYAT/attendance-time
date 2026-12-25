@@ -88,6 +88,7 @@ func (a *Admin) Handler() http.Handler {
 	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /logo.jpg", page("logo.jpg", "image/jpeg"))
+	m.HandleFunc("GET /inter.woff2", page("inter.woff2", "font/woff2"))
 
 	do := func(path string, fn func(w http.ResponseWriter, r *http.Request)) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {

@@ -127,6 +127,24 @@ func fatal(msg string, err error) {
 	os.Exit(1)
 }
 
+// darkTitle gives the window a dark title bar when Windows apps are set to dark,
+// so it matches the page. Windows versions that cannot do it keep the normal bar.
+func darkTitle(h uintptr) {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if light, _, err := k.GetIntegerValue("AppsUseLightTheme"); err != nil || light != 0 {
+		return
+	}
+	set := windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	if set.Find() == nil {
+		on := int32(1)
+		set.Call(h, 20, uintptr(unsafe.Pointer(&on)), 4) // DWMWA_USE_IMMERSIVE_DARK_MODE
+	}
+}
+
 // runWindow shows the page in a normal window. Closing it leaves the server in
 // the tray, so phones keep counting; Quit in the tray menu stops it.
 func runWindow(page, profile string, hidden bool) {
@@ -153,6 +171,7 @@ func runWindow(page, profile string, hidden bool) {
 		})
 		old, _, _ = setWndProc.Call(h, ^uintptr(3), cb) // GWLP_WNDPROC = -4
 		show = func() { bringUp(h) }
+		darkTitle(h)
 		go func() {
 			<-quit
 			w.Dispatch(func() { closing = true; w.Terminate() })
