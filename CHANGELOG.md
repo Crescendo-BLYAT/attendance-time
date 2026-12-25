@@ -6,7 +6,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## 1.5.0 - 2026-12-25
 
-Phones and the PC work as before and stay paired.
+Update the server first, then the phones. Phones stay paired. This also brings everything listed under 1.3.0, which was published without its files. There is no version 1.4.0.
 
 ### Tablet server
 
@@ -16,9 +16,6 @@ Phones and the PC work as before and stay paired.
 - **Add from a photo** works on the tablet too, with a photo from its gallery or files.
 - A backup from the PC brings everyone and their attendance over.
 - The app can be locked with the tablet's fingerprint or PIN.
-## 1.4.0 - 2026-12-25
-
-Update the PC first, then the phones. Phones stay paired. This also brings everything listed under 1.3.0, which was published without its files.
 
 ### Phone app
 
