@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- The Windows setup file's copyright property now names the GPL-3.0-or-later license.
+
 ## 1.9.2 - 2026-12-26
 
 - The Windows setup file is now called `AttendanceTime-Setup-X.Y.Z.exe`, because it installs either the server or the client. It still asks which one, and it updates an installed copy as before.

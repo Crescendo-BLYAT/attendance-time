@@ -43,7 +43,7 @@ VIAddVersionKey "ProductName" "Attendance Time"
 VIAddVersionKey "FileDescription" "Attendance Time Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "Apache 2.0"
+VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
 
 !define MUI_ICON "..${S}build${S}icon.ico"
 !define MUI_UNICON "..${S}build${S}icon.ico"
