@@ -33,6 +33,8 @@ var (
 	user32       = windows.NewLazySystemDLL("user32.dll")
 	findWindow   = user32.NewProc("FindWindowW")
 	showWindow   = user32.NewProc("ShowWindow")
+	isVisible    = user32.NewProc("IsWindowVisible")
+	isIconic     = user32.NewProc("IsIconic")
 	foreground   = user32.NewProc("SetForegroundWindow")
 	setWndProc   = user32.NewProc("SetWindowLongPtrW")
 	callWndProc  = user32.NewProc("CallWindowProcW")
@@ -104,8 +106,16 @@ func hwnd() uintptr {
 	return h
 }
 
+// bringUp opens the window maximised from the tray. A window that is already
+// open keeps its size, and a minimised one goes back to the size it had.
 func bringUp(h uintptr) {
-	showWindow.Call(h, 9) // SW_RESTORE also shows a hidden window
+	how := uintptr(5) // SW_SHOW
+	if on, _, _ := isVisible.Call(h); on == 0 {
+		how = 3 // SW_MAXIMIZE
+	} else if small, _, _ := isIconic.Call(h); small != 0 {
+		how = 9 // SW_RESTORE
+	}
+	showWindow.Call(h, how)
 	foreground.Call(h)
 }
 
@@ -148,7 +158,7 @@ func darkTitle(h uintptr) {
 	}
 }
 
-// runWindow shows the page in a normal window. Closing it leaves the server in
+// runWindow shows the page in a maximised window. Closing it leaves the server in
 // the tray, so phones keep counting; Quit in the tray menu stops it.
 func runWindow(page, profile string, hidden bool) {
 	runtime.LockOSThread()
@@ -182,6 +192,8 @@ func runWindow(page, profile string, hidden bool) {
 		w.Navigate(page)
 		if hidden {
 			showWindow.Call(h, 0)
+		} else {
+			showWindow.Call(h, 3) // SW_MAXIMIZE
 		}
 	}
 	go func() {
