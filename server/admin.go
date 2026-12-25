@@ -87,6 +87,7 @@ func (a *Admin) Handler() http.Handler {
 	m.HandleFunc("GET /{$}", page("index.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
+	m.HandleFunc("GET /extra.js", page("extra.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /logo.jpg", page("logo.jpg", "image/jpeg"))
 
 	do := func(path string, fn func(w http.ResponseWriter, r *http.Request)) {
@@ -105,6 +106,7 @@ func (a *Admin) Handler() http.Handler {
 		}
 		reply(w, 200, map[string]bool{"ok": true})
 	}
+	a.adminExtra(do)
 	do("GET /a/state", a.state)
 	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
 		ips := lanIPs()

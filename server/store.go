@@ -99,7 +99,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
+	if _, err = db.Exec(schema + rollSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -514,7 +514,7 @@ func (s *Store) MergePeople(keep, drop string) error {
 				return err
 			}
 		}
-		return nil
+		return mergeRolls(tx, keep, drop)
 	})
 }
 

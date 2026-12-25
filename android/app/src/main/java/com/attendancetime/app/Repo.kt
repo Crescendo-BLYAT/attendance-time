@@ -100,6 +100,8 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     private val renamed = ConcurrentHashMap<String, String>() // id made here -> id the server settled on
     private val photos = LruCache<String, ByteArray>(60)
 
+    val extra: Extra = Extra(vault, scope, { now() }, { _state.value.link?.phone ?: "" }, { renamed[it] ?: it }, { f -> call(f) })
+
     var stopAtEnd: Boolean get() = prefs.getBoolean("stop", true); set(v) = prefs.edit().putBoolean("stop", v).apply()
     var sound: Boolean get() = prefs.getBoolean("sound", false); set(v) = prefs.edit().putBoolean("sound", v).apply()
     var room: String get() = prefs.getString("room", "Main room")!!; set(v) = prefs.edit().putString("room", v).apply()
@@ -120,6 +122,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
             vault.read("fresh")?.let { t ->
                 synchronized(queue) { JSONArray(t).map { Fresh(getJSONObject("p").person(), getString("s"), getLong("at"), Base64.decode(getString("photo"), Base64.NO_WRAP)) }.let { fresh += it } }
             }
+            extra.load()
             vault.read("queue")?.let { t -> synchronized(queue) { JSONArray(t).map { Waiting(getString("s"), getString("p"), getLong("at")) }.let { queue += it } } }
         }
         _state.update { it.copy(link = link, loaded = true, people = withFresh(it.people), waiting = synchronized(queue) { queue.size + fresh.size }) }
@@ -174,6 +177,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     private fun forget(why: String?) {
         listOf("link", "people", "queue", "fresh").forEach { vault.delete(it) }
         synchronized(queue) { queue.clear(); fresh.clear() }
+        extra.clear()
         renamed.clear(); photos.evictAll()
         epoch = ""; rev = 0; live = false
         _state.value = AppState(loaded = true, notice = why)
@@ -192,6 +196,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
                     sync(if (first) 0 else 20)
                     tries = 0
                     flush()
+                    extra.flush(_state.value.session?.id ?: "")
                 } catch (e: ServerError) {
                     if (e.code == 401) continue
                     _state.update { it.copy(online = false) }; delay(3000)
@@ -239,6 +244,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
                 marks = if (same) mine + (r.optJSONArray("marks")?.map { mark() }?.associateBy { it.person } ?: emptyMap()) else s.marks,
                 link = s.link?.copy(server = r.optString("serverName", s.link.server)))
         }
+        extra.apply(r, _state.value.waiting)
         if (changed || was != _state.value.initial) savePeople()
     }
 
@@ -265,6 +271,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         if (fresh.isEmpty()) return
         synchronized(queue) { fresh.forEach { queue += Waiting(s.id, it.id, t) } }
         _state.update { st -> st.copy(marks = st.marks + fresh.map { it.id to Mark(it.id, true, t, "", false) }) }
+        extra.counted(fresh.map { it.id })
         scope.launch { saveQueue(); runCatching { flush() } }
     }
 
@@ -275,6 +282,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         val t = now()
         synchronized(queue) { fresh += Fresh(p, s.id, t, n.photo) }
         _state.update { st -> st.copy(people = withFresh(st.people), marks = st.marks + (p.id to Mark(p.id, true, t, "", false))) }
+        extra.counted(listOf(p.id))
         scope.launch { saveFresh(); runCatching { flush() } }
         return p
     }

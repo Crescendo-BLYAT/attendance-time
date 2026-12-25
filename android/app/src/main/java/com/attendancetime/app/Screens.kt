@@ -102,10 +102,11 @@ class Nav(val pages: SnapshotStateList<String>) {
 @Composable
 fun Root(repo: Repo, faces: Faces, start: String = "home") {
     val s by repo.state.collectAsStateWithLifecycle()
+    val x by repo.extra.state.collectAsStateWithLifecycle()
     val nav = Nav(rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(start) })
     val page = nav.pages.last()
     BackHandler(nav.pages.size > 1) { nav.back() }
-    if (s.link == null || page != "home") LightBars(s.link != null && page == "scan")
+    if (s.link == null || page != "home") LightBars(s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L))
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
     Box(Modifier.fillMaxSize().background(C.bg)) {
         when {
@@ -113,6 +114,8 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
             s.link == null -> PairPage(repo, null)
             page == "scan" -> ScanPage(repo, faces, s, nav)
             page == "result" -> ResultPage(repo, s, nav)
+            page == "roll" -> RollPage(repo, faces, s, nav)
+            page == "moments" -> MomentsPage(repo, s, nav)
             page == "people" -> PeoplePage(repo, s, nav)
             page == "add" -> AddPage(repo, faces, nav)
             page == "export" -> ExportPage(repo, nav)
@@ -222,6 +225,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                             }
                         }
                     }
+                    TodayCard(repo, s, nav)
                     Column {
                         val u = s.people.count { it.unknown }
                         Head("People")
@@ -481,7 +485,10 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 T("${hm(session.start)} till ${hm(session.end)}" + if (s.counting > 1) ", ${s.counting} phones counting" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+        AllSeen(boxes.second.size > 1 && boxes.second.all { it.second != null })
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+        CheerBanner(repo, recent, Modifier.padding(bottom = 10.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) { T("$here", size = 50.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
                 T(when { before -> "Starts at ${hm(session.start)}"; after -> "Past end time"; else -> left(session.end - minute) }, Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.sub)
@@ -493,7 +500,9 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad, Orange)
             val u = s.people.count { it.unknown && s.marks[it.id]?.present == true }
             if (u > 0) Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(46.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(if (u == 1) "1 unknown person" else "$u unknown people", Modifier.weight(1f), weight = FontWeight.Medium); Chip("View", label = "View unknown people") { nav.go("people") } }
+            if (!before) LateRow(repo, s, nav)
             Pill("Finish", Modifier.padding(top = 8.dp).fillMaxWidth(), glyph = Glyph.Check) { finish() }
+        }
         }
     }
 }
@@ -583,6 +592,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
                             T("${hm(x.start)} till ${hm(x.end)}" + if (x.room.isNotEmpty()) ", ${x.room}" else "", size = 14.sp, color = C.sub)
                         }
                     }
+                    LateRow(repo, s, nav, 16.dp)
                     if (s.waiting > 0) T("${s.waiting} not sent yet. Keep the app open on the same Wi-Fi.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), 14.sp, C.bad)
                 }
             }

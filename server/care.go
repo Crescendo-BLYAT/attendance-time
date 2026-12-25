@@ -259,6 +259,13 @@ func (s *Store) Clean(p CleanPlan, run bool) (c CleanCount, err error) {
 			if err := drop(&c.OldSessions, `date<?`, first); err != nil {
 				return err
 			}
+			old := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local).AddDate(0, -p.OldMonths, 0).UnixMilli()
+			if _, err := tx.Exec(`DELETE FROM roll_people WHERE roll_id IN (SELECT id FROM rolls WHERE started_at<?)`, old); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM rolls WHERE started_at<?`, old); err != nil {
+				return err
+			}
 		}
 		if p.Empty {
 			if err := drop(&c.Empty, `date<? AND id NOT IN (SELECT session_id FROM presence WHERE present=1)`, today); err != nil {
@@ -304,7 +311,7 @@ func (s *Store) StartOver(keep bool) error {
 	}
 	if !keep {
 		if err := s.write(func(tx *sql.Tx, rev int64) error {
-			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`} {
+			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM roll_people`, `DELETE FROM rolls`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`} {
 				if _, err := tx.Exec(q); err != nil {
 					return err
 				}

@@ -215,6 +215,8 @@ func (s *Server) PhoneHandler() http.Handler {
 	m.HandleFunc("POST /v1/sessions/join", s.auth(s.hJoin))
 	m.HandleFunc("POST /v1/marks", s.auth(s.hMarks))
 	m.HandleFunc("POST /v1/marks/set", s.auth(s.hSet))
+	m.HandleFunc("GET /v1/notice", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hNotice(w, r) }))
+	m.HandleFunc("POST /v1/roll", s.auth(s.hRoll))
 	m.HandleFunc("GET /v1/export", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.export(w, r) }))
 	m.HandleFunc("GET /v1/month", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) {
 		pages, _, err := s.st.month(r.URL.Query().Get("month"))
@@ -350,6 +352,11 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		if l, _ := scanSessions(s.st.db, `WHERE s.id=?`, session); len(l) == 1 {
 			res["session"] = l[0]
 		}
+	}
+	res["roll"], res["noticing"] = s.st.ActiveRoll(), s.st.meta("notice") != "0"
+	if res["here"], err = here(s.st.db, s.st.now().Format("2006-01-02")); err != nil { // a phone needs this to call the roll out of reach
+		fail(w, 500, err)
+		return
 	}
 	if q.Get("sessions") != "" {
 		res["sessions"], _ = s.st.Sessions(20)

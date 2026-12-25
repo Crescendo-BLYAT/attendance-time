@@ -94,6 +94,32 @@ class ScreensTest(private val dark: Boolean) {
         check(ui.onAllNodesWithText("Server").fetchSemanticsNodes().size == 2) // the card heading and the menu
     }
 
+    /** Things worth pointing out, and a roll call with some still missing. */
+    private fun Repo.lively(found: Int = 9, ended: Boolean = false): Repo {
+        val l = state.value.people.filter { state.value.marks[it.id]?.present == true && !it.unknown }
+        val t = today.atTime(10, 40).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        extra.fill(ExtraState(Roll("r", t, if (ended) t + 200_000 else 0, "Front desk PC", l.mapIndexed { i, p -> p.id to RollPerson(p.id, true, i < found, t + i * 9_000, if (i % 3 == 0) "Phone 2" else "Phone 1", i == 4) }.toMap()), l.map { it.id }.toSet(), true,
+            Moments(setOf("p4", "p9", "p1"), mapOf("p0" to 9), mapOf("p9" to Away(today.minusDays(9), 5)), listOf(Birthday("p2", today), Birthday("p7", today.plusDays(3))))))
+        return this
+    }
+
+    @Test fun moments() { open("moments", repo().lively()); shot("moments") }
+    @Test fun rollEnded() { open("roll", repo().lively(8, true)); shot("roll-ended") }
+    @Test fun rollRunning() { open("roll", repo().lively(7)); Thread.sleep(1500); shot("roll"); ui.onNode(hasContentDescription("Ivan", substring = true)).assertDoesNotExist(); ui.onNodeWithText("End roll call").performClick(); ui.onNodeWithText("End the roll call?").assertExists() }
+    @Test fun rollDone() { open("roll", repo().lively(12)); Thread.sleep(1500); shot("roll-done"); ui.onNodeWithText("Everyone is accounted for").assertExists() }
+    @Test fun together() {
+        val r = open("home", repo().lively()); ui.onNodeWithText("Everyone together").performScrollTo(); shot("home-together")
+        ui.onNodeWithText("Roll call is running").performClick(); ui.onNodeWithText("End roll call").assertExists()
+        check(r.extra.state.value.roll!!.ended == 0L)
+    }
+    @Test fun cheerWhileCounting() {
+        ui.mainClock.autoAdvance = false
+        val r = repo().lively()
+        ui.setContent { AppTheme(dark) { androidx.compose.foundation.layout.Box { CheerBanner(r, listOf("p9")) } } }
+        ui.mainClock.advanceTimeBy(1500)
+        ui.onNodeWithText("Welcome back, Ivan", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun people() {
         open("people"); shot("people")
         ui.onAllNodesWithContentDescription("Photo of Unknown-1").onLast().performClick()
