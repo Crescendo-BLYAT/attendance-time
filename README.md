@@ -82,7 +82,7 @@ This was measured in a simulation with public photos, not yet with a phone at a 
 
 ## Add everyone from one photo
 
-On the PC, open **People** and choose **Add from a photo**. Pick a photo of the room with everyone facing the camera. Every face it finds gets a frame.
+On the PC or tablet, open **People** and choose **Add from a photo**. Pick a photo of the room with everyone facing the camera. Every face it finds gets a frame.
 
 - Choose a face, or **Name them** to go through all of them, and type the name. If they are already registered, pick them from the photos instead, and the app learns that look too.
 - A face that looks like someone registered shows their name with a question mark. Nothing is saved until you confirm it.
@@ -212,7 +212,7 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | --- | --- | --- |
 | `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
-| `ort.mjs`, `ort.wasm.gz` | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the first two models in the Windows app | MIT |
+| `ort.mjs`, `ort.wasm.gz` | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the first two models in the server app | MIT |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
 
 `server/web/faces` has its own copy of the first two models. They must stay the same as the phone's, and a test checks that.
