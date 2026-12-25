@@ -396,14 +396,20 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
 @Composable
 fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
     var ask by remember { mutableStateOf(false) }
+    var debug by remember { mutableStateOf(repo.debug) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.statusBarsPadding().padding(top = PageTop, start = 18.dp, end = 18.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = PageTop, start = 18.dp, end = 18.dp, bottom = 130.dp), Arrangement.spacedBy(12.dp)) {
             Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange) }
             Card {
                 Item("Address") { T(s.link?.host ?: "", size = 15.sp, color = C.sub) }; Line()
                 Item("This phone") { T(s.link?.phone ?: "", size = 15.sp, color = C.sub) }; Line()
                 Item("Phones paired") { T("${s.phones}", size = 15.sp, color = C.sub) }
+            }
+            Card {
+                Toggle(Glyph.Edit, "Debug logging", "Only needed when looking for a problem", debug) { debug = it; repo.debug = it }
+                if (debug) { Line(); LinkRow("Share log") { scope.launch { share(context, "attendance-debug.txt", repo.debugText(), "text/plain") } } }
             }
         }
         TitleBar("Server", nav::back)
@@ -437,6 +443,9 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     fun finish() { repo.endCounting(); nav.swap("result") }
     LaunchedEffect(after && repo.stopAtEnd || session.closed) { if (after && repo.stopAtEnd || session.closed) finish() }
 
+    var unclear by remember { mutableIntStateOf(0) }
+    DisposableEffect(tracker) { onDispose { val id = live.session?.id ?: session.id; kotlin.concurrent.thread { tracker.rest().forEach { repo.unclear(id, it) } } } }
+
     val here = s.people.count { s.marks[it.id]?.present == true }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         CameraBox(Modifier.fillMaxSize()) { f ->
@@ -446,11 +455,13 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                     val seen = tracker.update(f, found, match, System.currentTimeMillis())
                     val new = seen.known.count { it.id !in live.marks } + seen.fresh.size
                     repo.counted(seen.known)
+                    seen.unclear.forEach { repo.unclear(session.id, it) }
+                    val dim = tracker.tracks.count { it.unclear }
                     val ids = seen.known.map { it.id } + seen.fresh.map { (t, n) -> repo.unknown(n).also { t.person = it }.id }
                     val view2 = tracker.tracks.map { it.face to it.person?.id }
                     scope.launch {
                         ids.forEach { recent.remove(it); recent.add(0, it) }
-                        boxes = (f.w to f.h) to view2
+                        boxes = (f.w to f.h) to view2; unclear = dim
                         if (new > 0 && repo.sound) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
                     }
                 } else { val v = found.map { it to null }; scope.launch { boxes = (f.w to f.h) to v } }
@@ -497,6 +508,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             val rows = recent.mapNotNull { repo.current(it) }.distinctBy { it.id }.take(2)
             if (rows.isEmpty()) Say(broken ?: if (before) "Counting has not started yet" else "Point the camera at the room", "")
             rows.forEach { p -> val m = s.marks[p.id]; Say(p.name, if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
+            if (unclear > 0) Say(if (unclear == 1) "1 face not recognised" else "$unclear faces not recognised", "Move closer", dot = Orange)
             if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad, Orange)
             val u = s.people.count { it.unknown && s.marks[it.id]?.present == true }
             if (u > 0) Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(46.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(if (u == 1) "1 unknown person" else "$u unknown people", Modifier.weight(1f), weight = FontWeight.Medium); Chip("View", label = "View unknown people") { nav.go("people") } }
@@ -577,8 +589,6 @@ fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
 @Composable
 fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
     val x = s.session ?: run { LaunchedEffect(Unit) { nav.home() }; return }
-    val scope = rememberCoroutineScope()
-    var note by remember { mutableStateOf<String?>(null) }
     var photo by remember { mutableStateOf<Person?>(null) }
     val here = s.people.count { s.marks[it.id]?.present == true }
     Box(Modifier.fillMaxSize()) {
@@ -593,7 +603,8 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
                         }
                     }
                     LateRow(repo, s, nav, 16.dp)
-                    if (s.waiting > 0) T("${s.waiting} not sent yet. Keep the app open on the same Wi-Fi.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), 14.sp, C.bad)
+                    if (s.waiting > 0) T("${s.waiting} not sent yet. They are sent once the PC is reachable.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), 14.sp, C.bad)
+                    if (s.reviews > 0) T(if (s.reviews == 1) "1 face to review on the PC, under People" else "${s.reviews} faces to review on the PC, under People", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), 14.sp, C.sub)
                 }
             }
             item { Column(Modifier.padding(top = 10.dp, bottom = 8.dp)) { Head("Who was here"); T("Tap a name to correct it", Modifier.padding(horizontal = 4.dp), 14.sp, C.sub) } }
@@ -601,7 +612,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
             itemsIndexed(order, { _, p -> p.id }) { i, p ->
                 Rows(i, order.size) {
                     val m = s.marks[p.id]?.takeIf { it.present }
-                    Row(Modifier.fillMaxWidth().clickable { scope.launch { try { repo.correct(p.id, m == null) } catch (e: IOException) { note = why(e) } } }.defaultMinSize(minHeight = 58.dp).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { repo.correct(p.id, m == null) }.defaultMinSize(minHeight = 58.dp).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Dot(if (m == null) C.off else Green)
                         T(p.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
                         T(if (m == null) "Not seen" else if (m.manual) "By hand" else clock(m.at), size = 14.sp, color = if (m == null) C.bad else C.sub, weight = FontWeight.Medium)
@@ -614,7 +625,6 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
         Floating { Pill("Export to Excel", Modifier.weight(1f), glyph = Glyph.Sheet) { nav.go("export") } }
     }
     photo?.let { p -> PhotoDialog(repo, p, { photo = null; nav.go("edit:${p.id}") }) { photo = null } }
-    Notice(note) { note = null }
 }
 
 // ---- details ----
@@ -839,7 +849,7 @@ private suspend fun save(context: Context, name: String, b: ByteArray) = withCon
     r.openOutputStream(u)?.use { it.write(b) } ?: throw IOException("The file could not be saved")
 }
 
-private suspend fun share(context: Context, name: String, b: ByteArray) {
+private suspend fun share(context: Context, name: String, b: ByteArray, type: String = XLSX) {
     val u = withContext(Dispatchers.IO) { val f = File(context.cacheDir, "sheets").apply { deleteRecursively(); mkdirs() }.resolve(name); f.writeBytes(b); FileProvider.getUriForFile(context, "${context.packageName}.files", f) }
-    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(XLSX).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }

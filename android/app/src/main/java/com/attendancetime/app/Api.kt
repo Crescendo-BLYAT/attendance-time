@@ -24,7 +24,10 @@ data class Person(val id: String, val name: String, val birthday: String, val ge
     /** Added by the camera and not named yet. */
     val unknown get() = name.startsWith("Unknown") && name.drop(7).all { it == '-' || it.isDigit() }
 }
-data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int)
+data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int) {
+    /** Begun without the PC, which has not heard of it yet. */
+    val local get() = id.startsWith(Repo.LOCAL)
+}
 data class Mark(val person: String, val present: Boolean, val at: Long, val device: String, val manual: Boolean)
 data class Link(val host: String, val port: Int, val print: String, val token: String, val phone: String, val server: String)
 

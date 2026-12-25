@@ -68,7 +68,7 @@ fun cheer(p: Person, day: LocalDate, s: ExtraState): Cheer? {
  * Roll calls and moments. Everything a roll call needs is on the phone, so it can start and
  * finish out of reach of the PC; what was found is sent as soon as the PC answers again.
  */
-class Extra(private val vault: Vault, private val scope: CoroutineScope, private val now: () -> Long, private val me: () -> String, private val real: (String) -> String, private val call: suspend ((Api) -> JSONObject) -> JSONObject) {
+class Extra(private val vault: Vault, private val scope: CoroutineScope, private val now: () -> Long, private val me: () -> String, private val real: (String) -> String, private val saved: () -> Unit, private val call: suspend ((Api) -> JSONObject) -> JSONObject) {
     private val _state = MutableStateFlow(ExtraState())
     val state: StateFlow<ExtraState> = _state
 
@@ -96,11 +96,17 @@ class Extra(private val vault: Vault, private val scope: CoroutineScope, private
         _state.value = ExtraState(j.optJSONObject("roll")?.roll(), j.getJSONArray("here").strings().toSet(), j.optBoolean("noticing", true))
     }
 
-    private fun save() = synchronized(lock) {
+    private fun save() {
+        synchronized(lock) {
         val s = _state.value
         vault.write("extra", JSONObject().put("day", hereDay).put("known", known).put("ending", ending).put("ask", ask).put("noticing", s.noticing).put("mine", JSONArray(mine.toList())).put("here", JSONArray(s.here.toList()))
             .put("todo", JSONArray().also { a -> todo.values.forEach { a.put(it.json()) } }).also { if (s.roll != null) it.put("roll", s.roll.json()) }.toString())
+        }
+        saved()
     }
+
+    /** Something about a roll call still has to reach the PC. */
+    val pending: Boolean get() = synchronized(lock) { _state.value.roll != null && (!known || todo.isNotEmpty() || ending != 0L || ask) }
 
     fun clear() = synchronized(lock) {
         vault.delete("extra"); mine.clear(); todo.clear(); hereDay = ""; known = true; ending = 0; ask = false; silent = 0; asked = ""
@@ -216,19 +222,19 @@ class Extra(private val vault: Vault, private val scope: CoroutineScope, private
         } catch (e: ServerError) { asked = want; askedAt = now() } // an older server
     }
 
-    private suspend fun sendRoll() = sending.withLock {
+    suspend fun sendRoll() = sending.withLock {
         while (true) {
             val sent: List<RollPerson>
             val end: Long
             val fresh: Boolean
             val body = synchronized(lock) {
                 val r = _state.value.roll ?: return@withLock
-                if (known && todo.isEmpty() && ending == 0L && !ask) return@withLock
+                if (!pending) return@withLock
                 sent = todo.values.toList(); end = if (ending != 0L) ending else if (ask) r.ended else 0L; fresh = !known
                 JSONObject().put("id", r.id).put("started", r.started).put("ended", end).put("seen", JSONArray().also { a -> sent.forEach { a.put(it.json().put("person", real(it.person))) } })
                     .put("expected", JSONArray().also { a -> if (fresh) r.expected.forEach { a.put(real(it.person)) } })
             }
-            val r = try { call { it.json("/v1/roll", body) }.roll() } catch (e: ServerError) { null }
+            val r = try { call { it.json("/v1/roll", body) }.roll() } catch (e: ServerError) { if (e.code != 400 && e.code != 404) throw e; null }
             synchronized(lock) {
                 val cur = _state.value.roll
                 // Not taken: an older server, or the data on the PC was erased. The list on this phone stays as it is.

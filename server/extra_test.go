@@ -14,7 +14,7 @@ func at(s *Store, day string, hour int) {
 func countOn(t *testing.T, s *Store, day string, start int, ids ...string) Session {
 	t.Helper()
 	at(s, day, start/60)
-	x, _, err := s.JoinSession(Session{Date: day, Start: start, End: start + 60})
+	x, _, err := s.JoinSession(Session{Date: day, Start: start, End: start + 60}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

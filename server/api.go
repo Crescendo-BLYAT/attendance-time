@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -82,6 +83,7 @@ type Server struct {
 	fp      string // SHA-256 of the TLS certificate
 	port    int
 	version string
+	debug   *debugLog
 
 	liveMu sync.Mutex
 	live   map[string]liveInfo // device id -> what it is counting right now
@@ -112,7 +114,18 @@ func reply(w http.ResponseWriter, code int, v any) {
 }
 
 func fail(w http.ResponseWriter, code int, err error) {
+	log.Printf("answered %d: %v", code, err)
 	reply(w, code, map[string]string{"error": err.Error()})
+}
+
+// failFor answers code when the phone should give up on this item, and 503 when it
+// should keep it and send it again.
+func failFor(w http.ResponseWriter, code int, err error) {
+	var no Refusal
+	if !errors.As(err, &no) {
+		code = 503
+	}
+	fail(w, code, err)
 }
 
 func body(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -213,6 +226,7 @@ func (s *Server) PhoneHandler() http.Handler {
 	}))
 	m.HandleFunc("GET /v1/photo", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.photo(w, r) }))
 	m.HandleFunc("POST /v1/sessions/join", s.auth(s.hJoin))
+	m.HandleFunc("POST /v1/review", s.auth(s.hReview))
 	m.HandleFunc("POST /v1/marks", s.auth(s.hMarks))
 	m.HandleFunc("POST /v1/marks/set", s.auth(s.hSet))
 	m.HandleFunc("GET /v1/notice", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hNotice(w, r) }))
@@ -342,7 +356,7 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "initial": s.st.meta("initial") == "1",
-		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session)}
+		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount()}
 	if session != "" {
 		// The session's own list is always sent whole: it is small and never out of step.
 		if res["marks"], err = s.st.Marks(session, 0); err != nil {
@@ -400,19 +414,40 @@ func (s *Server) hUnknown(w http.ResponseWriter, r *http.Request, d Device) {
 	q.Person.CreatedBy = d.Name
 	p, err := s.st.AddUnknown(q.Person)
 	if err != nil {
-		fail(w, 400, err)
+		failFor(w, 400, err)
 		return
 	}
 	res, err := s.st.AddMarks(q.Session, d.Name, []Mark{{Person: p.ID, At: q.At}})
-	if err != nil {
+	var no Refusal
+	if errors.As(err, &no) {
 		res = []MarkResult{{Person: p.ID, Status: "unknown"}} // session deleted meanwhile; the person stays
+	} else if err != nil {
+		fail(w, 503, err)
+		return
 	}
 	p.Photo = nil
 	reply(w, 200, map[string]any{"person": p, "result": res[0]})
 }
 
+// hReview keeps a face the phone was unsure about for someone to look at on the PC.
+func (s *Server) hReview(w http.ResponseWriter, r *http.Request, d Device) {
+	var q Review
+	if !body(w, r, &q) {
+		return
+	}
+	q.Device = d.Name
+	if err := s.st.AddReview(q); err != nil {
+		failFor(w, 400, err)
+		return
+	}
+	reply(w, 200, map[string]bool{"ok": true})
+}
+
 func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
-	b := s.st.Photo(r.URL.Query().Get("id"))
+	jpg(w, s.st.Photo(r.URL.Query().Get("id")))
+}
+
+func jpg(w http.ResponseWriter, b []byte) {
 	if b == nil {
 		fail(w, 404, errors.New("there is no photo of this person"))
 		return
@@ -423,7 +458,10 @@ func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) hJoin(w http.ResponseWriter, r *http.Request, d Device) {
-	var q Session
+	var q struct {
+		Session
+		Late bool `json:"late"`
+	}
 	if !body(w, r, &q) {
 		return
 	}
@@ -431,7 +469,7 @@ func (s *Server) hJoin(w http.ResponseWriter, r *http.Request, d Device) {
 	if rs := []rune(q.Room); len(rs) > 60 {
 		q.Room = string(rs[:60])
 	}
-	x, joined, err := s.st.JoinSession(q)
+	x, joined, err := s.st.JoinSession(q.Session, q.Late)
 	if err != nil {
 		fail(w, 400, err)
 		return
@@ -449,7 +487,7 @@ func (s *Server) hMarks(w http.ResponseWriter, r *http.Request, d Device) {
 	}
 	res, err := s.st.AddMarks(q.Session, d.Name, q.Marks)
 	if err != nil {
-		fail(w, 410, err)
+		failFor(w, 410, err)
 		return
 	}
 	reply(w, 200, map[string]any{"results": res})
@@ -461,7 +499,7 @@ func (s *Server) hSet(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	if err := s.st.SetPresent(q.Session, q.Person, d.Name, q.Present); err != nil {
-		fail(w, 400, err)
+		failFor(w, 400, err)
 		return
 	}
 	reply(w, 200, map[string]bool{"ok": true})

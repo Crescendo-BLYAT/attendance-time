@@ -18,8 +18,11 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-//go:embed build/icon.ico
-var icon []byte
+// Drawn from build/tray.svg. Windows takes the double-size picture and halves
+// it for the tray, so the shapes sit on whole pixels at 16.
+//
+//go:embed build/tray.ico
+var trayIcon []byte
 
 const (
 	title  = "Attendance Server"
@@ -127,6 +130,24 @@ func fatal(msg string, err error) {
 	os.Exit(1)
 }
 
+// darkTitle gives the window a dark title bar when Windows apps are set to dark,
+// so it matches the page. Windows versions that cannot do it keep the normal bar.
+func darkTitle(h uintptr) {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if light, _, err := k.GetIntegerValue("AppsUseLightTheme"); err != nil || light != 0 {
+		return
+	}
+	set := windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	if set.Find() == nil {
+		on := int32(1)
+		set.Call(h, 20, uintptr(unsafe.Pointer(&on)), 4) // DWMWA_USE_IMMERSIVE_DARK_MODE
+	}
+}
+
 // runWindow shows the page in a normal window. Closing it leaves the server in
 // the tray, so phones keep counting; Quit in the tray menu stops it.
 func runWindow(page, profile string, hidden bool) {
@@ -153,6 +174,7 @@ func runWindow(page, profile string, hidden bool) {
 		})
 		old, _, _ = setWndProc.Call(h, ^uintptr(3), cb) // GWLP_WNDPROC = -4
 		show = func() { bringUp(h) }
+		darkTitle(h)
 		go func() {
 			<-quit
 			w.Dispatch(func() { closing = true; w.Terminate() })
@@ -165,7 +187,7 @@ func runWindow(page, profile string, hidden bool) {
 	go func() {
 		runtime.LockOSThread()
 		systray.Run(func() {
-			systray.SetIcon(icon)
+			systray.SetIcon(trayIcon)
 			systray.SetTooltip(title + " is running")
 			systray.SetOnTapped(func() { show() })
 			open := systray.AddMenuItem("Open", "")

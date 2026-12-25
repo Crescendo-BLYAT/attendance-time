@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.io.IOException
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
@@ -138,8 +137,6 @@ fun AllSeen(all: Boolean) {
 @Composable
 fun MomentsPage(repo: Repo, s: AppState, nav: Nav) {
     val x by repo.extra.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var note by remember { mutableStateOf<String?>(null) }
     val today = dayAndMinute(repo.now()).first
     val names = s.people.associateBy { it.id }
     val late = late(s, x, today)
@@ -148,7 +145,7 @@ fun MomentsPage(repo: Repo, s: AppState, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
             if (late.isNotEmpty()) group("Not seen yet", "Usually here at this time", late) { p ->
-                Who(p, "Not counted today") { Chip("Here", Glyph.Check, "Count ${p.name} by hand") { scope.launch { try { repo.correct(p.id, true) } catch (e: IOException) { note = e.message } } } }
+                Who(p, "Not counted today") { Chip("Here", Glyph.Check, "Count ${p.name} by hand") { repo.correct(p.id, true) } }
             }
             if (away.isNotEmpty()) group("Missing lately", "Missed at least three of their usual days in a row", away) { (p, a) -> Who(p, "Last here ${a.last.long()}") { T(count(a.missed, "day", "days"), size = 14.sp, color = C.sub) } }
             if (born.isNotEmpty()) group("Birthdays this week", null, born) { (p, d) -> Who(p, if (d == today) "Today" else d.long()) { if (d == today) Draw(Glyph.Cake, 24.dp, Orange, 2f) } }
@@ -156,7 +153,6 @@ fun MomentsPage(repo: Repo, s: AppState, nav: Nav) {
         }
         TitleBar("Moments", nav::back)
     }
-    note?.let { Ask("Attendance Time", it, "OK", null, { note = null }) { note = null } }
 }
 
 private fun <E> LazyListScope.group(title: String, sub: String?, list: List<E>, row: @Composable (E) -> Unit) {

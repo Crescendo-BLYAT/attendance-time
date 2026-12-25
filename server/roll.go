@@ -61,7 +61,7 @@ func (s *Store) readRoll(q querier, id string) (r Roll, err error) {
 		return
 	}
 	if r.ID == "" {
-		return r, errors.New("this roll call is gone")
+		return r, Refusal("this roll call is gone")
 	}
 	rows, err = q.Query(`SELECT x.person_id,x.expected,x.found,x.at,x.device,x.manual FROM roll_people x JOIN people p ON p.id=x.person_id WHERE x.roll_id=? AND p.deleted=0 ORDER BY p.name COLLATE NOCASE`, id)
 	if err != nil {
@@ -138,7 +138,7 @@ func (s *Store) Rolls(limit int) ([]Roll, error) {
 func (s *Store) PutRoll(q RollCall, device string) (r Roll, err error) {
 	now := s.now().UnixMilli()
 	if len(q.ID) < 8 || len(q.ID) > 64 || len(q.Expected) > 5000 || len(q.Seen) > 5000 {
-		return r, errors.New("the roll call could not be read")
+		return r, Refusal("the roll call could not be read")
 	}
 	if q.Started <= 0 || q.Started > now {
 		q.Started = now
@@ -166,7 +166,7 @@ func (s *Store) PutRoll(q RollCall, device string) (r Roll, err error) {
 					return err
 				}
 				if len(l)+len(q.Expected) == 0 {
-					return errors.New("nobody has been counted today yet")
+					return Refusal("nobody has been counted today yet")
 				}
 				q.Expected = append(l, q.Expected...)
 				id = q.ID
@@ -232,7 +232,7 @@ func (s *Server) putRoll(w http.ResponseWriter, q RollCall, device string) {
 	was := s.st.ActiveRoll()
 	r, err := s.st.PutRoll(q, device)
 	if err != nil {
-		fail(w, 400, err)
+		failFor(w, 400, err) // a full disk must not make a phone drop what it found
 		return
 	}
 	if was == nil && r.Ended == 0 {

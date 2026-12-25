@@ -106,7 +106,7 @@ class ScreensTest(private val dark: Boolean) {
     @Test fun moments() { open("moments", repo().lively()); shot("moments") }
     @Test fun rollEnded() { open("roll", repo().lively(8, true)); shot("roll-ended") }
     @Test fun rollRunning() { open("roll", repo().lively(7)); Thread.sleep(1500); shot("roll"); ui.onNode(hasContentDescription("Ivan", substring = true)).assertDoesNotExist(); ui.onNodeWithText("End roll call").performClick(); ui.onNodeWithText("End the roll call?").assertExists() }
-    @Test fun rollDone() { open("roll", repo().lively(12)); Thread.sleep(1500); shot("roll-done"); ui.onNodeWithText("Everyone is accounted for").assertExists() }
+    @Test fun rollDone() { open("roll", repo().lively(12)); Thread.sleep(1500); ui.mainClock.advanceTimeBy(2000); shot("roll-done"); ui.onNodeWithText("Everyone is accounted for").assertExists() }
     @Test fun together() {
         val r = open("home", repo().lively()); ui.onNodeWithText("Everyone together").performScrollTo(); shot("home-together")
         ui.onNodeWithText("Roll call is running").performClick(); ui.onNodeWithText("End roll call").assertExists()
@@ -118,6 +118,7 @@ class ScreensTest(private val dark: Boolean) {
         ui.setContent { AppTheme(dark) { androidx.compose.foundation.layout.Box { CheerBanner(r, listOf("p9")) } } }
         ui.mainClock.advanceTimeBy(1500)
         ui.onNodeWithText("Welcome back, Ivan", useUnmergedTree = true).assertExists()
+        shot("cheer")
     }
 
     @Test fun people() {
@@ -138,7 +139,7 @@ class ScreensTest(private val dark: Boolean) {
         ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(2) // the 21st and the 25th
     }
 
-    @Test fun server() { open("server"); shot("server") }
+    @Test fun server() { open("server"); shot("server"); ui.onNodeWithText("Debug logging").performClick(); shot("server-debug"); ui.onNodeWithText("Debug logging").performClick() }
 
     @Test fun pair() { open("home", repo().apply { fill(AppState(loaded = true), emptyMap()) }); shot("pair") }
 

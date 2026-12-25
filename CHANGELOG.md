@@ -4,9 +4,42 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+Update the PC first, then the phones. Phones stay paired.
+
+### Phone app
+
+- New: **Roll call** checks that everyone counted today is still with you, for a fire drill, a bus or the end of a trip. All phones share one list of who is missing. It also works away from the PC.
+- New: **Moments**. While counting, the phone points out birthdays, people who are back after a while and long runs, and shows who is usually here but has not been seen yet.
+- New: the edges of the camera picture glow green when everyone in view has been counted.
+
 ### Windows server
 
+- New: **Roll call** page to start, follow and end a roll call, with the results of earlier ones.
+- New: **Moments** page with people who have been missing lately, birthdays of the week and the longest runs. One switch turns it off on the PC and the phones.
+
+## 1.0.2 - 2026-12-25
+
+Update the PC first, then the phones. Phones stay paired. They load the list of people once more after the update.
+
+### Phone app
+
+- New look: gradient buttons, icon tiles and a logo that shrinks into the title as you scroll. Start counting is right under the logo, date, time and room are in one Session card, and a menu holds Add a person, Export to Excel and Server.
+- New: counting can start without the PC. The phone saves everything, corrections by hand included, and sends it when the PC is reachable, also while the app is closed. The PC joins it with what other phones counted, so nobody is counted twice.
+- New: the counting page says when a face is not recognised and you should move closer. Faces that stay unclear go to the review list on the PC.
+- Fixed: someone listed twice, once by name and once as Unknown, could be skipped. They now count under their name.
+- Changed: debug logging is off. A switch under Server turns it on when a problem needs a closer look.
+
+### Windows server
+
+- New look to match the phone app, with dark mode that follows Windows.
+- New tray icon that stays clear at small sizes, on light and dark taskbars.
+- New: **Review** under People keeps the faces a phone was not sure about. They are not counted until you say who it is, and stay until you decide.
+- New: backups are encrypted, older ones too. Write down the recovery code in Maintenance: another PC needs it to open them.
+- New: a second backup folder, such as a USB drive.
+- Fixed: after the PC restarted, a phone could miss people who were added, renamed or removed.
+- Fixed: counts could be lost when the PC could not save them, for example with a full disk. Phones now keep them and try again.
 - Improved: **Start with Windows** switches to the new version once you have opened it.
+- Changed: debug logging is off. A switch in Settings turns it on.
 
 ## 1.0.1 - 2026-12-25
 

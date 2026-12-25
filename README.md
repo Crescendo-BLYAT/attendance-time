@@ -9,15 +9,25 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 | Part | What it is |
 | --- | --- |
 | `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
-| `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite) |
+| `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite, light and dark) |
 | Apple version | An iPhone app is planned. It is not available yet |
+
+## What it looks like
+
+![The phone app in light and dark: home, settings and records, people, and the result of a count](docs/phone.png)
+
+![The Windows app in light and dark, on the Today page](docs/windows.png)
+
+Both apps follow the light or dark setting of the device. The people shown are made up.
 
 ## Set up
 
 1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.0.1.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
-4. **Count:** on the phone set the date, time and room, then **Start counting**.
+4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
+
+Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. The menu at the top opens **Add a person**, **Export to Excel** and **Server**.
 
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
@@ -26,11 +36,36 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 ## How counting works
 
 - Phones that start in the same time frame join the same session. Someone already counted by one phone is skipped by the rest.
-- A name needs two matching looks. A face the app is unsure about is left alone.
+- A name needs two matching looks. A face the app is unsure about is never guessed.
 - A face nobody has registered is added as `Unknown-1`, `Unknown-2` and so on, with a photo from the counting. The person has to face the camera. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
-- If the Wi-Fi drops, the phone keeps counting and sends the results later.
+- A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
+- A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
+- Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.
+
+## Roll call
+
+A roll call checks that everyone counted today is still with you: after a fire drill, before the bus leaves, at the end of a trip.
+
+![Starting a roll call, who is still missing, everyone found, and the Moments page](docs/together.png)
+
+- Start it on any phone under **Everyone together**, or on the PC under **Roll call**. It shows on every connected phone, and what one phone finds counts for all.
+- Point the cameras at the group. The names of people still missing stay on the screen until they are found. **Here** marks someone by hand.
+- It works away from the PC. Each phone already knows who was counted today, goes on by itself, and joins its list with the others once the PC is reachable. Until then phones do not see each other's results.
+- It looks for people the app knows and adds nobody new. Attendance and the Excel file are not changed.
+- It is a help, not a safety system. The camera can miss people, so count heads as well when it matters.
+
+## Moments
+
+While counting, the phone says when it is someone's birthday, when someone is back after being away, and when someone has come 10, 25, 50 or 100 times in a row. It also shows who is usually here at that time and has not been seen yet. The edges of the picture glow green when everyone in view has been counted.
+
+**Moments** on the phone and the PC lists who has been missing lately and the birthdays of the week.
+
+- "Usually" means most of the last eight times on the weekdays that person comes, at the same time of day. It takes about two weeks of counting to learn, longer for a weekly group.
+- "Missing lately" means at least three of their usual days in a row.
+- Birthdays come from the details saved for each person.
+- It is all worked out on the PC from the attendance already there. Turn it off with **Notice moments** on the PC, for the phones too.
 
 ## Regular and New
 
@@ -40,15 +75,17 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 ## The Excel file
 
-One file per month, saved from the phone or the PC. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+One file per month, saved from the phone or the PC. The phone shows the last five days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
 
 ## Looking after the database
 
 In **Maintenance** on the PC:
 
 - **Compact** checks the database and frees unused space.
-- **Cleanup** shows what it would delete before you confirm: old attendance, empty sessions, leftovers of removed people, unused phones and old activity.
+- **Cleanup** shows what it would delete before you confirm: old attendance (with the roll calls of that time), empty sessions, leftovers of removed people, unused phones and old activity.
 - **Backups** are made every day and the last 14 are kept. Backups you make by hand stay until you delete them.
+- **Second folder** copies every backup to a USB drive or a shared folder. If the drive is not there, copying catches up when it is back.
+- **Recovery code** opens your backups on another PC. Write it down and keep it apart from the PC and the drive. Without it, a backup cannot be opened when this PC is gone. To move to a new PC, set the same second folder there and choose **Restore**.
 
 Data is kept in `%LOCALAPPDATA%\Attendance Server`.
 
@@ -57,7 +94,9 @@ Data is kept in `%LOCALAPPDATA%\Attendance Server`.
 - Photos and face data stay on your PC and the paired phones. Nothing goes to the internet.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.
+- Backups are encrypted. The recovery code is kept in the data folder of the PC, so this protects copies that leave the PC, such as on a USB drive.
 - The database on the PC is **not** encrypted. Use a password on the Windows account, and BitLocker if you can.
+- Debug logging is off unless you switch it on, in **Settings** on the PC or under **Server** on the phone. Turning it off deletes the log.
 - Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
 - Face data is sensitive personal data in many countries. Tell people you use it and check the rules where you are.
 
@@ -86,7 +125,7 @@ cd server && go test ./...
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-`EndToEndTest` runs two phones against the real server. It is skipped unless `ATT_SERVER` (a server built for your computer) and `ATT_FACES` (a folder of `person_shot.jpg` photos) are set.
+`ExtraTest` runs roll calls between two phones and the real server, and needs `ATT_SERVER`. `EndToEndTest` runs two phones against the real server. It is skipped unless `ATT_SERVER` (a server built for your computer) and `ATT_FACES` (a folder of `person_shot.jpg` photos) are set.
 
 ## Releasing a version
 
@@ -114,5 +153,7 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
+
+Both apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 
 The code is under the [Apache 2.0 license](LICENSE).

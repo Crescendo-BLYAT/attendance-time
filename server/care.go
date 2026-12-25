@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,11 +18,12 @@ type Backup struct {
 	Name string `json:"name"`
 	At   int64  `json:"at"`
 	Size int64  `json:"size"`
+	Away bool   `json:"away"` // only in the second folder
 }
 
 func (s *Store) backupDir() string { return filepath.Join(filepath.Dir(s.path), "backups") }
 
-// Backup writes a complete, compacted copy while phones keep working.
+// Backup writes a complete, compacted and encrypted copy while phones keep working.
 func (s *Store) Backup(kind string) (Backup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -34,34 +34,77 @@ func (s *Store) backupLocked(kind string) (Backup, error) {
 	if err := os.MkdirAll(s.backupDir(), 0o700); err != nil {
 		return Backup{}, err
 	}
-	name := fmt.Sprintf("%s %s.db", s.now().Format("2006-01-02 15.04.05.000"), kind)
-	p := filepath.Join(s.backupDir(), name)
-	if _, err := s.db.Exec(`VACUUM INTO ?`, p); err != nil {
+	code, err := s.RecoveryCode()
+	if err != nil {
 		return Backup{}, err
 	}
-	// Only automatic copies rotate. Ones made by hand, or before a reset, stay.
-	auto := []Backup{}
-	for _, b := range s.Backups() {
-		if strings.HasSuffix(b.Name, " daily.db") {
-			auto = append(auto, b)
-		}
+	name := fmt.Sprintf("%s %s%s", s.now().Format("2006-01-02 15.04.05.000"), kind, backupExt)
+	p := filepath.Join(s.backupDir(), name)
+	tmp := s.path + ".copy"
+	os.Remove(tmp)
+	defer os.Remove(tmp)
+	if _, err := s.db.Exec(`VACUUM INTO ?`, tmp); err != nil {
+		return Backup{}, err
 	}
-	for i := keepBackups; i < len(auto); i++ {
-		os.Remove(filepath.Join(s.backupDir(), auto[i].Name))
+	b, err := os.ReadFile(tmp)
+	if err == nil {
+		b, err = lock(code, b)
+	}
+	if err == nil {
+		err = writeWhole(p, b)
+	}
+	if err != nil {
+		return Backup{}, err
+	}
+	for _, b := range oldDaily(listBackups(s.backupDir())) {
+		os.Remove(filepath.Join(s.backupDir(), b.Name))
 	}
 	fi, err := os.Stat(p)
 	if err != nil {
 		return Backup{}, err
 	}
-	return Backup{name, fi.ModTime().UnixMilli(), fi.Size()}, nil
+	return Backup{Name: name, At: fi.ModTime().UnixMilli(), Size: fi.Size()}, nil
 }
 
-func (s *Store) Backups() []Backup {
+// oldDaily picks the automatic copies past the newest 14. Ones made by hand, or
+// before a reset, are never in it.
+func oldDaily(l []Backup) (old []Backup) {
+	sort.Slice(l, func(i, j int) bool { return l[i].Name > l[j].Name })
+	n := 0
+	for _, b := range l {
+		if strings.HasSuffix(b.Name, " daily"+backupExt) || strings.HasSuffix(b.Name, " daily.db") {
+			if n++; n > keepBackups {
+				old = append(old, b)
+			}
+		}
+	}
+	return
+}
+
+func listBackups(dir string) []Backup {
 	out := []Backup{}
-	l, _ := os.ReadDir(s.backupDir())
+	l, _ := os.ReadDir(dir)
 	for _, e := range l {
-		if fi, err := e.Info(); err == nil && strings.HasSuffix(e.Name(), ".db") {
-			out = append(out, Backup{e.Name(), fi.ModTime().UnixMilli(), fi.Size()})
+		if fi, err := e.Info(); err == nil && (strings.HasSuffix(e.Name(), backupExt) || strings.HasSuffix(e.Name(), ".db")) {
+			out = append(out, Backup{Name: e.Name(), At: fi.ModTime().UnixMilli(), Size: fi.Size()})
+		}
+	}
+	return out
+}
+
+// Backups lists both folders, newest first. folder is the second one, or empty.
+func (s *Store) Backups(folder string) []Backup {
+	out := listBackups(s.backupDir())
+	if folder != "" {
+		have := map[string]bool{}
+		for _, b := range out {
+			have[b.Name] = true
+		}
+		for _, b := range listBackups(folder) {
+			if !have[b.Name] && strings.HasSuffix(b.Name, backupExt) {
+				b.Away = true
+				out = append(out, b)
+			}
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name > out[j].Name })
@@ -70,19 +113,40 @@ func (s *Store) Backups() []Backup {
 
 // Restore checks the copy, keeps a copy of today's data, then swaps. Paired
 // phones stay paired.
-func (s *Store) Restore(name string) error {
-	if name != filepath.Base(name) || strings.ContainsAny(name, `/\`) || !strings.HasSuffix(name, ".db") {
+func (s *Store) Restore(name, code string) error {
+	if name != filepath.Base(name) || strings.ContainsAny(name, `/\`) || !strings.HasSuffix(name, backupExt) && !strings.HasSuffix(name, ".db") {
 		return errors.New("not a backup file")
 	}
+	s.mu.Lock()
+	folder := s.meta("backup_folder")
+	s.mu.Unlock()
 	src := filepath.Join(s.backupDir(), name)
+	if _, err := os.Stat(src); err != nil && folder != "" {
+		src = filepath.Join(folder, name)
+	}
+	if code == "" {
+		var err error
+		if code, err = s.RecoveryCode(); err != nil {
+			return err
+		}
+	}
 	tmp := s.path + ".restore"
 	for _, x := range []string{"", "-wal", "-shm"} {
 		os.Remove(tmp + x)
 	}
-	if err := copyFile(src, tmp); err != nil {
+	data, err := os.ReadFile(src)
+	if err != nil {
 		return errors.New("the backup could not be read")
 	}
+	if strings.HasSuffix(name, backupExt) {
+		if data, err = unlock(code, data); err != nil {
+			return err
+		}
+	}
 	defer os.Remove(tmp)
+	if err := writeWhole(tmp, data); err != nil {
+		return err
+	}
 	chk, err := sql.Open("sqlite", "file:"+filepath.ToSlash(tmp))
 	if err != nil {
 		return err
@@ -145,28 +209,12 @@ func (s *Store) Restore(name string) error {
 		s.db.Exec(`INSERT INTO devices(id,name,token_hash,paired_at,last_seen) VALUES(?,?,?,?,?)`, d.id, d.name, d.hash, d.paired, d.seen)
 	}
 	s.setMeta("name", name0)
+	s.setMeta("backup_folder", folder)
 	s.setMeta("epoch", newID()) // tells phones to drop what they hold and load again
 	s.loadRev()
 	os.Remove(old)
 	s.notify()
 	return nil
-}
-
-func copyFile(a, b string) error {
-	r, err := os.Open(a)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	w, err := os.OpenFile(b, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err = io.Copy(w, r); err != nil {
-		w.Close()
-		return err
-	}
-	return w.Close()
 }
 
 func (s *Store) size() (n int64) {
@@ -311,7 +359,7 @@ func (s *Store) StartOver(keep bool) error {
 	}
 	if !keep {
 		if err := s.write(func(tx *sql.Tx, rev int64) error {
-			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM roll_people`, `DELETE FROM rolls`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`} {
+			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM reviews`, `DELETE FROM roll_people`, `DELETE FROM rolls`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`} {
 				if _, err := tx.Exec(q); err != nil {
 					return err
 				}
