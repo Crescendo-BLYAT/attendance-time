@@ -171,6 +171,73 @@ class EndToEndTest {
         a.stop(); b.stop()
     }
 
+    private fun people() = JSONObject(pc("/a/state")).getJSONArray("people").map { getString("name") }
+
+    /** The PC is off when both phones start. Everything arrives later and nobody is counted twice. */
+    @Test fun startedWithoutThePc() = runBlocking {
+        val a = phone("c"); val b = phone("d")
+        for ((r, n) in listOf(a to "Phone 1", b to "Phone 2")) { r.load(); r.pair(pairCode(), n); r.start() }
+        until("both online") { a.state.value.online && b.state.value.online }
+        val today = dayAndMinute(a.now()).first.toString()
+        server.destroy(); server.waitFor()
+        until("offline shows") { !a.state.value.online && !b.state.value.online }
+
+        assertTrue("nothing to join yet", !a.begin(today, 0, 1439, "Main room"))
+        b.begin(today, 5, 1400, "Hall")
+        look(a, listOf(0, 1, 2), 0); look(b, listOf(0, 1, 2), 0)
+        assertEquals(3, a.state.value.marks.size); assertEquals(3, a.state.value.waiting)
+        assertEquals(3, a.state.value.sessions.single { it.local }.count)
+        // Someone is taken off by hand while the PC is still away.
+        val off = a.state.value.people.first().id
+        a.correct(off, false)
+        a.stop()
+
+        // The app is closed and opened again before the PC is back. Starting again goes on with the same count.
+        delay(500)
+        val again = phone("c"); again.load()
+        assertEquals(4, again.state.value.waiting)
+        assertTrue("same time frame", again.begin(today, 30, 1439, "Main room"))
+        assertEquals(3, again.state.value.marks.size)
+        assertEquals(2, again.state.value.marks.count { it.value.present })
+        launch()
+        again.sendNow() // what the background job does
+        assertEquals(0, again.state.value.waiting)
+        until("the other phone sends too") { b.state.value.waiting == 0 && b.state.value.online }
+        assertTrue(again.state.value.sessions.none { it.local } && !again.state.value.session!!.local)
+
+        val st = JSONObject(pc("/a/state"))
+        assertEquals("one session for the building", 1, st.getJSONArray("sessions").length())
+        assertEquals("one entry a person", listOf("Unknown-1", "Unknown-2", "Unknown-3"), people().sorted())
+        val marks = org.json.JSONArray(pc("/a/marks?session=" + st.getJSONArray("sessions").getJSONObject(0).getString("id")))
+        assertEquals("the correction by hand stands", 2, marks.map { getBoolean("present") }.count { it })
+        assertTrue(File(RuntimeEnvironment.getApplication().filesDir, "debug.txt").exists().not())
+        b.stop()
+    }
+
+    /** A face nobody can settle waits on the PC, uncounted, until someone decides. */
+    @Test fun unsureFaceIsReviewed() = runBlocking {
+        val a = phone("e"); a.load(); a.pair(pairCode(), "Phone 1"); a.start()
+        until("online") { a.state.value.online }
+        a.begin(dayAndMinute(a.now()).first.toString(), 0, 1439, "Main room")
+        val f = room(listOf(0), 0)
+        val v = faces.describe(f, faces.find(f).single())
+        // Two registered people who both look a little like this face.
+        val odd = FloatArray(v.size) { if (it % 2 == 0) 1f else -1f }
+        fun near(k: Float) = Faces.unit(FloatArray(v.size) { v[it] + k * odd[it] / kotlin.math.sqrt(v.size.toFloat()) })
+        for ((n, k) in listOf("Ann Lee" to 1.9f, "Bea Lee" to 1.95f)) a.register(Repo.newId(), n, "", "", listOf(near(k)), faces.photo(f, faces.find(f).single()), true)
+        until("both known") { a.state.value.people.size == 2 }
+        val t = look(a, listOf(0), 0, 14)
+        println("likeness: " + a.state.value.people.map { Faces.same(it.faces[0], v) })
+        assertEquals(0, a.state.value.marks.size)
+        assertEquals("the phone says so", 1, t.tracks.count { it.unclear })
+        t.rest().forEach { a.unclear(a.state.value.session!!.id, it) }
+        until("sent") { a.state.value.waiting == 0 && a.state.value.reviews == 1 }
+        val r = org.json.JSONArray(pc("/a/reviews")).getJSONObject(0)
+        pc("/a/review", JSONObject().put("id", r.getString("id")).put("person", r.getString("maybe")))
+        until("counted") { a.state.value.marks.count { it.value.present } == 1 && a.state.value.reviews == 0 }
+        a.stop()
+    }
+
     @Test fun registerByHand() {
         // Real turned heads are rare in the photo set, so this checks the order of the steps only.
         val c = Capture(faces)

@@ -68,13 +68,35 @@ type Mark struct {
 	Rev     int64  `json:"rev"`
 }
 
+// Review is a face a camera could not settle on. It counts for nobody until a
+// person decides on the PC, and stays until then.
+type Review struct {
+	ID      string      `json:"id"`
+	Session string      `json:"session"`
+	At      int64       `json:"at"`
+	Device  string      `json:"device"`
+	Gender  string      `json:"gender"`
+	Maybe   string      `json:"maybe"`   // the registered person it looks most like, if any
+	Counted bool        `json:"counted"` // that person is already present in the session
+	Date    string      `json:"date"`
+	Faces   [][]float32 `json:"faces,omitempty"`
+	Photo   []byte      `json:"photo,omitempty"`
+}
+
+// Refusal is an answer that stays the same however often a phone asks. Any other
+// error means "try again later", so the phone keeps what it has not sent.
+type Refusal string
+
+func (r Refusal) Error() string { return string(r) }
+
 type Store struct {
-	mu   sync.Mutex // one writer at a time; also guards db swaps
-	db   *sql.DB
-	path string
-	rev  int64
-	wake chan struct{}
-	now  func() time.Time
+	mu      sync.Mutex // one writer at a time; also guards db swaps
+	db      *sql.DB
+	path    string
+	copying sync.Mutex // one copy to the second backup folder at a time
+	rev     int64
+	wake    chan struct{}
+	now     func() time.Time
 }
 
 const schema = `
@@ -90,6 +112,8 @@ CREATE INDEX IF NOT EXISTS sessions_date ON sessions(date);
 CREATE TABLE IF NOT EXISTS presence(session_id TEXT NOT NULL, person_id TEXT NOT NULL, present INTEGER NOT NULL, seen_at INTEGER NOT NULL,
   device TEXT NOT NULL DEFAULT '', manual INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL, PRIMARY KEY(session_id, person_id));
 CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, paired_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS reviews(id TEXT PRIMARY KEY, session_id TEXT NOT NULL, seen_at INTEGER NOT NULL, device TEXT NOT NULL DEFAULT '', gender TEXT NOT NULL DEFAULT '',
+  vecs BLOB NOT NULL, jpg BLOB NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, text TEXT NOT NULL);
 `
 
@@ -119,14 +143,18 @@ func OpenStore(path string) (*Store, error) {
 	if s.meta("epoch") == "" {
 		s.setMeta("epoch", newID())
 		s.setMeta("initial", "1")
+	} else if s.meta("rev") == "" {
+		// Written by 1.0.1 or older, which could count revisions backwards. Phones load everything once.
+		s.setMeta("epoch", newID())
 	}
 	return s, nil
 }
 
 func (s *Store) Close() { s.db.Close() }
 
+// loadRev must never go backwards: a phone that was away would miss what changed.
 func (s *Store) loadRev() {
-	s.db.QueryRow(`SELECT MAX(r) FROM (SELECT IFNULL(MAX(rev),0) r FROM people UNION ALL SELECT IFNULL(MAX(rev),0) FROM sessions UNION ALL SELECT IFNULL(MAX(rev),0) FROM presence)`).Scan(&s.rev)
+	s.db.QueryRow(`SELECT MAX(r) FROM (SELECT IFNULL(MAX(CAST(value AS INTEGER)),0) r FROM meta WHERE key='rev' UNION ALL SELECT IFNULL(MAX(rev),0) FROM people UNION ALL SELECT IFNULL(MAX(rev),0) FROM sessions UNION ALL SELECT IFNULL(MAX(rev),0) FROM presence)`).Scan(&s.rev)
 }
 
 func newID() string {
@@ -169,6 +197,10 @@ func (s *Store) write(fn func(tx *sql.Tx, rev int64) error) error {
 		tx.Rollback()
 		return err
 	}
+	if _, err = tx.Exec(`INSERT INTO meta(key,value) VALUES('rev',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, strconv.FormatInt(s.rev+1, 10)); err != nil {
+		tx.Rollback()
+		return err
+	}
 	if err = tx.Commit(); err != nil {
 		return err
 	}
@@ -195,14 +227,14 @@ func unpackVec(b []byte) []float32 {
 
 func normVec(v []float32) ([]float32, error) {
 	if len(v) != vecLen {
-		return nil, fmt.Errorf("face data must have %d numbers", vecLen)
+		return nil, Refusal(fmt.Sprintf("face data must have %d numbers", vecLen))
 	}
 	var n float64
 	for _, f := range v {
 		n += float64(f) * float64(f)
 	}
 	if n = math.Sqrt(n); n < 1e-6 || math.IsNaN(n) || math.IsInf(n, 0) {
-		return nil, errors.New("face data is empty")
+		return nil, Refusal("face data is empty")
 	}
 	o := make([]float32, vecLen)
 	for i, f := range v {
@@ -280,22 +312,22 @@ func (e DuplicateError) Error() string { return e.Name + " is already registered
 func cleanDetails(p *Person) error {
 	p.Name = strings.Join(strings.Fields(p.Name), " ")
 	if p.Name == "" || len([]rune(p.Name)) > 80 {
-		return errors.New("enter a name of up to 80 characters")
+		return Refusal("enter a name of up to 80 characters")
 	}
 	if p.Birthday != "" {
 		if t, err := time.Parse("2006-01-02", p.Birthday); err != nil || t.After(time.Now()) || t.Year() < 1900 {
-			return errors.New("the birthday is not a valid date")
+			return Refusal("the birthday is not a valid date")
 		}
 	}
 	if p.Gender != "" && p.Gender != "male" && p.Gender != "female" {
-		return errors.New("gender must be male or female")
+		return Refusal("gender must be male or female")
 	}
 	return nil
 }
 
 func cleanFaces(p *Person) error {
 	if len(p.Faces) == 0 || len(p.Faces) > 8 {
-		return errors.New("1 to 8 face photos are needed")
+		return Refusal("1 to 8 face photos are needed")
 	}
 	for i, f := range p.Faces {
 		v, err := normVec(f)
@@ -307,7 +339,7 @@ func cleanFaces(p *Person) error {
 	if len(p.Photo) > 0 {
 		c, err := jpeg.DecodeConfig(bytes.NewReader(p.Photo))
 		if err != nil || len(p.Photo) > maxPhoto || c.Width > 2000 || c.Height > 2000 {
-			return errors.New("the photo could not be used")
+			return Refusal("the photo could not be used")
 		}
 	}
 	if len(p.ID) < 8 || len(p.ID) > 64 {
@@ -368,11 +400,13 @@ func (s *Store) insertPerson(tx *sql.Tx, p *Person, rev int64) error {
 // known answers a phone that lost the reply and sends the same id again.
 func known(tx *sql.Tx, p *Person) (bool, error) {
 	var deleted bool
-	if tx.QueryRow(`SELECT name,status,deleted,rev FROM people WHERE id=?`, p.ID).Scan(&p.Name, &p.Status, &deleted, &p.Rev) != nil {
+	if err := tx.QueryRow(`SELECT name,status,deleted,rev FROM people WHERE id=?`, p.ID).Scan(&p.Name, &p.Status, &deleted, &p.Rev); errors.Is(err, sql.ErrNoRows) {
 		return false, nil
+	} else if err != nil {
+		return true, err
 	}
 	if deleted {
-		return true, errors.New("this person was removed on the server")
+		return true, Refusal("this person was removed on the server")
 	}
 	return true, nil
 }
@@ -425,13 +459,9 @@ func (s *Store) AddUnknown(p Person) (Person, error) {
 			p.ID, p.Name = id, name
 			return nil
 		}
-		var n int
-		tx.QueryRow(`SELECT CAST(value AS INTEGER) FROM meta WHERE key='unknowns'`).Scan(&n)
-		n++
-		if _, err := tx.Exec(`INSERT INTO meta(key,value) VALUES('unknowns',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, strconv.Itoa(n)); err != nil {
+		if p.Name, err = nextUnknown(tx); err != nil {
 			return err
 		}
-		p.Name = "Unknown-" + strconv.Itoa(n)
 		return s.insertPerson(tx, &p, rev)
 	})
 	return p, err
@@ -457,7 +487,7 @@ func one(r sql.Result, err error) error {
 		return err
 	}
 	if n, _ := r.RowsAffected(); n == 0 {
-		return errors.New("not found")
+		return Refusal("not found")
 	}
 	return nil
 }
@@ -572,8 +602,9 @@ func (s *Store) Sessions(limit int) ([]Session, error) {
 }
 
 // JoinSession returns the session already running in that time frame, or starts one,
-// so every phone in the building counts into the same list.
-func (s *Store) JoinSession(x Session) (Session, bool, error) {
+// so every phone in the building counts into the same list. late is for a count made
+// while the PC was away: it also belongs to a session that has ended since.
+func (s *Store) JoinSession(x Session, late bool) (Session, bool, error) {
 	if _, err := time.Parse("2006-01-02", x.Date); err != nil {
 		return x, false, errors.New("the date is not valid")
 	}
@@ -583,7 +614,7 @@ func (s *Store) JoinSession(x Session) (Session, bool, error) {
 	joined := false
 	err := s.write(func(tx *sql.Tx, rev int64) error {
 		// The one that overlaps most wins.
-		l, err := scanSessions(tx, `WHERE s.deleted=0 AND s.closed=0 AND s.date=? AND s.start_min<? AND s.end_min>? ORDER BY MIN(s.end_min,?)-MAX(s.start_min,?) DESC LIMIT 1`, x.Date, x.End, x.Start, x.End, x.Start)
+		l, err := scanSessions(tx, `WHERE s.deleted=0 AND (s.closed=0 OR ?) AND s.date=? AND s.start_min<? AND s.end_min>? ORDER BY s.closed,MIN(s.end_min,?)-MAX(s.start_min,?) DESC LIMIT 1`, late, x.Date, x.End, x.Start, x.End, x.Start)
 		if err != nil {
 			return err
 		}
@@ -626,13 +657,17 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 	out := []MarkResult{}
 	err := s.write(func(tx *sql.Tx, rev int64) error {
 		var date string
-		if tx.QueryRow(`SELECT date FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date) != nil {
-			return errors.New("this session was removed on the server")
+		if err := tx.QueryRow(`SELECT date FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date); errors.Is(err, sql.ErrNoRows) {
+			return Refusal("this session was removed on the server")
+		} else if err != nil {
+			return err
 		}
 		for _, m := range marks {
 			r := MarkResult{Person: m.Person, Status: "unknown"}
 			var alive int
-			tx.QueryRow(`SELECT COUNT(*) FROM people WHERE id=? AND deleted=0`, m.Person).Scan(&alive)
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM people WHERE id=? AND deleted=0`, m.Person).Scan(&alive); err != nil {
+				return err
+			}
 			if alive == 1 && time.UnixMilli(m.At).Format("2006-01-02") == date {
 				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,1,?,?,0,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, rev)
 				if err != nil {
@@ -642,12 +677,16 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 					r.Status, r.Device, r.At = "counted", device, m.At
 				} else {
 					var present bool
-					tx.QueryRow(`SELECT present,device,seen_at FROM presence WHERE session_id=? AND person_id=?`, session, m.Person).Scan(&present, &r.Device, &r.At)
+					if err := tx.QueryRow(`SELECT present,device,seen_at FROM presence WHERE session_id=? AND person_id=?`, session, m.Person).Scan(&present, &r.Device, &r.At); err != nil {
+						return err
+					}
 					r.Status = "already"
 					if !present { // someone took this person off by hand; the camera does not undo that
 						r.Status = "removed"
 					} else if m.At < r.At { // a phone that was offline saw them earlier
-						tx.Exec(`UPDATE presence SET seen_at=?,device=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, rev, session, m.Person)
+						if _, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, rev, session, m.Person); err != nil {
+							return err
+						}
 					}
 				}
 			}
@@ -661,9 +700,11 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 func (s *Store) SetPresent(session, person, by string, present bool) error {
 	return s.write(func(tx *sql.Tx, rev int64) error {
 		var n int
-		tx.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions WHERE id=? AND deleted=0)+(SELECT COUNT(*) FROM people WHERE id=? AND deleted=0)`, session, person).Scan(&n)
+		if err := tx.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions WHERE id=? AND deleted=0)+(SELECT COUNT(*) FROM people WHERE id=? AND deleted=0)`, session, person).Scan(&n); err != nil {
+			return err
+		}
 		if n != 2 {
-			return errors.New("not found")
+			return Refusal("not found")
 		}
 		_, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,?,?,?,1,?)
 		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,rev=excluded.rev`,

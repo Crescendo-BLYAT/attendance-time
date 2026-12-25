@@ -267,6 +267,48 @@ func (a *Admin) Handler() http.Handler {
 		}
 		reply(w, 200, c)
 	})
+	do("GET /a/reviews", func(w http.ResponseWriter, r *http.Request) {
+		l, err := a.st.Reviews()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, l)
+	})
+	do("GET /a/review/photo", func(w http.ResponseWriter, r *http.Request) { jpg(w, a.st.ReviewPhoto(r.URL.Query().Get("id"))) })
+	do("POST /a/review", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			ID, Person, Name string
+			Drop             bool
+		}
+		if !body(w, r, &q) {
+			return
+		}
+		if q.Drop {
+			done(w, a.st.DropReview(q.ID))
+			return
+		}
+		done(w, a.st.SettleReview(q.ID, q.Person, q.Name))
+	})
+	do("POST /a/backup/folder", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Folder string }
+		if !body(w, r, &q) {
+			return
+		}
+		err := a.st.SetBackupFolder(q.Folder)
+		if err == nil {
+			err = a.st.Mirror()
+		}
+		done(w, err)
+	})
+	do("GET /a/backup/code", func(w http.ResponseWriter, r *http.Request) {
+		c, err := a.st.RecoveryCode()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, map[string]string{"code": c})
+	})
 	do("POST /a/backup", func(w http.ResponseWriter, r *http.Request) {
 		b, err := a.st.Backup("manual")
 		if err != nil {
@@ -274,12 +316,20 @@ func (a *Admin) Handler() http.Handler {
 			return
 		}
 		a.st.Log("Backup made")
+		if err := a.st.Mirror(); err != nil {
+			fail(w, 500, errors.New("The backup was made on this PC, but "+err.Error()))
+			return
+		}
 		reply(w, 200, b)
 	})
 	do("POST /a/restore", func(w http.ResponseWriter, r *http.Request) {
-		var q struct{ Name string }
+		var q struct{ Name, Code string }
 		if body(w, r, &q) {
-			err := a.st.Restore(q.Name)
+			err := a.st.Restore(q.Name, q.Code)
+			if errors.Is(err, errCode) {
+				reply(w, 409, map[string]any{"error": err.Error(), "code": true})
+				return
+			}
 			if err == nil {
 				a.st.Log("Restored a backup")
 			}
@@ -292,6 +342,7 @@ func (a *Admin) Handler() http.Handler {
 			Name       string
 			AutoMonths int
 			Autostart  bool
+			Debug      bool
 		}
 		if !body(w, r, &q) {
 			return
@@ -303,6 +354,15 @@ func (a *Admin) Handler() http.Handler {
 		}
 		a.st.setMeta("name", n)
 		a.st.setMeta("auto_months", strconv.Itoa(q.AutoMonths))
+		on := "0"
+		if q.Debug {
+			on = "1"
+		}
+		a.st.setMeta("debug", on)
+		if err := a.debug.Set(q.Debug); err != nil {
+			fail(w, 500, err)
+			return
+		}
 		done(w, a.sys.SetAutostart(q.Autostart))
 	})
 	do("POST /a/open", func(w http.ResponseWriter, r *http.Request) {
@@ -348,9 +408,14 @@ func (a *Admin) state(w http.ResponseWriter, r *http.Request) {
 	}
 	months, _ := strconv.Atoi(a.st.meta("auto_months"))
 	res := map[string]any{"name": a.Name(), "initial": a.st.meta("initial") == "1", "people": people, "sessions": sessions, "log": logs,
-		"rev": a.st.rev, "size": a.st.size(), "autoMonths": months}
+		"rev": a.st.rev, "size": a.st.size(), "autoMonths": months, "debug": a.st.meta("debug") == "1", "reviews": a.st.ReviewCount()}
+	folder := a.st.meta("backup_folder")
 	a.st.mu.Unlock()
-	res["devices"], res["backups"], res["ips"], res["port"] = a.Devices(), a.st.Backups(), lanIPs(), a.port
+	res["devices"], res["backups"], res["ips"], res["port"] = a.Devices(), a.st.Backups(folder), lanIPs(), a.port
+	res["backupFolder"] = folder
+	if fi, err := os.Stat(folder); folder != "" {
+		res["backupFolderOk"] = err == nil && fi.IsDir()
+	}
 	res["pairing"], res["autostart"], res["version"], res["now"] = a.pair.Active(), a.sys.Autostart(), a.version, time.Now().UnixMilli()
 	reply(w, 200, res)
 }

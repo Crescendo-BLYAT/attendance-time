@@ -2,12 +2,12 @@
 const token = location.hash.slice(1) || sessionStorage.t; sessionStorage.t = token;
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', lastDraw = '';
+let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', reviews = [], lastDraw = '';
 
 async function api(path, data) {
   const r = await fetch(path, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Token': token }, body: data === undefined ? undefined : JSON.stringify(data) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { code: j.code });
   return j;
 }
 let toastTimer;
@@ -47,9 +47,9 @@ const today = () => iso(new Date(S.now));
 const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.getMinutes(), l = S.sessions.filter((x) => x.date === today()); return l.find((x) => !x.closed && x.start <= m && x.end > m) || l[0]; };
 
 function drawNav() {
-  const fresh = by('new').length;
+  const fresh = by('new').length + S.reviews;
   $('#nav').innerHTML = '<img class="logo" src="logo.jpg" alt="Attendance Time">' + tabs.map(([k, t]) =>
-    `<button data-go="${k}" ${view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people">${fresh}</span>` : ''}</button>`).join('') +
+    `<button data-go="${k}" ${view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
     `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`;
 }
 
@@ -72,8 +72,13 @@ const views = {
   people() {
     const all = by(page), l = all.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())), to = page === 'new' ? 'Regular' : 'New';
     picked = new Set([...picked].filter((id) => all.some((p) => p.id === id)));
+    const tab = (k, t, c) => `<button data-page="${k}" aria-pressed="${page === k}">${t} ${c}</button>`;
+    const seg = `<div class="seg">${tab('regular', 'Regular', by('regular').length)}${tab('new', 'New', by('new').length)}${tab('review', 'Review', S.reviews)}</div>`;
+    if (page === 'review') return `<div class="head"><h1>People</h1></div><div class="head">${seg}</div>
+    <p class="sub" style="padding:0 4px;margin-top:-8px">Faces a phone was not sure about. They are not counted until you decide, and stay here until then.</p>
+    ${reviews.length ? `<div class="faces">${reviews.map((x) => { const m = S.people.find((p) => p.id === x.maybe); return `<div class="card look"><img data-face="${x.id}" alt="Face to review"><div><b>${m ? 'Looks like ' + esc(m.name) : 'Nobody similar'}</b><p class="sub">${m && x.counted ? 'Already counted that day. ' : ''}${short(x.at)}, ${time(x.at)}${x.device ? ', ' + esc(x.device) : ''}</p></div><div class="act">${m ? `<button class="btn sm go" data-is="${m.id}" data-review="${x.id}">Yes, count</button>` : ''}<button class="btn sm" data-who="${x.id}">${m ? 'Someone else' : 'Who is it?'}</button><button class="btn sm warn" data-drop-review="${x.id}">Remove</button></div></div>`; }).join('')}</div>` : '<div class="card empty">No faces to review.</div>'}`;
     return `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}"><button class="btn" data-do="dups">${pic('find')}Find duplicates</button></div></div>
-    <div class="head"><div class="seg"><button data-page="regular" aria-pressed="${page === 'regular'}">Regular ${by('regular').length}</button><button data-page="new" aria-pressed="${page === 'new'}">New ${by('new').length}</button></div>
+    <div class="head">${seg}
     <button class="btn go" data-do="move" ${picked.size ? '' : 'disabled'}>Move ${picked.size || ''} to ${to}</button></div>
     <p class="sub" style="padding:0 4px;margin-top:-8px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them.' : 'On page 1 of the sheet.'}</p>
     <div class="card">${l.length ? `<table><thead><tr><th><input type="checkbox" id="all" aria-label="Choose everyone" ${l.every((p) => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Birthday</th><th>Gender</th><th>Added</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><input type="checkbox" data-pick="${p.id}" aria-label="Choose ${esc(p.name)}" ${picked.has(p.id) ? 'checked' : ''}></td><td><span class="who">${face(p)}<button class="t ${unknown(p) ? 'bad' : ''}" data-edit="${p.id}" title="Edit">${esc(p.name)}</button>${photoBtn(p)}</span></td><td>${p.birthday ? short(new Date(p.birthday + 'T00:00').getTime()) : '<span class="sub">Not set</span>'}</td><td>${{ male: 'Male', female: 'Female' }[p.gender] || '<span class="sub">Not set</span>'}</td><td class="sub">${short(p.createdAt)}, ${esc(p.createdBy)}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${p.id}">Edit</button> <button class="btn sm" data-one="${p.id}">Move to ${to}</button></td></tr>`).join('')}</tbody></table>`
@@ -104,13 +109,16 @@ const views = {
     ${box('empty', 'Empty sessions', 'Past sessions where nobody was counted', counts && n(c.empty, 'session'))}${box('leftovers', 'Removed people', 'Names left behind with no attendance', counts && n(c.leftovers, 'name'))}${box('phones', 'Unused phones', 'Not connected for 90 days. They need pairing again', counts && n(c.phones, 'phone'))}${box('log', 'Old activity', 'Activity lines older than 90 days', counts && n(c.log, 'line'))}
     <div class="row"><p class="sub">A backup is made first.</p><button class="btn go" data-do="clean" ${counts && Object.values(counts).some(Boolean) ? '' : 'disabled'}>Clean up</button></div></div></section>
     <section><h2>Backups</h2><div class="card"><div class="row">${tile('care')}<div><b>${S.backups.length ? 'Last backup ' + short(S.backups[0].at) + ', ' + time(S.backups[0].at) : 'No backup yet'}</b><p class="sub">Made every day by itself. The last 14 are kept.</p></div><div class="act"><button class="btn" data-do="folder">Open folder</button><button class="btn" data-do="backup">Back up now</button></div></div>
-    ${S.backups.slice(0, 5).map((b) => `<div class="row"><div>${short(b.at)}, ${time(b.at)}<p class="sub">${esc(b.name.replace(/^\S+ \S+ /, '').replace('.db', '').replace(/^./, (x) => x.toUpperCase()))}, ${size(b.size)}</p></div><button class="btn sm" data-restore="${esc(b.name)}">Restore</button></div>`).join('')}</div></section>
+    <div class="row">${tile('sheets')}<div><b>Second folder</b><p class="sub ${S.backupFolder && !S.backupFolderOk ? 'bad' : ''}">${!S.backupFolder ? 'Not set. Use a USB drive or another PC, so a broken disk does not take everything' : esc(S.backupFolder) + (S.backupFolderOk ? '' : '. Not found, plug the drive in. Copies are caught up then')}</p></div><button class="btn" data-do="second">${S.backupFolder ? 'Change' : 'Set up'}</button></div>
+    <div class="row">${tile('shield', 'hot')}<div><b>Recovery code</b><p class="sub">Backups are encrypted. Another PC needs this code to open them, so write it down</p></div><button class="btn" data-do="code">Show</button></div>
+    ${S.backups.slice(0, 5).map((b) => `<div class="row"><div>${short(b.at)}, ${time(b.at)}<p class="sub">${esc(b.name.replace(/^\S+ \S+ /, '').replace(/\.(db|attbak)$/, '').replace(/^./, (x) => x.toUpperCase()))}, ${size(b.size)}${b.away ? ', in the second folder' : ''}</p></div><button class="btn sm" data-restore="${esc(b.name)}">Restore</button></div>`).join('')}</div></section>
     <section><h2>Activity</h2><div class="card">${S.log.length ? S.log.slice(0, 8).map((l) => `<div class="row" style="min-height:46px"><span>${esc(l.text)}</span><span class="sub" style="flex:none">${short(l.at)}, ${time(l.at)}</span></div>`).join('') : '<div class="empty">Nothing yet.</div>'}</div></section>`;
   },
   settings() {
     return `<div class="head"><h1>Settings</h1><button class="btn go" data-do="save">${pic('check')}Save</button></div>
     <div class="card"><div class="row">${tile('pc')}<div><b>Server name</b><p class="sub">Shown on the phones</p></div><input class="in" id="sname" maxlength="40" value="${esc(S.name)}" aria-label="Server name"></div>
     <label class="row">${tile('clock', 'hot')}<div><b>Start with Windows</b><p class="sub">Opens quietly in the tray</p></div><input type="checkbox" class="sw" role="switch" id="auto" ${S.autostart ? 'checked' : ''}></label>
+    <label class="row">${tile('settings', 'hot')}<div><b>Debug logging</b><p class="sub">Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file</p></div><input type="checkbox" class="sw" role="switch" id="debug" ${S.debug ? 'checked' : ''}></label>
     <div class="row">${tile('today', 'hot')}<div><b>Delete old attendance by itself</b><p class="sub">Checked once a day, after the backup</p></div><select id="automonths" aria-label="Delete old attendance">${[0, 6, 12, 24, 36].map((x) => `<option value="${x}" ${x === S.autoMonths ? 'selected' : ''}>${x ? 'After ' + x + ' months' : 'Never'}</option>`).join('')}</select></div></div>
     <div class="card"><div class="row">${tile('net')}<div><b>Address</b><p class="sub">Phones find this by themselves after pairing</p></div><span>${S.ips.length ? esc(S.ips[0]) + ', port ' + S.port : 'Not on a network'}</span></div><div class="row">${tile('tag')}<div><b>Version</b></div><span>${esc(S.version)}</span></div></div>`;
   }
@@ -124,6 +132,7 @@ function draw(force) {
   // Do not redraw under someone who is typing or choosing.
   if (!force && a && $('#main').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName) && a.type !== 'checkbox') return;
   lastDraw = html; drawNav(); $('#main').innerHTML = html;
+  document.querySelectorAll('[data-face]').forEach((i) => putPhoto(i, i.dataset.face, '/a/review/photo'));
   if (id === 'find') { const f = $('#find'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }
 }
 
@@ -133,6 +142,7 @@ async function load(force) {
     S = await api('/a/state');
     const s = shown && S.sessions.find((x) => x.id === shown) || current();
     marks = view === 'today' && s ? await api('/a/marks?session=' + s.id) : [];
+    if (view === 'people' && page === 'review') reviews = await api('/a/reviews');
     if (view === 'care' && !counts) counts = await api('/a/clean', { ...plan, run: false });
   } catch (e) { toast(e.message === 'Failed to fetch' ? 'The server has stopped' : e.message); } finally { busy = false; }
   draw(force);
@@ -176,6 +186,15 @@ const acts = {
     ask('Clean up now?', 'This deletes ' + l.join(', ') + '. A backup is made first.', 'Clean up', () => run(() => api('/a/clean', { ...plan, run: true }), 'Cleanup finished'), true);
   },
   backup() { run(() => api('/a/backup', {}), 'Backup made'); },
+  second() {
+    dialog(`<h3>Second backup folder</h3><p class="sub">Every backup is also copied here. Type a folder on a USB drive or a shared folder. Leave it empty to turn this off.</p><label class="f">Folder<input class="in" name="d" autocomplete="off" spellcheck="false" placeholder="D:\\Attendance backups" value="${esc(S.backupFolder)}"></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
+      const folder = d.querySelector('form').d.value; run(() => api('/a/backup/folder', { folder }), folder.trim() ? 'Backups are copied there too' : 'Second folder turned off');
+    });
+  },
+  async code() {
+    let c; try { c = await api('/a/backup/code'); } catch (e) { return toast(e.message); }
+    dialog(`<h3>Recovery code</h3><p class="sub">Write this down and keep it away from the PC and the USB drive. If this PC breaks, a backup cannot be opened without it.</p><div class="code small">${esc(c.code)}</div><div class="end"><button class="btn go" value="">Done</button></div>`);
+  },
   folder() { api('/a/open', {}).catch((e) => toast(e.message)); },
   startover() {
     dialog(`<h3>Start over</h3><p class="sub">This opens the initial scan again. A backup is made first and phones stay paired.</p>
@@ -189,12 +208,28 @@ const acts = {
     const f = $('#dlg form'), up = () => { const er = f.k.value === 'erase'; $('#conf').hidden = !er; $('#conf').style.display = er ? '' : 'none'; $('#so').disabled = er && f.c.value.trim() !== 'ERASE'; };
     f.oninput = up; up();
   },
-  save() { run(() => api('/a/settings', { name: $('#sname').value, autoMonths: +$('#automonths').value, autostart: $('#auto').checked }), 'Saved'); }
+  save() { run(() => api('/a/settings', { name: $('#sname').value, autoMonths: +$('#automonths').value, autostart: $('#auto').checked, debug: $('#debug').checked }), 'Saved'); }
 };
 function move(ids) { const to = page === 'new' ? 'regular' : 'new'; picked.clear(); run(() => api('/a/move', { ids, status: to }), `${n(ids.length, 'person', 'people')} moved to ${to === 'new' ? 'New' : 'Regular'}`); }
-async function putPhoto(img, id) {
+function restore(name, code) {
+  run(async () => {
+    try { await api('/a/restore', { name, code }); toast('Backup restored'); } catch (e) {
+      if (!e.code) throw e;
+      dialog(`<h3>${code ? 'That code does not fit' : 'Recovery code'}</h3><p class="sub">This backup was made on another PC. Type the recovery code of that PC.</p><label class="f">Code<input class="in" name="c" required autocomplete="off" spellcheck="false" placeholder="ABCD-2345-..."></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Restore</button></div>`, (d) => restore(name, d.querySelector('form').c.value));
+    }
+  });
+}
+function who(id) {
+  const names = S.people;
+  dialog(`<img class="photo sm" id="pimg" alt="Face to review"><h3>Who is this?</h3><p class="sub">Choose someone registered, or type a new name. Left empty, they are added as Unknown.</p><label class="f">Name<input class="in" name="n" maxlength="80" list="known" autocomplete="off"></label><datalist id="known">${names.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save and count</button></div>`, (d) => {
+    const name = d.querySelector('form').n.value.trim().replace(/\s+/g, ' '), same = names.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    run(() => api('/a/review', { id, person: same ? same.id : '', name }), same ? 'Counted as ' + same.name : 'Added and counted');
+  });
+  putPhoto($('#pimg'), id, '/a/review/photo');
+}
+async function putPhoto(img, id, path = '/a/photo') {
   try {
-    const r = await fetch('/a/photo?id=' + id, { headers: { 'X-Token': token } });
+    const r = await fetch(path + '?id=' + id, { headers: { 'X-Token': token } });
     if (!r.ok) throw 0;
     const u = URL.createObjectURL(await r.blob()); img.onload = () => URL.revokeObjectURL(u); img.src = u;
   } catch (e) { img.remove(); }
@@ -222,14 +257,17 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) { view = d.go; shown = ''; counts = null; $('#main').scrollTop = 0; load(true); }
   else if (d.do) acts[d.do]();
-  else if (d.page) { page = d.page; picked.clear(); draw(true); }
+  else if (d.page) { page = d.page; picked.clear(); page === 'review' ? load(true) : draw(true); }
   else if (d.one) move([d.one]);
+  else if (d.is) run(() => api('/a/review', { id: d.review, person: d.is }), 'Counted');
+  else if (d.who) who(d.who);
+  else if (d.dropReview) ask('Remove this face?', 'The photo and face data are deleted and nobody is counted.', 'Remove', () => run(() => api('/a/review', { id: d.dropReview, drop: true }), 'Removed'), true);
   else if (d.edit) edit(d.edit);
   else if (d.photo) photo(d.photo);
   else if (d.session) { shown = d.session; $('#main').scrollTop = 0; load(true); }
   else if (d.mark) { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/mark', { session: s.id, person: d.mark, present: b.getAttribute('aria-pressed') !== 'true' })); }
   else if (d.unpair) { const x = S.devices.find((y) => y.id === d.unpair); ask('Unpair ' + esc(x.name) + '?', 'It stops counting and has to be paired again.', 'Unpair', () => run(() => api('/a/unpair', { id: d.unpair }), 'Unpaired'), true); }
-  else if (d.restore) ask('Restore this backup?', 'Everything goes back to how it was then. Today’s data is backed up first and phones stay paired.', 'Restore', () => run(() => api('/a/restore', { name: d.restore }), 'Backup restored'), true);
+  else if (d.restore) ask('Restore this backup?', 'Everything goes back to how it was then. Today’s data is backed up first and phones stay paired.', 'Restore', () => restore(d.restore), true);
   else if (d.month) { const [y, m] = month.split('-').map(Number); month = iso(new Date(y, m - 1 + +d.month, 1)).slice(0, 7); draw(true); }
   else if (d.keep) { $('#dlg').close(); run(() => api('/a/merge', { keep: d.keep, drop: d.drop }), 'Merged'); }
 });

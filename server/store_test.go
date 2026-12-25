@@ -39,7 +39,7 @@ func add(t *testing.T, s *Store, name string, seed int64) Person {
 }
 
 func todaySession(t *testing.T, s *Store) Session {
-	x, _, err := s.JoinSession(Session{Date: time.Now().Format("2006-01-02"), Start: 0, End: 1440, Room: "Main room"})
+	x, _, err := s.JoinSession(Session{Date: time.Now().Format("2006-01-02"), Start: 0, End: 1440, Room: "Main room"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestNewPageStartOverAndMerge(t *testing.T) {
 		t.Fatal("erase left people behind")
 	}
 	// ... and the backup made just before brings them back.
-	if err := s.Restore(s.Backups()[0].Name); err != nil {
+	if err := s.Restore(s.Backups("")[0].Name, ""); err != nil {
 		t.Fatal(err)
 	}
 	if p, _ := s.People(0, false); len(p) != 2 {
@@ -171,7 +171,7 @@ func TestHandCorrectionWinsAndCleanup(t *testing.T) {
 	if r, _ := s.AddMarks(x.ID, "P2", mark); r[0].Status != "removed" {
 		t.Fatal("camera undid a hand correction", r)
 	}
-	old, _, _ := s.JoinSession(Session{Date: time.Now().AddDate(-2, 0, 0).Format("2006-01-02"), Start: 480, End: 600})
+	old, _, _ := s.JoinSession(Session{Date: time.Now().AddDate(-2, 0, 0).Format("2006-01-02"), Start: 480, End: 600}, false)
 	s.SetPresent(old.ID, a.ID, "PC", true)
 	plan := CleanPlan{OldMonths: 12, Empty: true, Leftovers: true, Phones: true, Log: true}
 	c, err := s.Clean(plan, false)
@@ -226,7 +226,7 @@ func TestUnknownPeople(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			p, err := s.AddUnknown(Person{Faces: [][]float32{face(9)}, Photo: jpg()})
+			p, err := s.AddUnknown(Person{Faces: [][]float32{face(9)}, Photo: pic()})
 			if err != nil {
 				t.Error(err)
 			}
@@ -239,7 +239,7 @@ func TestUnknownPeople(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatal("one stranger became several people", got)
 	}
-	p, _ := s.AddUnknown(Person{Faces: [][]float32{face(10)}, Photo: jpg()})
+	p, _ := s.AddUnknown(Person{Faces: [][]float32{face(10)}, Photo: pic()})
 	if p.Name != "Unknown-2" || p.Status != "new" || s.Photo(p.ID) == nil {
 		t.Fatal("second stranger", p.Name, p.Status)
 	}
@@ -259,7 +259,7 @@ func TestUnknownPeople(t *testing.T) {
 	}
 }
 
-func jpg() []byte {
+func pic() []byte {
 	var b bytes.Buffer
 	jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil)
 	return b.Bytes()

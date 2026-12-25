@@ -26,10 +26,12 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 ## How counting works
 
 - Phones that start in the same time frame join the same session. Someone already counted by one phone is skipped by the rest.
-- A name needs two matching looks. A face the app is unsure about is left alone.
+- A name needs two matching looks. A face the app is unsure about is never guessed.
 - A face nobody has registered is added as `Unknown-1`, `Unknown-2` and so on, with a photo from the counting. The person has to face the camera. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
-- If the Wi-Fi drops, the phone keeps counting and sends the results later.
+- A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
+- A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
+- Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.
 
 ## Regular and New
@@ -49,6 +51,8 @@ In **Maintenance** on the PC:
 - **Compact** checks the database and frees unused space.
 - **Cleanup** shows what it would delete before you confirm: old attendance, empty sessions, leftovers of removed people, unused phones and old activity.
 - **Backups** are made every day and the last 14 are kept. Backups you make by hand stay until you delete them.
+- **Second folder** copies every backup to a USB drive or a shared folder. If the drive is not there, copying catches up when it is back.
+- **Recovery code** opens your backups on another PC. Write it down and keep it apart from the PC and the drive. Without it, a backup cannot be opened when this PC is gone. To move to a new PC, set the same second folder there and choose **Restore**.
 
 Data is kept in `%LOCALAPPDATA%\Attendance Server`.
 
@@ -57,7 +61,9 @@ Data is kept in `%LOCALAPPDATA%\Attendance Server`.
 - Photos and face data stay on your PC and the paired phones. Nothing goes to the internet.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.
+- Backups are encrypted. The recovery code is kept in the data folder of the PC, so this protects copies that leave the PC, such as on a USB drive.
 - The database on the PC is **not** encrypted. Use a password on the Windows account, and BitLocker if you can.
+- Debug logging is off unless you switch it on, in **Settings** on the PC or under **Server** on the phone. Turning it off deletes the log.
 - Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
 - Face data is sensitive personal data in many countries. Tell people you use it and check the rules where you are.
 

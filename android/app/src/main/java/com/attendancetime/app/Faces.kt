@@ -2,6 +2,7 @@ package com.attendancetime.app
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtLoggingLevel
 import ai.onnxruntime.OrtSession
 import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
@@ -38,6 +39,7 @@ class Face(val score: Float, val x: Float, val y: Float, val w: Float, val h: Fl
 class Faces(private val load: (String) -> ByteArray) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private fun open(name: String): OrtSession = OrtSession.SessionOptions().use { o ->
+        if (!Debug.on) o.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR)
         o.setIntraOpNumThreads(min(4, max(1, Runtime.getRuntime().availableProcessors() / 2)))
         env.createSession(load(name), o)
     }
@@ -184,16 +186,20 @@ class Matcher(people: List<Person>) {
     data object Unsure : Result
 
     fun match(v: FloatArray): Result {
-        var best = -1f; var second = -1f; var who: Person? = null
-        for (p in list) {
-            val s = p.faces.maxOf { Faces.same(it, v) }
-            if (s > best) { second = best; best = s; who = p } else if (s > second) second = s
+        val scores = list.map { p -> p to p.faces.maxOf { Faces.same(it, v) } }
+        val best = scores.maxOfOrNull { it.second } ?: -1f
+        if (best < STRANGER) return Unknown
+        if (best < SURE) return Unsure
+        // Close calls. An Unknown entry beside one named person is that person listed twice; two named people are never guessed between.
+        val close = scores.filter { best - it.second < GAP }
+        val named = close.filter { !it.first.unknown }
+        val pick = when {
+            close.size == 1 -> close[0]
+            named.size == 1 -> named[0]
+            named.isEmpty() -> close.filter { it.second >= SURE }.minWith(compareBy({ it.first.name.length }, { it.first.name }))
+            else -> return Unsure
         }
-        return when {
-            who != null && best >= SURE && best - second >= GAP -> Known(who)
-            best < STRANGER -> Unknown
-            else -> Unsure
-        }
+        return if (pick.second >= SURE) Known(pick.first) else Unsure
     }
 
     companion object {
@@ -206,6 +212,9 @@ class Matcher(people: List<Person>) {
 
 /** Someone the camera keeps seeing who is not registered: enough to add them and name them later. */
 class Newcomer(val faces: List<FloatArray>, val photo: ByteArray, val gender: String)
+
+/** A face the camera could not settle on. Someone looks at it on the PC. */
+class Unclear(val faces: List<FloatArray>, val photo: ByteArray, val gender: String)
 
 /** Follows each face from picture to picture, so a name needs two agreeing looks and nobody is checked over and over. */
 class Tracker(private val faces: Faces) {
@@ -220,23 +229,36 @@ class Tracker(private val faces: Faces) {
         internal var best = 0f
         internal var photo: ByteArray? = null
         internal var gender = ""
+        internal var seen = 0
+        // The best looks while it stays unnamed, kept for the review on the PC.
+        internal var doubts = 0
+        internal var doubtSince = 0L
+        internal val doubtLooks = ArrayList<FloatArray>()
+        internal var doubtBest = 0f
+        internal var doubtPhoto: ByteArray? = null
+        internal var doubtGender = ""
+        internal var reported = false
+        /** In view for a while and still without a name. */
+        val unclear get() = person == null && missed == 0 && seen >= 12
     }
 
-    class Seen(val known: List<Person>, val fresh: List<Pair<Track, Newcomer>>)
+    class Seen(val known: List<Person>, val fresh: List<Pair<Track, Newcomer>>, val unclear: List<Unclear> = emptyList())
 
     private var looks = 0L
     @Volatile var tracks: List<Track> = emptyList()
         private set
 
     /** Returns the people confirmed, and the strangers settled on, for the first time in this picture. */
-    fun update(f: Frame, found: List<Face>, matcher: Matcher, now: Long): Seen {
+    @Synchronized fun update(f: Frame, found: List<Face>, matcher: Matcher, now: Long): Seen {
         val free = tracks.toMutableList()
         val next = ArrayList<Track>()
         for (face in found) {
             val t = free.maxByOrNull { it.face.overlap(face) }?.takeIf { it.face.overlap(face) > 0.25f }
             if (t != null) { free.remove(t); t.face = face; t.missed = 0; next += t } else next += Track(face)
         }
-        for (t in free) if (++t.missed <= 3) next += t
+        val left = ArrayList<Unclear>()
+        for (t in next) t.seen++
+        for (t in free) if (++t.missed <= 3) next += t else report(t)?.let { left += it }
         tracks = next
 
         val known = ArrayList<Person>()
@@ -249,17 +271,40 @@ class Tracker(private val faces: Faces) {
                 is Matcher.Known -> {
                     forget(t)
                     if (t.lead == r.person.id) t.agree++ else { t.lead = r.person.id; t.agree = 1; if (t.person?.id != r.person.id) t.person = null }
-                    if (t.agree >= 2 && t.person == null) { t.person = r.person; known += r.person }
+                    if (t.agree >= 2 && t.person == null) { t.person = r.person; known += r.person; settled(t) }
                 }
                 Matcher.Unknown -> {
                     t.agree = 0; t.lead = null
-                    if (t.person == null) newcomer(f, t, v)?.let { fresh += t to it }
+                    if (t.person == null) { val n = newcomer(f, t, v); if (n != null) { fresh += t to n; settled(t); t.reported = true } else doubt(f, t, v, now) }
                 }
-                Matcher.Unsure -> {}
+                Matcher.Unsure -> if (t.person == null) doubt(f, t, v, now)
             }
             t.nextLook = now + if (t.person != null) 2500 else 0
         }
-        return Seen(known, fresh)
+        for (t in next) if (t.doubts > 0 && now - t.doubtSince > LONG) report(t)?.let { left += it }
+        return Seen(known, fresh, left)
+    }
+
+    /** What is still unsettled when counting ends. */
+    @Synchronized fun rest(): List<Unclear> = tracks.mapNotNull { report(it) }
+
+    private fun doubt(f: Frame, t: Track, v: FloatArray, now: Long) {
+        if (t.reported) return
+        if (t.doubts++ == 0) t.doubtSince = now
+        val quality = t.face.w * t.face.score * (1 - 0.5f * min(1f, abs(t.face.turn)))
+        if (quality > t.doubtBest * 1.1f) {
+            t.doubtBest = quality; t.doubtPhoto = faces.photo(f, t.face); t.doubtGender = if (faces.male(f, t.face) >= 0.5f) "male" else "female"
+            t.doubtLooks.add(0, v); if (t.doubtLooks.size > 3) t.doubtLooks.removeAt(3)
+        }
+    }
+
+    private fun settled(t: Track) { t.doubts = 0; t.doubtLooks.clear(); t.doubtBest = 0f; t.doubtPhoto = null }
+
+    /** Each unsettled face once, and only if it was looked at often enough to be more than a flicker. */
+    private fun report(t: Track): Unclear? {
+        if (t.person != null || t.reported || t.doubts < DOUBTS) return null
+        t.reported = true
+        return Unclear(t.doubtLooks.toList(), t.doubtPhoto!!, t.doubtGender).also { settled(t) }
     }
 
     private fun forget(t: Track) { t.looks.clear(); t.best = 0f; t.photo = null }
@@ -280,6 +325,8 @@ class Tracker(private val faces: Faces) {
         const val MIN_FACE = 36f
         const val CLEAR_FACE = 72f
         const val LOOKS = 4
+        const val DOUBTS = 8
+        const val LONG = 40_000L
         /** Looks at one face in fair light agree above 0.8. In near darkness they drift apart, and a registered person can pass for a stranger. */
         const val STEADY = 0.75f
     }

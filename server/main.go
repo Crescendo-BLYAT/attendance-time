@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-var version = "1.0.0"
+var version = "1.0.2"
 
 const (
 	defaultPort = 8787
@@ -120,9 +120,8 @@ func main() {
 	if err := os.MkdirAll(*dir, 0o700); err != nil {
 		fatal("The data folder could not be made.", err)
 	}
-	if f, err := os.OpenFile(filepath.Join(*dir, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil && !*headless {
-		log.SetOutput(f)
-	}
+	debug := &debugLog{path: filepath.Join(*dir, "server.log")}
+	log.SetOutput(debug)
 	cert, fp, err := loadCert(*dir)
 	if err != nil {
 		fatal("The server certificate could not be loaded.", err)
@@ -131,7 +130,8 @@ func main() {
 	if err != nil {
 		fatal("The database could not be opened.", err)
 	}
-	s := &Server{st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
+	debug.Set(st.meta("debug") == "1")
+	s := &Server{debug: debug, st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
 
 	l, err := net.Listen("tcp4", fmt.Sprintf(":%d", *port))
 	if err != nil {
@@ -141,9 +141,20 @@ func main() {
 	go phones.Serve(tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}))
 	go s.answerFind()
 	go func() {
+		st.lockOldBackups()
+		missing := ""
 		for {
 			st.EndInitialIfDue()
 			st.Daily()
+			// Say it once when the drive goes missing, not every half minute.
+			now := ""
+			if err := st.Mirror(); err != nil {
+				now = err.Error()
+			}
+			if now != "" && now != missing {
+				st.Log("%s", now)
+			}
+			missing = now
 			time.Sleep(30 * time.Second)
 		}
 	}()

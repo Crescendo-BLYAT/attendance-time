@@ -4,7 +4,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"os"
 )
 
 // Development stand-in, so the server can be run and tested on Linux and macOS.
@@ -16,5 +16,5 @@ func (system) Autostart() bool         { return false }
 func (system) SetAutostart(bool) error { return nil }
 func (system) AllowFirewall(int) error { return nil }
 func firstCopy() bool                  { return true }
-func fatal(msg string, err error)      { log.Fatal(msg, " ", err) }
+func fatal(msg string, err error)      { fmt.Fprintln(os.Stderr, msg, err); os.Exit(1) }
 func runWindow(page, _ string, _ bool) { fmt.Println(page); select {} }

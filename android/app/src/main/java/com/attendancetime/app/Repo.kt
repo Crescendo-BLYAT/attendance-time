@@ -76,12 +76,14 @@ data class AppState(
     /** The session being counted or looked at, with everything the server and this phone know about it. */
     val session: Session? = null,
     val marks: Map<String, Mark> = emptyMap(),
-    val waiting: Int = 0
+    val waiting: Int = 0,
+    /** Faces on the PC that someone still has to look at. */
+    val reviews: Int = 0
 )
 
 class SameName(val other: Person) : Exception()
 
-class Repo(context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
+class Repo(private val context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -93,10 +95,16 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     private var loop: Job? = null
     private val sending = Mutex()
 
-    private class Waiting(val session: String, val person: String, val at: Long)
+    /** [set] is a correction by hand; without it the camera saw them. */
+    private class Waiting(val session: String, val person: String, val at: Long, val set: Boolean? = null)
     private val queue = ArrayList<Waiting>() // guarded by itself
     private class Fresh(val person: Person, val session: String, val at: Long, val photo: ByteArray)
     private val fresh = ArrayList<Fresh>() // strangers not sent yet; guarded by queue
+    private class Doubt(val id: String, val face: Unclear, val session: String, val at: Long)
+    private val doubts = ArrayList<Doubt>() // faces for the review on the PC; guarded by queue
+    private val starts = ArrayList<Session>() // sessions begun without the PC; guarded by queue
+    private val joined = HashMap<String, String>() // id made here -> the PC's session; guarded by queue
+    private val loading = Mutex()
     private val renamed = ConcurrentHashMap<String, String>() // id made here -> id the server settled on
     private val photos = LruCache<String, ByteArray>(60)
 
@@ -105,11 +113,18 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     var room: String get() = prefs.getString("room", "Main room")!!; set(v) = prefs.edit().putString("room", v).apply()
     var hours: Pair<Int, Int> get() = prefs.getInt("from", 480) to prefs.getInt("till", 600); set(v) = prefs.edit().putInt("from", v.first).putInt("till", v.second).apply()
 
+    private val log = File(context.filesDir, "debug.txt")
+    var debug: Boolean get() = prefs.getBoolean("debug", false); set(v) { prefs.edit().putBoolean("debug", v).apply(); Debug.set(log, v); Debug.log { "Debug logging on, version ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}, Android ${android.os.Build.VERSION.RELEASE}" } }
+    fun debugText(): ByteArray = runCatching { log.readBytes() }.getOrDefault(ByteArray(0))
+    init { Debug.set(log, debug) }
+
     @androidx.annotation.VisibleForTesting internal fun fill(s: AppState, pics: Map<String, ByteArray>) { _state.value = s; pics.forEach { (k, v) -> photos.put(k, v) } }
 
     fun now() = System.currentTimeMillis() + clock
 
-    suspend fun load() = withContext(Dispatchers.IO) {
+    suspend fun load() = withContext(Dispatchers.IO) { loading.withLock { if (!_state.value.loaded) read() } }
+
+    private fun read() {
         val link = vault.read("link")?.let { JSONObject(it) }?.run { Link(getString("host"), getInt("port"), getString("print"), getString("token"), getString("phone"), getString("server")) }
         if (link != null) {
             vault.read("people")?.let { t ->
@@ -120,10 +135,41 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
             vault.read("fresh")?.let { t ->
                 synchronized(queue) { JSONArray(t).map { Fresh(getJSONObject("p").person(), getString("s"), getLong("at"), Base64.decode(getString("photo"), Base64.NO_WRAP)) }.let { fresh += it } }
             }
-            vault.read("queue")?.let { t -> synchronized(queue) { JSONArray(t).map { Waiting(getString("s"), getString("p"), getLong("at")) }.let { queue += it } } }
+            vault.read("queue")?.let { t -> synchronized(queue) { JSONArray(t).map { Waiting(getString("s"), getString("p"), getLong("at"), if (has("set")) getBoolean("set") else null) }.let { queue += it } } }
+            vault.read("doubts")?.let { t -> synchronized(queue) { JSONArray(t).map { Doubt(getString("id"), Unclear(getJSONArray("faces").let { a -> List(a.length()) { a.getJSONArray(it).floats() } }, Base64.decode(getString("photo"), Base64.NO_WRAP), getString("gender")), getString("s"), getLong("at")) }.let { doubts += it } } }
+            vault.read("starts")?.let { t -> synchronized(queue) { JSONArray(t).map { session() }.let { starts += it } } }
         }
-        _state.update { it.copy(link = link, loaded = true, people = withFresh(it.people), waiting = synchronized(queue) { queue.size + fresh.size }) }
+        _state.update { it.copy(link = link, loaded = true, people = withFresh(it.people)) }
+        tally()
     }
+
+    /** Brings the numbers on screen, and the job that sends while the app is closed, in line with what is waiting. */
+    private fun tally() {
+        val (n, own) = synchronized(queue) {
+            queue.size + fresh.size + doubts.size to starts.map { s -> s.copy(count = (queue.filter { it.session == s.id && it.set != false }.map { it.person } + fresh.filter { it.session == s.id }.map { it.person.id }).distinct().size) }
+        }
+        _state.update { s -> s.copy(waiting = n, sessions = own.asReversed() + s.sessions.filter { !it.local }) }
+        runCatching { SendJob.plan(context, n > 0 || own.isNotEmpty()) }
+    }
+
+    private fun saveDoubts() {
+        synchronized(queue) { vault.write("doubts", JSONArray().also { a -> doubts.forEach { d -> a.put(JSONObject().put("id", d.id).put("s", d.session).put("at", d.at).put("gender", d.face.gender).put("photo", Base64.encodeToString(d.face.photo, Base64.NO_WRAP)).put("faces", d.face.faces.json())) } }.toString()) }
+        tally()
+    }
+
+    private fun saveStarts() {
+        synchronized(queue) { vault.write("starts", JSONArray().also { a -> starts.forEach { a.put(JSONObject().put("id", it.id).put("date", it.date).put("start", it.start).put("end", it.end).put("room", it.room)) } }.toString()) }
+        tally()
+    }
+
+    private fun List<FloatArray>.json() = JSONArray().also { a -> forEach { a.put(it.json()) } }
+
+    /** What this phone has counted in a session and not sent yet. */
+    private fun mine(session: String): Map<String, Mark> = synchronized(queue) {
+        (queue.filter { it.session == session && it.set == null }.map { it.person to it.at } + fresh.filter { it.session == session }.map { it.person.id to it.at }).associate { (id, at) -> id to Mark(id, true, at, "", false) }
+    }
+
+    private fun corrections(session: String): Map<String, Mark> = synchronized(queue) { queue.filter { it.session == session && it.set != null }.associate { it.person to Mark(it.person, it.set!!, it.at, _state.value.link?.phone ?: "", true) } }
 
     private fun saveLink(l: Link) = vault.write("link", JSONObject().put("host", l.host).put("port", l.port).put("print", l.print).put("token", l.token).put("phone", l.phone).put("server", l.server).toString())
 
@@ -140,14 +186,14 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         return if (add.isEmpty()) l else (l.filter { p -> add.none { it.id == p.id } } + add).sortedBy { it.name.lowercase() }
     }
 
-    private fun saveFresh() = synchronized(queue) {
-        vault.write("fresh", JSONArray().also { a -> fresh.forEach { a.put(JSONObject().put("p", it.person.json()).put("s", it.session).put("at", it.at).put("photo", Base64.encodeToString(it.photo, Base64.NO_WRAP))) } }.toString())
-        _state.update { s -> s.copy(waiting = queue.size + fresh.size) }
+    private fun saveFresh() {
+        synchronized(queue) { vault.write("fresh", JSONArray().also { a -> fresh.forEach { a.put(JSONObject().put("p", it.person.json()).put("s", it.session).put("at", it.at).put("photo", Base64.encodeToString(it.photo, Base64.NO_WRAP))) } }.toString()) }
+        tally()
     }
 
-    private fun saveQueue() = synchronized(queue) {
-        vault.write("queue", JSONArray().also { a -> queue.forEach { a.put(JSONObject().put("s", it.session).put("p", it.person).put("at", it.at)) } }.toString())
-        _state.update { s -> s.copy(waiting = queue.size + fresh.size) }
+    private fun saveQueue() {
+        synchronized(queue) { vault.write("queue", JSONArray().also { a -> queue.forEach { a.put(JSONObject().put("s", it.session).put("p", it.person).put("at", it.at).apply { if (it.set != null) put("set", it.set) }) } }.toString()) }
+        tally()
     }
 
     private fun api(l: Link) = Api(l.host, l.port, l.print, l.token)
@@ -155,7 +201,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     private suspend fun <T> call(f: (Api) -> T): T {
         val l = _state.value.link ?: throw IOException("Pair this phone first")
         return withContext(Dispatchers.IO) {
-            try { runInterruptible { f(api(l)) } } catch (e: ServerError) { if (e.code == 401) forget("This phone was unpaired on the PC. Pair it again."); throw e } catch (e: IOException) { throw IOException("Cannot reach the server. Check the Wi-Fi.", e) }
+            try { runInterruptible { f(api(l)) } } catch (e: ServerError) { Debug.log { "The PC answered ${e.code}: ${e.message}" }; if (e.code == 401) forget("This phone was unpaired on the PC. Pair it again."); throw e } catch (e: IOException) { Debug.log { "The PC was not reached: $e" }; throw IOException("Cannot reach the server. Check the Wi-Fi.", e) }
         }
     }
 
@@ -172,11 +218,12 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     }
 
     private fun forget(why: String?) {
-        listOf("link", "people", "queue", "fresh").forEach { vault.delete(it) }
-        synchronized(queue) { queue.clear(); fresh.clear() }
+        listOf("link", "people", "queue", "fresh", "doubts", "starts").forEach { vault.delete(it) }
+        synchronized(queue) { queue.clear(); fresh.clear(); doubts.clear(); starts.clear(); joined.clear() }
         renamed.clear(); photos.evictAll()
         epoch = ""; rev = 0; live = false
         _state.value = AppState(loaded = true, notice = why)
+        tally()
     }
 
     /** Keeps this phone in step while the app is open. */
@@ -198,12 +245,28 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
                 } catch (e: IOException) {
                     _state.update { it.copy(online = false) }
                     // The router may have given the PC a new address.
-                    if (++tries >= 2) runInterruptible { Api.find(l.print.take(16)) }?.let { (h, p) ->
-                        if (h != l.host || p != l.port) { val n = l.copy(host = h, port = p); saveLink(n); _state.update { s -> if (s.link?.token == l.token) s.copy(link = n) else s } }
-                    }
+                    if (++tries >= 2) lookAround()
                     delay(1500)
                 }
             }
+        }
+    }
+
+    /** Asks the network for the paired PC and remembers where it is now. */
+    private suspend fun lookAround() {
+        val l = _state.value.link ?: return
+        val (h, p) = runInterruptible(Dispatchers.IO) { Api.find(l.print.take(16)) } ?: return
+        if (h == l.host && p == l.port) return
+        Debug.log { "The PC moved to a new address" }
+        val n = l.copy(host = h, port = p)
+        saveLink(n); _state.update { s -> if (s.link?.token == l.token) s.copy(link = n) else s }
+    }
+
+    /** One try to send what is waiting, for when the app is closed. */
+    suspend fun sendNow() {
+        if (_state.value.link == null || synchronized(queue) { queue.isEmpty() && fresh.isEmpty() && doubts.isEmpty() && starts.isEmpty() }) { tally(); return }
+        try { flush() } catch (e: ServerError) { } catch (e: IOException) {
+            try { lookAround(); flush() } catch (e: IOException) { }
         }
     }
 
@@ -213,7 +276,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     private fun poke() { if (loop != null) { stop(); start() } }
 
     private suspend fun sync(wait: Int) {
-        val s = _state.value.session?.id ?: ""
+        val s = _state.value.session?.takeIf { !it.local }?.id ?: ""
         val r = call { it.json("/v1/sync?epoch=$epoch&since=$rev&session=$s&counting=${if (live) 1 else 0}&sessions=1&wait=$wait", readMs = (wait + 10) * 1000) }
         apply(r, s)
     }
@@ -224,7 +287,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         val changed = full || list.length() > 0
         val was = _state.value.initial
         epoch = r.getString("epoch"); rev = r.getLong("rev"); clock = r.getLong("now") - System.currentTimeMillis()
-        val mine = synchronized(queue) { (queue.filter { it.session == asked }.map { it.person to it.at } + fresh.filter { it.session == asked }.map { it.person.id to it.at }).associate { (id, at) -> id to Mark(id, true, at, "", false) } }
+        val mine = mine(asked); val byHand = corrections(asked)
         _state.update { s ->
             val people = if (!changed) s.people else {
                 val m = LinkedHashMap<String, Person>()
@@ -234,24 +297,40 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
             }
             val same = s.session?.id == asked && asked != ""
             s.copy(online = true, people = people, initial = r.getBoolean("initial"), phones = r.optInt("phones"), counting = r.optInt("counting"),
-                sessions = r.optJSONArray("sessions")?.map { session() } ?: s.sessions,
+                sessions = r.optJSONArray("sessions")?.map { session() }?.let { l -> s.sessions.filter { it.local } + l } ?: s.sessions, reviews = r.optInt("reviews"),
                 session = if (same) r.optJSONObject("session")?.session() ?: s.session else s.session,
-                marks = if (same) mine + (r.optJSONArray("marks")?.map { mark() }?.associateBy { it.person } ?: emptyMap()) else s.marks,
+                marks = if (same) mine + (r.optJSONArray("marks")?.map { mark() }?.associateBy { it.person } ?: emptyMap()) + byHand else s.marks,
                 link = s.link?.copy(server = r.optString("serverName", s.link.server)))
         }
         if (changed || was != _state.value.initial) savePeople()
     }
 
-    /** Joins the session already running in this time frame, or starts it. */
+    private fun Session.ask() = JSONObject().put("date", date).put("start", start).put("end", end).put("room", room)
+
+    /** Joins the session already running in this time frame, or starts it. Without the PC it starts here and joins the others later. */
     suspend fun begin(date: String, start: Int, end: Int, room: String): Boolean {
-        val r = call { it.json("/v1/sessions/join", JSONObject().put("date", date).put("start", start).put("end", end).put("room", room)) }
+        val want = Session(LOCAL + newId(), date, start, end, room, false, 0)
+        val r = try { call { it.json("/v1/sessions/join", want.ask()) } } catch (e: IOException) {
+            if (e is ServerError && e.code < 500 || _state.value.link == null) throw e
+            null
+        }
+        if (r == null) {
+            val s = _state.value
+            val known = (listOfNotNull(s.session) + s.sessions).firstOrNull { !it.closed && it.date == date && it.start < end && it.end > start }
+            if (known == null) { synchronized(queue) { starts += want }; withContext(Dispatchers.IO) { saveStarts() } }
+            Debug.log { "Counting starts without the PC" }
+            live = true
+            _state.update { it.copy(online = false) }
+            show(known ?: want)
+            return known != null
+        }
         live = true
         show(r.getJSONObject("session").session())
         return r.getBoolean("joined")
     }
 
     fun show(s: Session?) {
-        _state.update { it.copy(session = s, marks = if (it.session?.id == s?.id) it.marks else emptyMap()) }
+        _state.update { it.copy(session = s, marks = if (it.session?.id == s?.id) it.marks else if (s == null) emptyMap() else mine(s.id) + corrections(s.id)) }
         poke()
     }
 
@@ -263,7 +342,7 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         val t = now()
         val fresh = people.filter { it.id !in _state.value.marks }
         if (fresh.isEmpty()) return
-        synchronized(queue) { fresh.forEach { queue += Waiting(s.id, it.id, t) } }
+        synchronized(queue) { fresh.forEach { queue += Waiting(joined[s.id] ?: s.id, renamed[it.id] ?: it.id, t) } }
         _state.update { st -> st.copy(marks = st.marks + fresh.map { it.id to Mark(it.id, true, t, "", false) }) }
         scope.launch { saveQueue(); runCatching { flush() } }
     }
@@ -273,10 +352,50 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         val s = _state.value.session!!
         val p = Person(newId(), "Unknown", "", n.gender, if (_state.value.initial) "regular" else "new", n.faces, true)
         val t = now()
-        synchronized(queue) { fresh += Fresh(p, s.id, t, n.photo) }
+        synchronized(queue) { fresh += Fresh(p, joined[s.id] ?: s.id, t, n.photo) }
         _state.update { st -> st.copy(people = withFresh(st.people), marks = st.marks + (p.id to Mark(p.id, true, t, "", false))) }
         scope.launch { saveFresh(); runCatching { flush() } }
         return p
+    }
+
+    /** Keeps a face nobody could settle, for someone to look at on the PC. It is not counted until then. */
+    fun unclear(session: String, u: Unclear) {
+        if (_state.value.link == null) return
+        synchronized(queue) { doubts += Doubt(newId(), u, joined[session] ?: session, now()) }
+        scope.launch { saveDoubts(); runCatching { flush() } }
+    }
+
+    /** Turns sessions begun without the PC into the PC's own, which other phones may have counted in already. */
+    private suspend fun flushStarts() {
+        while (true) {
+            val s = synchronized(queue) { starts.firstOrNull() } ?: return
+            val real = call { it.json("/v1/sessions/join", s.ask().put("late", true)) }.getJSONObject("session").session()
+            synchronized(queue) {
+                joined[s.id] = real.id
+                queue.replaceAll { if (it.session == s.id) Waiting(real.id, it.person, it.at, it.set) else it }
+                fresh.replaceAll { if (it.session == s.id) Fresh(it.person, real.id, it.at, it.photo) else it }
+                doubts.replaceAll { if (it.session == s.id) Doubt(it.id, it.face, real.id, it.at) else it }
+            }
+            // The counts are saved under the new id before the start is dropped, so a crash in between loses nothing.
+            saveQueue(); saveFresh(); saveDoubts()
+            synchronized(queue) { starts.remove(s) }
+            _state.update { st -> if (st.session?.id == s.id) st.copy(session = real) else st }
+            saveStarts()
+            Debug.log { "A count made without the PC was joined" }
+        }
+    }
+
+    private suspend fun flushDoubts() {
+        while (true) {
+            val d = synchronized(queue) { doubts.firstOrNull() } ?: return
+            val j = JSONObject().put("id", d.id).put("session", d.session).put("at", d.at).put("gender", d.face.gender).put("photo", Base64.encodeToString(d.face.photo, Base64.NO_WRAP)).put("faces", d.face.faces.json())
+            try { call { it.json("/v1/review", j) } } catch (e: ServerError) {
+                if (e.code == 404) return // the PC still runs a version without the review page
+                if (e.code != 400) throw e
+            }
+            synchronized(queue) { doubts.remove(d) }
+            saveDoubts()
+        }
     }
 
     /** The current entry behind an id this phone made up while the server was still thinking. */
@@ -287,9 +406,12 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
             val f = synchronized(queue) { fresh.firstOrNull() } ?: return
             val j = JSONObject().put("id", f.person.id).put("gender", f.person.gender).put("session", f.session).put("at", f.at).put("photo", Base64.encodeToString(f.photo, Base64.NO_WRAP)).put("faces", JSONArray().also { a -> f.person.faces.forEach { a.put(it.json()) } })
             val r = try { call { it.json("/v1/unknown", j) } } catch (e: ServerError) { if (e.code != 400) throw e; null } // 400: removed on the PC meanwhile
-            synchronized(queue) { fresh.remove(f) }
             val p = r?.getJSONObject("person")?.person()
-            if (p != null) renamed[f.person.id] = p.id
+            synchronized(queue) {
+                fresh.remove(f)
+                if (p != null) { renamed[f.person.id] = p.id; queue.replaceAll { if (it.person == f.person.id) Waiting(it.session, p.id, it.at, it.set) else it } }
+            }
+            saveQueue()
             val m = r?.getJSONObject("result")
             _state.update { st ->
                 val had = st.people.firstOrNull { it.id == p?.id && it.id != f.person.id }
@@ -306,10 +428,24 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     }
 
     private suspend fun flush() = sending.withLock {
+        flushStarts()
         flushFresh()
+        flushQueue()
+        flushDoubts()
+    }
+
+    private suspend fun flushQueue() {
         while (true) {
-            val batch = synchronized(queue) { queue.firstOrNull()?.let { f -> queue.filter { it.session == f.session }.take(100) } } ?: return@withLock
+            val batch = synchronized(queue) { queue.firstOrNull()?.let { f -> queue.filter { it.session == f.session && it.set == null }.take(100).ifEmpty { listOf(f) } } } ?: return
             val s = batch[0].session
+            // Corrections go after the camera's counts of the same session, so they have the last word.
+            val on = batch[0].set
+            if (on != null) {
+                try { call { it.json("/v1/marks/set", JSONObject().put("session", s).put("person", batch[0].person).put("present", on)) } } catch (e: ServerError) { if (e.code != 400) throw e } // 400: the person or session is gone
+                synchronized(queue) { queue.remove(batch[0]) }
+                saveQueue()
+                continue
+            }
             val res = try {
                 call { api -> api.json("/v1/marks", JSONObject().put("session", s).put("marks", JSONArray().also { a -> batch.forEach { a.put(JSONObject().put("person", it.person).put("at", it.at)) } })) }.getJSONArray("results")
             } catch (e: ServerError) {
@@ -333,10 +469,17 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
         }
     }
 
-    suspend fun correct(person: String, present: Boolean) {
+    /** A correction by hand. It shows at once and is sent when the PC is there. */
+    fun correct(person: String, present: Boolean) {
         val s = _state.value.session ?: return
-        call { it.json("/v1/marks/set", JSONObject().put("session", s.id).put("person", person).put("present", present)) }
-        _state.update { st -> st.copy(marks = st.marks + (person to Mark(person, present, now(), st.link?.phone ?: "", true))) }
+        val t = now()
+        synchronized(queue) {
+            val sid = joined[s.id] ?: s.id; val id = renamed[person] ?: person
+            queue.removeAll { it.session == sid && it.person == id && it.set != null }
+            queue += Waiting(sid, id, t, present)
+        }
+        _state.update { st -> st.copy(marks = st.marks + (person to Mark(person, present, t, st.link?.phone ?: "", true))) }
+        scope.launch { saveQueue(); runCatching { flush() } }
     }
 
     suspend fun register(id: String, name: String, birthday: String, gender: String, faces: List<FloatArray>, photo: ByteArray, force: Boolean): Person {
@@ -368,5 +511,5 @@ class Repo(context: Context, private val vault: Vault = Vault(context.filesDir),
     suspend fun month(m: String): JSONObject = call { it.json("/v1/month?month=$m") }
     suspend fun sheet(m: String): ByteArray = call { it.bytes("/v1/export?month=$m", readMs = 40000) }
 
-    companion object { fun newId() = UUID.randomUUID().toString() }
+    companion object { const val LOCAL = "local-"; fun newId() = UUID.randomUUID().toString() }
 }

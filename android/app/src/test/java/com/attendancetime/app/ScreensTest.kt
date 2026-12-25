@@ -112,7 +112,7 @@ class ScreensTest(private val dark: Boolean) {
         ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(2) // the 21st and the 25th
     }
 
-    @Test fun server() { open("server"); shot("server") }
+    @Test fun server() { open("server"); shot("server"); ui.onNodeWithText("Debug logging").performClick(); shot("server-debug"); ui.onNodeWithText("Debug logging").performClick() }
 
     @Test fun pair() { open("home", repo().apply { fill(AppState(loaded = true), emptyMap()) }); shot("pair") }
 
