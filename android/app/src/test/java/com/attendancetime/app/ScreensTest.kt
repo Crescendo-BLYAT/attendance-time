@@ -108,7 +108,8 @@ class ScreensTest(private val dark: Boolean) {
 
     @Test fun backTwiceToStopCounting() {
         ui.mainClock.autoAdvance = false
-        open("home"); ui.mainClock.advanceTimeBy(500)
+        // A session that lasts all day: "Start counting" is off once the end time has passed.
+        open("home", repo().apply { hours = 0 to 24 * 60 }); ui.mainClock.advanceTimeBy(500)
         ui.onNodeWithText("Start counting").performClick()
         // The PC in this test does not exist. How long the phone takes to find that out depends on the network.
         for (i in 1..400) { if (ui.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty()) break; Thread.sleep(50); ui.mainClock.advanceTimeBy(50) }
