@@ -18,7 +18,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// Drawn from build/tray.svg. Windows takes the double-size picture and halves
+// Drawn from build/tray-big.svg and tray-mid.svg. Windows takes the double-size picture and halves
 // it for the tray, so the shapes sit on whole pixels at 16.
 //
 //go:embed build/tray.ico

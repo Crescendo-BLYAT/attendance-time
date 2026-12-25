@@ -15,7 +15,8 @@ New logo: a neon clock with a cup of coffee inside, on the phone, the PC and in 
 
 ### Windows server
 
-- New logo in the window, and matching icons for the taskbar and the tray.
+- New logo in the window, and a matching icon for the taskbar.
+- New tray icon in a flat sticker style: a blue clock with a red cup.
 - The program file shows the whole neon sign, like the phone app.
 
 ## 1.1.0 - 2026-12-25
