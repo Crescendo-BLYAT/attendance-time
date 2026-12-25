@@ -25,7 +25,11 @@ import (
 var trayIcon []byte
 
 const (
-	title  = "Attendance Server"
+	title = "Attendance Server"
+	// The program file shows the whole neon sign. The window and taskbar use this
+	// second icon, the clock alone, because the lettering is too fine there.
+	windowIcon = 2
+
 	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 )
 
@@ -169,7 +173,7 @@ func smallIcon(h uintptr) {
 		return
 	}
 	cx, _, _ := metrics.Call(49) // SM_CXSMICON
-	if i, _, _ := loadImage.Call(uintptr(self), 1, 1, cx, cx, 0); i != 0 {
+	if i, _, _ := loadImage.Call(uintptr(self), windowIcon, 1, cx, cx, 0); i != 0 {
 		sendMessage.Call(h, 0x0080, 0, i) // WM_SETICON, ICON_SMALL
 	}
 }
@@ -179,7 +183,7 @@ func smallIcon(h uintptr) {
 func runWindow(page, profile string, hidden bool) {
 	runtime.LockOSThread()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{DataPath: profile, AutoFocus: true,
-		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: 1}})
+		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: windowIcon}})
 	show := func() {}
 	quit := make(chan struct{})
 	if w == nil {

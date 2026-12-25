@@ -10,11 +10,13 @@ New logo: a neon clock with a cup of coffee inside, on the phone, the PC and in 
 
 ### Phone app
 
-- New logo at the top of the home page, in the small title and as the app icon.
+- New logo at the top of the home page and in the small title.
+- The app icon shows the whole neon sign, with nothing cut off at the edges.
 
 ### Windows server
 
-- New logo in the window, and matching icons for the taskbar, the program file and the tray.
+- New logo in the window, and matching icons for the taskbar and the tray.
+- The program file shows the whole neon sign, like the phone app.
 
 ## 1.1.0 - 2026-12-25
 
