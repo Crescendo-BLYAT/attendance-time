@@ -5,10 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"image/jpeg"
-	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 )
 
 func packVecs(l [][]float32) (b []byte) {
@@ -124,8 +122,6 @@ func width(jpg []byte) int {
 	return c.Width
 }
 
-var unknownName = regexp.MustCompile(`^Unknown-\d+$`)
-
 // Alike orders registered people by how much they look like an Unknown person or a face to review.
 func (s *Store) Alike(id string) ([]string, error) {
 	s.mu.Lock()
@@ -217,7 +213,7 @@ func (s *Store) SettleReview(id, person, name string) error {
 	return s.write(func(tx *sql.Tx, rev int64) error {
 		var x Review
 		var vecs []byte
-		err := tx.QueryRow(`SELECT session_id,seen_at,gender,vecs,jpg FROM reviews WHERE id=? AND done=0`, id).Scan(&x.Session, &x.At, &x.Gender, &vecs, &x.Photo)
+		err := tx.QueryRow(`SELECT session_id,seen_at,device,gender,vecs,jpg FROM reviews WHERE id=? AND done=0`, id).Scan(&x.Session, &x.At, &x.Device, &x.Gender, &vecs, &x.Photo)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Refusal("not found")
 		} else if err != nil {
@@ -226,7 +222,9 @@ func (s *Store) SettleReview(id, person, name string) error {
 		if person == "" {
 			p := Person{ID: newID(), Name: name, Gender: x.Gender, CreatedBy: "review", Faces: unpackVecs(vecs), Photo: x.Photo}
 			if name == "" {
-				if p.Name, err = nextUnknown(tx, ""); err != nil {
+				var from string // stays empty, the server's own code, when that phone is no longer paired
+				tx.QueryRow(`SELECT id FROM devices WHERE name=?`, x.Device).Scan(&from)
+				if p.Name, err = nextUnknown(tx, from, ""); err != nil {
 					return err
 				}
 			}
@@ -253,27 +251,4 @@ func (s *Store) SettleReview(id, person, name string) error {
 		}
 		return closeReview(tx, id)
 	})
-}
-
-// unknowns is the highest Unknown-N given out so far.
-func (s *Store) unknowns() int {
-	n, _ := strconv.Atoi(s.meta("unknowns"))
-	return n
-}
-
-// nextUnknown gives the next Unknown-N. Numbers are never used twice. A phone
-// that counted without the server has numbered its strangers already: asked is
-// kept when nobody has had a number that high.
-func nextUnknown(tx *sql.Tx, asked string) (string, error) {
-	var n int
-	if err := tx.QueryRow(`SELECT IFNULL(MAX(CAST(value AS INTEGER)),0)+1 FROM meta WHERE key='unknowns'`).Scan(&n); err != nil {
-		return "", err
-	}
-	if unknownName.MatchString(asked) {
-		if a, err := strconv.Atoi(asked[len("Unknown-"):]); err == nil && a > n && a < n+1000 {
-			n = a
-		}
-	}
-	_, err := tx.Exec(`INSERT INTO meta(key,value) VALUES('unknowns',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, strconv.Itoa(n))
-	return "Unknown-" + strconv.Itoa(n), err
 }

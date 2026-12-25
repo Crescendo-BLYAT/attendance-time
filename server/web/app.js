@@ -39,7 +39,7 @@ const pic = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icon
 const tile = (k, more = '') => `<span class="tile ${more}" aria-hidden="true">${pic(k)}</span>`;
 const dot = (k) => `<span class="dot ${k || ''}"></span>`;
 const cam = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>';
-const unknown = (p) => /^Unknown-\d+$/.test(p.name);
+const unknown = (p) => /^Unknown(-[A-Z][A-Z0-9]{1,2})?-\d+$/.test(p.name);
 // Everyone's number tells people of the same name apart.
 const pid = (n) => n ? 'AT-' + String(n).padStart(5, '0') : '';
 const namesakes = new WeakMap();

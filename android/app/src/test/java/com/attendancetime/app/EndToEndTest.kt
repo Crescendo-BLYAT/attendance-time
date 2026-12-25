@@ -119,7 +119,7 @@ class EndToEndTest {
         assertTrue("second phone joins the same session", b.begin(today.toString(), 5, 1400, "Hall"))
         val group = (0..5).toList()
         look(a, group, 0)
-        until("six unknown people") { a.state.value.people.count { it.name.matches(Regex("Unknown-\\d")) } == 6 && a.state.value.waiting == 0 }
+        until("six unknown people") { a.state.value.people.count { it.name.matches(Regex("Unknown-[A-Z]\\d-0\\d")) } == 6 && a.state.value.waiting == 0 }
         assertTrue(a.state.value.people.all { it.status == "regular" && it.hasPhoto })
         until("second phone knows them") { b.state.value.people.size == 6 && b.state.value.marks.size == 6 }
 
@@ -137,7 +137,7 @@ class EndToEndTest {
         look(a, listOf(6), 0); look(b, listOf(6), 0)
         until("one new person") { a.state.value.waiting + b.state.value.waiting == 0 && a.state.value.people.size == 7 && b.state.value.people.size == 7 }
         val new = b.state.value.people.single { it.status == "new" }
-        assertEquals("Unknown-7", new.name)
+        assertTrue("named after the phone that added them", new.name.matches(Regex("Unknown-[A-Z]\\d-0[17]")))
         val pic = b.photo(new.id)
         assertNotNull(BitmapFactory.decodeByteArray(pic, 0, pic.size))
         File("/tmp/unknown7.jpg").writeBytes(pic)
@@ -152,20 +152,22 @@ class EndToEndTest {
         // Server goes away: counting carries on and arrives later.
         server.destroy(); server.waitFor()
         until("offline shows") { !a.state.value.online }
+        val before = a.state.value.people.map { it.id }.toSet()
         look(a, listOf(7), 0)
         assertEquals(1, a.state.value.waiting)
-        assertTrue("numbered before the server has seen them", a.state.value.people.any { it.name == "Unknown-8" })
+        val away = a.state.value.people.single { it.id !in before }.name
+        assertTrue("named before the server has seen them: $away", away.matches(Regex("Unknown-[A-Z]\\d-0\\d")))
         launch()
-        until("sent after the server is back") { a.state.value.waiting == 0 && a.state.value.people.any { it.name == "Unknown-8" } }
+        until("sent after the server is back") { a.state.value.waiting == 0 && a.state.value.people.any { it.name == away } }
         until("other phone too") { b.state.value.people.size == 8 }
 
         val month = a.month(today.toString().take(7))
         assertEquals(6, month.getJSONArray("regular").length()); assertEquals(2, month.getJSONArray("new").length())
         File("/tmp/e2e.xlsx").writeBytes(a.sheet(today.toString().take(7)))
 
-        // Someone says Unknown-8 is Miguel. Both entries become one on every phone, and the camera knows that face as Miguel from then on.
+        // Someone says the last Unknown is Miguel. Both entries become one on every phone, and the camera knows that face as Miguel from then on.
         val miguel = a.state.value.people.first { it.name == "Miguel Aquino" }.id
-        a.merge(miguel, a.state.value.people.first { it.name == "Unknown-8" }.id)
+        a.merge(miguel, a.state.value.people.first { it.name == away }.id)
         assertEquals(7, a.state.value.people.size)
         until("joined everywhere") { b.state.value.people.size == 7 && b.state.value.people.first { it.id == miguel }.faces.size > new.faces.size && a.state.value.people.first { it.id == miguel }.faces.size > new.faces.size }
         assertEquals(7, a.state.value.marks.count { it.value.present })
@@ -219,7 +221,8 @@ class EndToEndTest {
 
         val st = JSONObject(pc("/a/state"))
         assertEquals("one session for the building", 1, st.getJSONArray("sessions").length())
-        assertEquals("one entry a person", listOf("Unknown-1", "Unknown-2", "Unknown-3"), people().sorted())
+        assertEquals("one entry a person", 3, people().size)
+        assertTrue("each under a phone's code: ${people()}", people().all { it.matches(Regex("Unknown-[A-Z]\\d-0\\d")) })
         val marks = org.json.JSONArray(pc("/a/marks?session=" + st.getJSONArray("sessions").getJSONObject(0).getString("id")))
         assertEquals("the correction by hand stands", 2, marks.map { getBoolean("present") }.count { it })
         assertTrue(File(RuntimeEnvironment.getApplication().filesDir, "debug.txt").exists().not())

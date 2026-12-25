@@ -384,7 +384,7 @@ func (s *Store) StartOver(keep bool) error {
 	}
 	if !keep {
 		if err := s.write(func(tx *sql.Tx, rev int64) error {
-			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM reviews`, `DELETE FROM roll_people`, `DELETE FROM rolls`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`} {
+			for _, q := range []string{`DELETE FROM presence`, `DELETE FROM sessions`, `DELETE FROM faces`, `DELETE FROM photos`, `DELETE FROM reviews`, `DELETE FROM roll_people`, `DELETE FROM rolls`, `DELETE FROM people`, `DELETE FROM meta WHERE key='unknowns'`, `UPDATE codes SET last=0`} {
 				if _, err := tx.Exec(q); err != nil {
 					return err
 				}

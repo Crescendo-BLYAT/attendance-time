@@ -138,7 +138,7 @@ func TestReviews(t *testing.T) {
 	}
 	m, _ := s.Marks(x.ID, 0)
 	ps, _ := s.People(0, false)
-	if len(m) != 2 || len(ps) != 2 || ps[1].Name != "Unknown-1" || !ps[1].HasPhoto {
+	if len(m) != 2 || len(ps) != 2 || ps[1].Name != "Unknown-PC-01" || !ps[1].HasPhoto {
 		t.Fatal("wrong result", len(m), ps)
 	}
 	send("review-five", 1) // Aisha again, and she is counted by now

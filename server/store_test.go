@@ -226,7 +226,7 @@ func TestUnknownPeople(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			p, err := s.AddUnknown(Person{Faces: [][]float32{face(9)}, Photo: pic()})
+			p, err := s.AddUnknown(Person{Faces: [][]float32{face(9)}, Photo: pic()}, "")
 			if err != nil {
 				t.Error(err)
 			}
@@ -239,29 +239,41 @@ func TestUnknownPeople(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatal("one stranger became several people", got)
 	}
-	p, _ := s.AddUnknown(Person{Faces: [][]float32{face(10)}, Photo: pic()})
-	if p.Name != "Unknown-2" || p.Status != "new" || s.Photo(p.ID) == nil {
+	p, _ := s.AddUnknown(Person{Faces: [][]float32{face(10)}, Photo: pic()}, "")
+	if p.Name != "Unknown-PC-02" || p.Status != "new" || s.Photo(p.ID) == nil {
 		t.Fatal("second stranger", p.Name, p.Status)
 	}
-	if q, _ := s.AddUnknown(Person{Faces: [][]float32{face(1)}}); q.Name != "Aisha" {
+	if q, _ := s.AddUnknown(Person{Faces: [][]float32{face(1)}}, ""); q.Name != "Aisha" {
 		t.Fatal("a registered person became", q.Name)
 	}
 	s.EditPerson(Person{ID: p.ID, Name: "Budi", Gender: "male"})
-	if q, _ := s.AddUnknown(Person{Faces: [][]float32{face(11)}}); q.Name != "Unknown-3" {
+	if q, _ := s.AddUnknown(Person{Faces: [][]float32{face(11)}}, ""); q.Name != "Unknown-PC-03" {
 		t.Fatal("numbers must not be used twice, got", q.Name)
 	}
-	// A phone that was away numbered its strangers itself: the number is kept while nobody has had it.
-	if q, _ := s.AddUnknown(Person{Name: "Unknown-7", Faces: [][]float32{face(13)}}); q.Name != "Unknown-7" {
-		t.Fatal("a free number was not kept, got", q.Name)
+	// Every phone has its own code and its own count, so phones that were away never share a name.
+	one, _, _ := codeFor(s.db, "one")
+	two, _, _ := codeFor(s.db, "two")
+	again, _, _ := codeFor(s.db, "one")
+	if one == two || one != again || !unknownName.MatchString("Unknown-"+one+"-01") {
+		t.Fatal("codes", one, two, again)
 	}
-	if q, _ := s.AddUnknown(Person{Name: "Unknown-5", Faces: [][]float32{face(14)}}); q.Name != "Unknown-8" {
-		t.Fatal("a passed number was used, got", q.Name)
+	for i, c := range []struct{ phone, asked, want string }{
+		{"one", "Unknown-" + one + "-01", one + "-01"},
+		{"two", "Unknown-" + two + "-01", two + "-01"},
+		{"one", "Unknown-" + one + "-07", one + "-07"}, // a number the phone already shows is kept
+		{"one", "Unknown-" + one + "-05", one + "-08"}, // one that has been passed is not
+		{"two", "Unknown-4", two + "-02"},              // a phone that did not know its code yet
+		{"two", "Unknown-" + one + "-20", two + "-03"}, // nor can it use another phone's
+	} {
+		if q, _ := s.AddUnknown(Person{Name: c.asked, Faces: [][]float32{face(int64(13 + i))}}, c.phone); q.Name != "Unknown-"+c.want {
+			t.Fatal("asked", c.asked, "got", q.Name, "want", c.want)
+		}
 	}
 	s.RemovePerson(p.ID)
 	if s.Photo(p.ID) != nil {
 		t.Fatal("the photo outlived the person")
 	}
-	if _, err := s.AddUnknown(Person{Faces: [][]float32{face(12)}, Photo: []byte("<script>")}); err == nil {
+	if _, err := s.AddUnknown(Person{Faces: [][]float32{face(40)}, Photo: []byte("<script>")}, ""); err == nil {
 		t.Fatal("something that is not a photo was accepted")
 	}
 }

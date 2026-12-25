@@ -123,7 +123,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema); err != nil {
+	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema + codeSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -465,9 +465,9 @@ func (s *Store) AddPerson(p Person, force bool) (Person, error) {
 }
 
 // AddUnknown takes a face the camera could not name. When another phone already
-// sent the same person, that entry is used; otherwise the next Unknown-N is made.
-func (s *Store) AddUnknown(p Person) (Person, error) {
-	asked := p.Name // the number the phone already shows
+// sent the same person, that entry is used; otherwise the next name with that phone's code is made.
+func (s *Store) AddUnknown(p Person, device string) (Person, error) {
+	asked := p.Name // the name the phone already shows
 	p.Name, p.Birthday = "Unknown", ""
 	if err := cleanDetails(&p); err != nil {
 		return p, err
@@ -487,7 +487,7 @@ func (s *Store) AddUnknown(p Person) (Person, error) {
 			p.ID, p.Name, p.Num = id, name, numberOf(tx, id)
 			return nil
 		}
-		if p.Name, err = nextUnknown(tx, asked); err != nil {
+		if p.Name, err = nextUnknown(tx, device, asked); err != nil {
 			return err
 		}
 		return s.insertPerson(tx, &p, rev)

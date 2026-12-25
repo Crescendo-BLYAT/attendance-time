@@ -104,6 +104,7 @@ type Device struct {
 	LastSeen int64  `json:"lastSeen"`
 	Online   bool   `json:"online"`
 	Counting string `json:"counting"`
+	Code     string `json:"code"` // goes into the names of the strangers this phone adds
 }
 
 func sum(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
@@ -171,6 +172,10 @@ func (s *Server) Devices() []Device {
 			d.Online, d.Counting = true, l.Session
 		}
 		out = append(out, d)
+	}
+	rows.Close() // there is one connection to the database: it has to be free to make a code
+	for i := range out {
+		out[i].Code, _, _ = codeFor(s.st.db, out[i].ID)
 	}
 	return out
 }
@@ -344,8 +349,13 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		fail(w, 500, err)
 		return
 	}
+	code, last, err := codeFor(s.st.db, d.ID)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
 	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "initial": s.st.meta("initial") == "1",
-		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount(), "unknowns": s.st.unknowns()}
+		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount(), "code": code, "unknowns": last}
 	if session != "" {
 		// The session's own list is always sent whole: it is small and never out of step.
 		if res["marks"], err = s.st.Marks(session, 0); err != nil {
@@ -401,7 +411,7 @@ func (s *Server) hUnknown(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	q.Person.CreatedBy = d.Name
-	p, err := s.st.AddUnknown(q.Person)
+	p, err := s.st.AddUnknown(q.Person, d.ID)
 	if err != nil {
 		failFor(w, 400, err)
 		return

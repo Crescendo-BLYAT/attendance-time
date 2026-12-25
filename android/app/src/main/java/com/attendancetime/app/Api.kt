@@ -20,11 +20,14 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
+/** Unknown-K7-01, where K7 says which phone added them. Older names have no code. */
+private val UNKNOWN = Regex("Unknown(-[A-Z][A-Z0-9]{1,2})?(-\\d+)?")
+
 data class Person(val id: String, val name: String, val birthday: String, val gender: String, val status: String, val faces: List<FloatArray>, val hasPhoto: Boolean = false,
     /** Tells people of the same name apart. 0 until the server has given one. */
     val num: Long = 0, val was: List<Long> = emptyList()) {
     /** Added by the camera and not named yet. */
-    val unknown get() = name.startsWith("Unknown") && name.drop(7).all { it == '-' || it.isDigit() }
+    val unknown get() = name.matches(UNKNOWN)
     /** The number as it is written, such as AT-00001. */
     val pid get() = if (num > 0) showNumber(num) else ""
     /** Whether a search finds this person: by part of the name, or by their number, old ones too. */
