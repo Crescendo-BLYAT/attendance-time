@@ -1,10 +1,9 @@
 name: Release
 
-# Runs only when someone publishes a release on GitHub. It builds all apps and attaches them to that release.
-# Pushes, tags and version changes start nothing.
+# Runs only when someone starts it by hand under Actions, choosing the tag of a published release.
+# It builds all apps and attaches them to that release. Publishing, pushes, tags and version changes start nothing.
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read

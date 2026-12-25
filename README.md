@@ -222,18 +222,15 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 ## Releasing a version
 
-GitHub builds the apps only when a release is published there. Pushing, tagging or changing the version starts nothing.
+Releases are built on your own computer and their files are attached by hand. Publishing a release, pushing, tagging or changing the version starts nothing on GitHub.
 
 1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
 2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
 3. Commit and push to `main`.
-4. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2`, choose **Create new tag**, and press **Publish release**. Leave the title and notes empty.
+4. Run the tests and build the signed APKs and the Windows setup file as described under [Build](#build). Name the APKs `AttendanceTime-1.0.2.apk` and `AttendanceTablet-1.0.2.apk`. Both must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they will not install over the current apps.
+5. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2` and choose **Create new tag** on `main`. Set the title to `Attendance Time 1.0.2`, paste that changelog section as the notes, attach the two APKs and `AttendanceServer-Setup-1.0.2.exe`, and press **Publish release**.
 
-The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk`, `AttendanceServer-Setup-1.0.2.exe` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
-
-To try a build without publishing, build on your own computer as described under [Build](#build).
-
-The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+GitHub can still build the files itself if you want it to: under **Actions**, choose **Release**, **Run workflow**, and pick the release's tag. It replaces the title, notes and files with its own. It uses the signing key from four repository secrets: `SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
 
 ## Models
 
