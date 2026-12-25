@@ -171,7 +171,7 @@ Write-Host "OK: $signing"
 if ($LASTEXITCODE -ne 0) { Stop-Release "The build failed (see above). Nothing was published." }
 
 $out = "$repo\dist\release\$version"
-$files = "$out\AttendanceTime-$version.apk", "$out\AttendanceTabletServer-$version.apk", "$out\AttendanceTabletClient-$version.apk", "$out\AttendanceServer-Setup-$version.exe"
+$files = "$out\AttendanceTime-$version.apk", "$out\AttendanceTabletServer-$version.apk", "$out\AttendanceTabletClient-$version.apk", "$out\AttendanceTime-Setup-$version.exe"
 foreach ($f in $files) { if (-not (Test-Path $f)) { Stop-Release "Missing file: $f" } }
 
 Step "This will be published"

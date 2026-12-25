@@ -136,7 +136,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: server/AttendanceServer-*.exe
+          path: |
+            server/AttendanceServer-*.exe
+            server/AttendanceTime-Setup-*.exe
           if-no-files-found: error
 
   publish:
@@ -156,5 +158,5 @@ jobs:
       - name: Attach the files
         run: |
           scripts/release-notes.sh "$VERSION" > notes.md
-          gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTabletServer-$VERSION.apk" "files/AttendanceTabletClient-$VERSION.apk" "files/AttendanceServer-$VERSION.exe" "files/AttendanceServer-Setup-$VERSION.exe"
+          gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTabletServer-$VERSION.apk" "files/AttendanceTabletClient-$VERSION.apk" "files/AttendanceServer-$VERSION.exe" "files/AttendanceTime-Setup-$VERSION.exe"
           gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md

@@ -1,6 +1,6 @@
 ; Setup for Attendance Server on Windows, built with NSIS 3 from the server folder:
 ;   makensis -DVERSION=1.7.0 installer/setup.nsi
-; It packs AttendanceServer-VERSION.exe and writes AttendanceServer-Setup-VERSION.exe next to it.
+; It packs AttendanceServer-VERSION.exe and writes AttendanceTime-Setup-VERSION.exe next to it.
 ; It installs for the signed-in user, so it needs no administrator. The data in
 ; %LOCALAPPDATA%\Attendance Server is not part of the installation.
 
@@ -25,7 +25,7 @@ Unicode true
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
 Name "Attendance Time"
-OutFile "..${S}AttendanceServer-Setup-${VERSION}.exe"
+OutFile "..${S}AttendanceTime-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${NAME}"
 RequestExecutionLevel user
 ManifestDPIAware true
@@ -40,7 +40,7 @@ Var ClientButton
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Attendance Time"
-VIAddVersionKey "FileDescription" "${NAME} Setup"
+VIAddVersionKey "FileDescription" "Attendance Time Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Apache 2.0"

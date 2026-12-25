@@ -7,7 +7,7 @@
    AttendanceTime-<version>.apk              the phone app, signed with the permanent key
    AttendanceTabletServer-<version>.apk      the tablet server, signed with the same key
    AttendanceTabletClient-<version>.apk      the tablet client, signed with the same key
-   AttendanceServer-Setup-<version>.exe      the Windows installer
+   AttendanceTime-Setup-<version>.exe        the Windows installer
    release-notes.md                          the CHANGELOG.md text for the GitHub release
 
  The version is the top numbered entry of CHANGELOG.md. The signing file is the one you keep outside this folder
@@ -131,7 +131,7 @@ try {
     $env:CGO_ENABLED = "0"; $env:GOOS = "windows"; $env:GOARCH = "amd64"
     & go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$version" -o "AttendanceServer-$version.exe" .
     if ($LASTEXITCODE -ne 0) { throw "The Windows build failed (see above)." }
-    $setup = "$repo\server\AttendanceServer-Setup-$version.exe"
+    $setup = "$repo\server\AttendanceTime-Setup-$version.exe"
     Remove-Item $setup -ErrorAction SilentlyContinue
     & $makensis "-V2" "-DVERSION=$version" "installer\setup.nsi"
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) { throw "The installer build failed (see above)." }
