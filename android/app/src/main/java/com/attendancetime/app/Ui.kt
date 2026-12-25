@@ -256,20 +256,24 @@ fun Small(glyph: Glyph, label: String, ink: Color = C.blue, modifier: Modifier =
     Box(modifier.size(if (size > 22.dp) 48.dp else 44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Draw(glyph, size, ink, if (size > 22.dp) 2.2f else 1.9f) }
 
 private fun line(d: String) = PathParser().parsePathString(d).toPath()
-private val steam by lazy { line("M11 11c-1.6-2 1.6-3.5 0-6M16 10c-1.8-2.6 1.8-4.5 0-8M21 11c-1.6-2 1.6-3.5 0-6") }
-private val cup by lazy { line("M5.5 15h21c0 8-3 14.5-10.5 14.500S5.5 23 5.5 15zM26 17.500c5.5-1 5.5 6.5-1.8 6.800M4 30.500c2 3 22 3 24 0") }
-private val tick by lazy { line("M12.5 21.500l2.8 2.8 4.7-5.3") }
+private val ring by lazy { line("M17 3a15 15 0 1 0 .01 0z") }
+private val hours by lazy { line("M17 6.500v1.500M17 28v1.500M5.500 18h1.500M27 18h1.500") }
+private val cup by lazy { line("M11.5 16.500h10v3.500a5 5 0 0 1-10 0zM21.5 17.500h.7a2 2 0 0 1 0 4h-.9") }
+private val steam by lazy { line("M14.700 13.800c-1.300-1.400 1.300-2.200 0-3.600M18.300 13.800c-1.300-1.400 1.300-2.200 0-3.600") }
 
-/** The cup from the logo, small enough for the title. */
+/** The clock and cup from the logo, small enough for the title. */
 @Composable
 fun Cup() {
     val dark = C.dark
+    val ink = C.text
     Box(Modifier.size(34.dp, 36.dp).drawBehind {
         scale(size.width / 34, Offset.Zero) {
             fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            drawPath(steam, Color(if (dark) 0xFFFFC04A else 0xFFD98E14), style = pen(1.9f))
-            drawPath(cup, Color(if (dark) 0xFF35D3F5 else 0xFF17809C), style = pen(1.9f))
-            drawPath(tick, Color(if (dark) 0xFF4BE07C else 0xFF1F9D50), style = pen(2.3f))
+            val warm = Color(if (dark) 0xFFFFA24A else 0xFFD9730F)
+            drawPath(ring, Color(if (dark) 0xFF35D3F5 else 0xFF17809C), style = pen(2.1f))
+            drawPath(hours, warm, style = pen(1.6f))
+            drawPath(steam, warm, style = pen(1.5f))
+            drawPath(cup, ink, style = pen(1.9f))
         }
     })
 }
