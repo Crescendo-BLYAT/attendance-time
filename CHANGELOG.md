@@ -4,7 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
-- The Windows setup file's copyright property now names the GPL-3.0-or-later license.
+## 1.9.3 - 2026-12-26
+
+- Windows now shows **Crescendo_BLYAT** as the publisher, for both the server and the client, and the app's size under **Installed apps**.
+- The setup file and the program name the GPL-3.0-or-later license.
 
 ## 1.9.2 - 2026-12-26
 

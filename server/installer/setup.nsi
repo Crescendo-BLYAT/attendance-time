@@ -16,6 +16,7 @@ Unicode true
 
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
+!include "FileFunc.nsh"
 
 !define NAME "Attendance Server"
 ; A PC set up as a client has this name in the Start menu and on its window.
@@ -43,7 +44,8 @@ VIAddVersionKey "ProductName" "Attendance Time"
 VIAddVersionKey "FileDescription" "Attendance Time Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
+VIAddVersionKey "CompanyName" "Crescendo_BLYAT"
+VIAddVersionKey "LegalCopyright" "Copyright © 2026 Crescendo_BLYAT, GPL-3.0-or-later"
 
 !define MUI_ICON "..${S}build${S}icon.ico"
 !define MUI_UNICON "..${S}build${S}icon.ico"
@@ -244,13 +246,14 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "$AppName"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\AttendanceServer.exe"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Attendance Time"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Crescendo_BLYAT"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-  SectionGetSize 0 $0
+  ; In KB. The program is copied, not packed in this section, so it is measured.
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 
   ; If it already starts with Windows from a downloaded file, start this copy instead.
