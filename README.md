@@ -22,7 +22,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.1.1.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.2.0.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
@@ -39,7 +39,7 @@ Closing the PC window leaves the server running in the tray. Use **Quit** in the
 - A name needs two matching looks. A face the app is unsure about is never guessed.
 - A face nobody has registered is added as `Unknown-1`, `Unknown-2` and so on, with a photo from the counting. The person has to face the camera. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
-- A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
+- A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
 - A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
 - Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.

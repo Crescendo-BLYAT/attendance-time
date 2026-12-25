@@ -79,7 +79,10 @@ data class AppState(
     val waiting: Int = 0,
     /** Faces on the PC that someone still has to look at. */
     val reviews: Int = 0
-)
+) {
+    /** Counts, or whole sessions, the PC has not heard of yet. */
+    val unsent: Boolean get() = waiting > 0 || sessions.any { it.local }
+}
 
 class SameName(val other: Person) : Exception()
 
@@ -112,6 +115,8 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     var stopAtEnd: Boolean get() = prefs.getBoolean("stop", true); set(v) = prefs.edit().putBoolean("stop", v).apply()
     var sound: Boolean get() = prefs.getBoolean("sound", false); set(v) = prefs.edit().putBoolean("sound", v).apply()
+    /** Android's question about notifications comes up once, the first time counts are left waiting. */
+    var askedNotice: Boolean get() = prefs.getBoolean("notice", false); set(v) = prefs.edit().putBoolean("notice", v).apply()
     var room: String get() = prefs.getString("room", "Main room")!!; set(v) = prefs.edit().putString("room", v).apply()
     var hours: Pair<Int, Int> get() = prefs.getInt("from", 480) to prefs.getInt("till", 600); set(v) = prefs.edit().putInt("from", v.first).putInt("till", v.second).apply()
 
@@ -229,6 +234,9 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         _state.value = AppState(loaded = true, notice = why)
         tally()
     }
+
+    /** The app is on screen and keeps itself in step. */
+    val open: Boolean get() = loop != null
 
     /** Keeps this phone in step while the app is open. */
     fun start() {

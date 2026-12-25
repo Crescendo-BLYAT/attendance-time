@@ -4,6 +4,18 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-25
+
+Update the PC first, then the phones. Phones stay paired.
+
+### Phone app
+
+- New: a notification when counts made without the PC have been sent, also while the app is closed. Android asks once whether the app may show it, the first time counts are left waiting.
+
+### Windows server
+
+- No changes. It gets the same version number as the phone app.
+
 ## 1.1.1 - 2026-12-25
 
 New logo: a neon clock with a cup of coffee inside, on the phone, the PC and in every icon. Nothing else changes. Update the PC first, then the phones. Phones stay paired.

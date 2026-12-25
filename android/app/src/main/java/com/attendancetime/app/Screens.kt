@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ContentValues
 import android.content.Context
@@ -11,6 +12,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -591,6 +594,10 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
     val x = s.session ?: run { LaunchedEffect(Unit) { nav.home() }; return }
     var photo by remember { mutableStateOf<Person?>(null) }
     val here = s.people.count { s.marks[it.id]?.present == true }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(s.unsent && !s.online) {
+        if (s.unsent && !s.online && Build.VERSION.SDK_INT >= 33 && !repo.askedNotice) { repo.askedNotice = true; allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 140.dp)) {
             item {

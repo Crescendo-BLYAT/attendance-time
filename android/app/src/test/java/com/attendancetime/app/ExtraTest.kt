@@ -34,10 +34,9 @@ class ExtraTest {
     private fun halt() { server?.destroy(); server?.waitFor(); server = null }
     @After fun down() { phones.forEach { it.stop() }; halt(); data.deleteRecursively() }
 
-    private fun pc(path: String, body: JSONObject): JSONObject {
+    private fun pc(path: String, body: JSONObject?): JSONObject {
         val c = URL(admin.substringBefore("/#") + path).openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection
-        c.setRequestProperty("X-Token", admin.substringAfter('#')); c.requestMethod = "POST"; c.doOutput = true
-        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        c.setRequestProperty("X-Token", admin.substringAfter('#')); if (body != null) { c.requestMethod = "POST"; c.doOutput = true; c.outputStream.use { it.write(body.toString().toByteArray()) } }
         return JSONObject(c.inputStream.use { it.readBytes() }.decodeToString())
     }
 
@@ -106,6 +105,45 @@ class ExtraTest {
         until("off") { !b2.extra.state.value.noticing }
         a.unpair()
         assertNull(a.roll())
+    }
+
+    @Test fun tellsWhenSavedCountsAreSent() = runBlocking {
+        assumeTrue(System.getenv("ATT_SERVER") != null)
+        val app = RuntimeEnvironment.getApplication()
+        val bar = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        launch()
+        val a = phone("n")
+        until("online") { a.state.value.online }
+        val p = a.register(Repo.newId(), "Dewi Lestari", "", "female", listOf(face(1)), ByteArray(0), false)
+        val day = dayAndMinute(a.now()).first.toString()
+        halt(); until("offline") { !a.state.value.online }
+        a.begin(day, 0, 1439, "Hall"); a.counted(listOf(p)); a.endCounting()
+        until("saved") { a.state.value.waiting == 1 }
+        a.stop()
+        SendJob.send(app, a)
+        assertEquals("the PC is still away", 0, bar.size())
+        launch()
+        SendJob.send(app, a)
+        assertTrue(!a.state.value.unsent)
+        assertEquals(1, bar.size())
+        val n = bar.allNotifications[0]
+        assertEquals("Saved counts sent", n.extras.getString("android.title"))
+        assertTrue("no names on the lock screen", "Dewi" !in n.extras.getString("android.text")!!)
+        bar.allNotifications.clear(); app.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        SendJob.send(app, a)
+        assertEquals("said once", 0, bar.size())
+
+        // Unpaired on the PC while counts were waiting: they are gone, so nothing is claimed.
+        a.start(); until("online again") { a.state.value.online }
+        halt(); until("offline again") { !a.state.value.online }
+        a.show(null); a.begin(LocalDate.parse(day).plusDays(1).toString(), 0, 1439, "Hall"); a.counted(listOf(p)); a.endCounting()
+        until("saved again") { a.state.value.waiting == 1 }
+        a.stop(); launch()
+        val id = pc("/a/state", null).getJSONArray("devices").getJSONObject(0).getString("id")
+        pc("/a/unpair", JSONObject().put("id", id))
+        SendJob.send(app, a)
+        assertNull(a.state.value.link)
+        assertEquals(0, bar.size())
     }
 
     @Test fun cheers() {
