@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"image/jpeg"
+	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 )
 
@@ -120,6 +122,37 @@ func allCounted(tx *sql.Tx, session string, faces [][]float32) (bool, error) {
 func width(jpg []byte) int {
 	c, _ := jpeg.DecodeConfig(bytes.NewReader(jpg))
 	return c.Width
+}
+
+var unknownName = regexp.MustCompile(`^Unknown-\d+$`)
+
+// Alike orders registered people by how much they look like an Unknown person or a face to review.
+func (s *Store) Alike(id string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	people, err := s.People(0, false)
+	if err != nil {
+		return nil, err
+	}
+	var faces [][]float32
+	var b []byte
+	if s.db.QueryRow(`SELECT vecs FROM reviews WHERE id=? AND done=0`, id).Scan(&b) == nil {
+		faces = unpackVecs(b)
+	}
+	for _, p := range people {
+		if p.ID == id {
+			faces = p.Faces
+		}
+	}
+	score, out := map[string]float64{}, []string{}
+	for _, p := range people {
+		if p.ID != id && !unknownName.MatchString(p.Name) {
+			score[p.ID] = bestDot(faces, p.Faces)
+			out = append(out, p.ID)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return score[out[i]] > score[out[j]] })
+	return out, nil
 }
 
 func (s *Store) ReviewCount() (n int) {

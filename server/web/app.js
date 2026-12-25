@@ -81,7 +81,7 @@ const views = {
     <div class="head">${seg}
     <button class="btn go" data-do="move" ${picked.size ? '' : 'disabled'}>Move ${picked.size || ''} to ${to}</button></div>
     <p class="sub" style="padding:0 4px;margin-top:-8px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them.' : 'On page 1 of the sheet.'}</p>
-    <div class="card">${l.length ? `<table><thead><tr><th><input type="checkbox" id="all" aria-label="Choose everyone" ${l.every((p) => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Birthday</th><th>Gender</th><th>Added</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><input type="checkbox" data-pick="${p.id}" aria-label="Choose ${esc(p.name)}" ${picked.has(p.id) ? 'checked' : ''}></td><td><span class="who">${face(p)}<button class="t ${unknown(p) ? 'bad' : ''}" data-edit="${p.id}" title="Edit">${esc(p.name)}</button>${photoBtn(p)}</span></td><td>${p.birthday ? short(new Date(p.birthday + 'T00:00').getTime()) : '<span class="sub">Not set</span>'}</td><td>${{ male: 'Male', female: 'Female' }[p.gender] || '<span class="sub">Not set</span>'}</td><td class="sub">${short(p.createdAt)}, ${esc(p.createdBy)}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${p.id}">Edit</button> <button class="btn sm" data-one="${p.id}">Move to ${to}</button></td></tr>`).join('')}</tbody></table>`
+    <div class="card">${l.length ? `<table><thead><tr><th><input type="checkbox" id="all" aria-label="Choose everyone" ${l.every((p) => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Birthday</th><th>Gender</th><th>Added</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><input type="checkbox" data-pick="${p.id}" aria-label="Choose ${esc(p.name)}" ${picked.has(p.id) ? 'checked' : ''}></td><td><span class="who">${face(p)}<button class="t ${unknown(p) ? 'bad' : ''}" data-edit="${p.id}" title="Edit">${esc(p.name)}</button>${photoBtn(p)}</span></td><td>${p.birthday ? short(new Date(p.birthday + 'T00:00').getTime()) : '<span class="sub">Not set</span>'}</td><td>${{ male: 'Male', female: 'Female' }[p.gender] || '<span class="sub">Not set</span>'}</td><td class="sub">${short(p.createdAt)}, ${esc(p.createdBy)}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${p.id}">Edit</button> ${unknown(p) ? `<button class="btn sm" data-merge="${p.id}">Merge</button> ` : ''}<button class="btn sm" data-one="${p.id}">Move to ${to}</button></td></tr>`).join('')}</tbody></table>`
       : `<div class="empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Register people on a paired phone.'}</div>`}</div>`;
   },
   phones() {
@@ -221,11 +221,12 @@ function restore(name, code) {
 }
 function who(id) {
   const names = S.people;
-  dialog(`<img class="photo sm" id="pimg" alt="Face to review"><h3>Who is this?</h3><p class="sub">Choose someone registered, or type a new name. Left empty, they are added as Unknown.</p><label class="f">Name<input class="in" name="n" maxlength="80" list="known" autocomplete="off"></label><datalist id="known">${names.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save and count</button></div>`, (d) => {
+  dialog(`<img class="photo sm" id="pimg" alt="Face to review"><h3>Who is this?</h3><button type="button" class="btn wide" id="known1">Pick from photos</button><p class="sub">Or type a name. Left empty, they are added as Unknown.</p><label class="f">Name<input class="in" name="n" maxlength="80" list="known" autocomplete="off"></label><datalist id="known">${names.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save and count</button></div>`, (d) => {
     const name = d.querySelector('form').n.value.trim().replace(/\s+/g, ' '), same = names.find((x) => x.name.toLowerCase() === name.toLowerCase());
     run(() => api('/a/review', { id, person: same ? same.id : '', name }), same ? 'Counted as ' + same.name : 'Added and counted');
   });
   putPhoto($('#pimg'), id, '/a/review/photo');
+  $('#known1').onclick = () => { $('#dlg').close(); same(id, true); };
 }
 async function putPhoto(img, id, path = '/a/photo') {
   try {
@@ -239,9 +240,29 @@ function photo(id) {
   const d = dialog(`<img class="photo" id="pimg" alt="Photo of ${esc(p.name)}"><h3 style="text-align:center">${esc(p.name)}</h3><p class="sub" style="text-align:center">Taken ${short(p.createdAt)}, ${time(p.createdAt)}, ${esc(p.createdBy)}</p><div class="end"><button class="btn" value="">Close</button><button type="button" class="btn go" id="ped">Edit details</button></div>`);
   putPhoto($('#pimg'), id); $('#ped').onclick = () => { d.close(); edit(id); };
 }
+// Everyone registered, most alike first, to say who an Unknown person or a face to review is.
+async function same(id, review) {
+  let order; try { order = await api('/a/alike?id=' + id); } catch (e) { return toast(e.message); }
+  const people = order.map((x) => S.people.find((p) => p.id === x)).filter(Boolean), who = review ? 'this face' : S.people.find((p) => p.id === id).name, from = review ? '/a/review/photo' : '/a/photo';
+  if (!people.length) return toast('Nobody is registered yet');
+  const d = dialog(`<img class="photo sm" id="pimg" alt="Photo of ${esc(who)}"><h3 class="mid">Who is this?</h3><p class="sub mid">Most alike first. Not sure? Cancel and nothing changes.</p><input class="in" id="ps" type="search" placeholder="Search" aria-label="Search registered people" autocomplete="off"><div class="pickers">${people.map((p) => `<button type="button" data-same="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}</span></button>`).join('')}</div><div class="end"><button class="btn" value="">Cancel</button></div>`);
+  putPhoto($('#pimg'), id, from);
+  const see = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { see.unobserve(x.target); putPhoto(x.target, x.target.dataset.lazy); } }), { root: d.querySelector('.pickers'), rootMargin: '200px' });
+  d.querySelectorAll('[data-lazy]').forEach((x) => see.observe(x));
+  $('#ps').oninput = (e) => d.querySelectorAll('[data-same]').forEach((b) => b.hidden = !b.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()));
+  $('#ps').onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+  d.querySelectorAll('[data-same]').forEach((b) => b.onclick = () => {
+    see.disconnect();
+    const p = people.find((x) => x.id === b.dataset.same);
+    d.onclose = null; d.close();
+    dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(p.name)}?</h3><p class="sub">${review ? `They are counted as ${esc(p.name)}` : `${esc(who)} and their attendance move to ${esc(p.name)}`}, and the app learns this look. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
+      () => run(() => review ? api('/a/review', { id, person: p.id }) : api('/a/merge', { keep: p.id, drop: id }), review ? 'Counted as ' + p.name : 'Joined with ' + p.name));
+    putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id);
+  });
+}
 function edit(id) {
   const p = S.people.find((x) => x.id === id), others = S.people.filter((x) => x.id !== id && !unknown(x));
-  const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3><label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" list="known" autocomplete="off"></label><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
+  const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3>${unknown(p) && others.length ? '<button type="button" class="btn wide" id="known1">Already registered? Pick from photos</button>' : ''}<label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" list="known" autocomplete="off"></label><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
   <div class="end"><button type="button" class="btn warn left" id="rm">Remove</button><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
     const f = d.querySelector('form'), data = { id, name: f.n.value, birthday: f.b.value, gender: f.g.value };
     const same = others.find((x) => x.name.toLowerCase() === data.name.trim().replace(/\s+/g, ' ').toLowerCase());
@@ -250,6 +271,7 @@ function edit(id) {
     $('#diff').onclick = () => { e.close(); run(() => api('/a/person', data), 'Saved'); };
   });
   if (p.hasPhoto) putPhoto($('#pimg'), id);
+  if ($('#known1')) $('#known1').onclick = () => { d.close(); same(id); };
   $('#rm').onclick = () => { d.close(); ask('Remove ' + esc(p.name) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id }), 'Removed'), true); };
 }
 
@@ -263,6 +285,7 @@ document.addEventListener('click', (e) => {
   else if (d.who) who(d.who);
   else if (d.dropReview) ask('Remove this face?', 'The photo and face data are deleted and nobody is counted.', 'Remove', () => run(() => api('/a/review', { id: d.dropReview, drop: true }), 'Removed'), true);
   else if (d.edit) edit(d.edit);
+  else if (d.merge) same(d.merge);
   else if (d.photo) photo(d.photo);
   else if (d.session) { shown = d.session; $('#main').scrollTop = 0; load(true); }
   else if (d.mark) { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/mark', { session: s.id, person: d.mark, present: b.getAttribute('aria-pressed') !== 'true' })); }

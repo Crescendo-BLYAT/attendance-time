@@ -14,7 +14,6 @@ import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,14 +21,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +62,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -109,6 +112,8 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     val nav = Nav(rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(start) })
     val page = nav.pages.last()
     BackHandler(nav.pages.size > 1) { nav.back() }
+    val exit = rememberTwice()
+    BackHandler(nav.pages.size == 1 && !exit.armed) { exit.armed = true }
     if (s.link == null || page != "home") LightBars(s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L))
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
     Box(Modifier.fillMaxSize().background(C.bg)) {
@@ -123,10 +128,27 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
             page == "add" -> AddPage(repo, faces, nav)
             page == "export" -> ExportPage(repo, nav)
             page == "server" -> ServerPage(repo, s, nav)
+            page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
             page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
             else -> HomePage(repo, s, nav)
         }
+        Hint("Go back again to exit", exit, Alignment.BottomCenter)
     }
+}
+
+/** Going back by accident should not close anything, so the first time only says so. The second has to follow soon. */
+class Twice { var armed by mutableStateOf(false) }
+
+@Composable
+fun rememberTwice(): Twice {
+    val t = remember { Twice() }
+    LaunchedEffect(t.armed) { if (t.armed) { delay(2500); t.armed = false } }
+    return t
+}
+
+@Composable
+fun BoxScope.Hint(text: String, twice: Twice, at: Alignment = Alignment.Center) {
+    if (twice.armed) T(text, Modifier.align(at).navigationBarsPadding().padding(bottom = 28.dp).clip(CircleShape).background(Color(0xFF262A3A)).padding(horizontal = 22.dp, vertical = 13.dp).semantics { liveRegion = LiveRegionMode.Assertive }, 16.sp, Color.White, FontWeight.SemiBold)
 }
 
 /** White status bar icons over the dark logo and the camera. The home page asks for them itself as it scrolls. */
@@ -157,7 +179,6 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var room by rememberSaveable { mutableStateOf(repo.room) }
     var open by rememberSaveable { mutableStateOf("") }
     var change by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -270,15 +291,9 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         val bg = C.bg; val line = C.line
         Column(Modifier.fillMaxWidth().drawBehind { drawRect(bg, alpha = title()); if (title() > 0.9f) drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 3.dp, bottom = 4.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 4.dp).height(48.dp)) {
                 Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = title() }.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                     T("Attendance", size = 20.sp, weight = FontWeight.Bold); Cup(); T("Time", size = 20.sp, weight = FontWeight.Bold)
-                }
-                Box(Modifier.align(Alignment.CenterEnd)) {
-                    Small(Glyph.More, "More options", if (small) C.text else Color.White, size = 24.dp) { menu = true }
-                    DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(22.dp), containerColor = C.card, border = BorderStroke(1.dp, C.edge)) {
-                        listOf("Add a person" to "add", "Export to Excel" to "export", "Server" to "server").forEach { (t, page) -> DropdownMenuItem({ T(t, Modifier.padding(horizontal = 6.dp)) }, { menu = false; nav.go(page) }) }
-                    }
                 }
             }
         }
@@ -444,6 +459,9 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     val after = today.toString() != session.date || minute >= session.end
     val counting by rememberUpdatedState(!before && !(after && repo.stopAtEnd) && !session.closed)
     fun finish() { repo.endCounting(); nav.swap("result") }
+    val leave = rememberTwice()
+    fun back() { if (leave.armed) { repo.endCounting(); nav.back() } else leave.armed = true }
+    BackHandler { back() }
     LaunchedEffect(after && repo.stopAtEnd || session.closed) { if (after && repo.stopAtEnd || session.closed) finish() }
 
     var unclear by remember { mutableIntStateOf(0) }
@@ -493,12 +511,13 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             }
         }
         Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
-            Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { repo.endCounting(); nav.back() }
+            Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(session.room.ifEmpty { LocalDate.parse(session.date).long() }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
                 T("${hm(session.start)} till ${hm(session.end)}" + if (s.counting > 1) ", ${s.counting} phones counting" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         }
+        Hint("Go back again to stop counting", leave)
         AllSeen(boxes.second.size > 1 && boxes.second.all { it.second != null })
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
         CheerBanner(repo, recent, Modifier.padding(bottom = 10.dp))
@@ -675,6 +694,7 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
             Box(Modifier.size(216.dp).clip(RoundedCornerShape(40.dp)).background(C.card).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(40.dp)) else Modifier), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
             T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
             Row(Modifier.padding(top = 2.dp, bottom = 20.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Dot(if (p.status == "new") Orange else Green); T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", size = 14.sp, color = C.sub) }
+            if (p.unknown && s.people.any { !it.unknown }) Card(Modifier.padding(bottom = 14.dp)) { Feature(Glyph.People, "Already registered?", "Pick who it is from the photos", Modifier.clickable { nav.go("same:${p.id}") }) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) } }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name)
         }
         TitleBar(if (p.unknown) p.name else "Edit person", nav::back)
@@ -693,36 +713,99 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
     Notice(note) { note = null }
 }
 
-/** Three looks at one face: front, left, right. */
+/** Everyone registered, most alike first, to say who an Unknown person is. */
+@Composable
+fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
+    val p = repo.current(id) ?: run { LaunchedEffect(Unit) { nav.back() }; return }
+    val scope = rememberCoroutineScope()
+    var find by rememberSaveable { mutableStateOf("") }
+    var pick by remember { mutableStateOf<Person?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val order = remember(s.people, p.id) { alike(p, s.people) }
+    val list = order.filter { it.name.contains(find.trim(), true) }
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop + 4.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Portrait(repo, p, Modifier.size(132.dp))
+                    T("Who is this?", Modifier.padding(top = 12.dp), 21.sp, weight = FontWeight.Bold)
+                    T("Not sure? Go back and they stay ${p.name}.", Modifier.padding(top = 2.dp, bottom = 16.dp), 14.sp, C.sub, align = TextAlign.Center)
+                    Card { Field("Search", find, "Name", KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { find = it } }
+                    T(if (list.isEmpty()) "Nobody by that name" else "Most alike first", Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp), 14.sp, C.sub)
+                }
+            }
+            items(list, { it.id }) { o ->
+                Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable(enabled = !busy) { pick = o }.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Portrait(repo, o, Modifier.fillMaxWidth().aspectRatio(1f))
+                    T(o.name, Modifier.padding(horizontal = 4.dp, vertical = 7.dp), 14.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 2)
+                }
+            }
+        }
+        TitleBar(p.name, nav::back)
+    }
+    pick?.let { o ->
+        Dialog({ pick = null }) {
+            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                    listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2) } }
+                }
+                T("Is this ${o.name}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
+                T("${p.name} and their attendance move to ${o.name}, and the app learns this look. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
+                Pill("Yes, same person", Modifier.fillMaxWidth()) {
+                    pick = null; busy = true
+                    scope.launch { try { repo.merge(o.id, p.id); nav.back(); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } }
+                }
+                Pill("No", Modifier.fillMaxWidth(), main = false) { pick = null }
+            }
+        }
+    }
+    Notice(note) { note = null }
+}
+
+/** Registered people, the ones who look most like [p] first. */
+fun alike(p: Person, people: List<Person>): List<Person> =
+    people.filter { !it.unknown && it.id != p.id }.map { o -> o to (p.faces.maxOfOrNull { a -> o.faces.maxOfOrNull { Faces.same(a, it) } ?: -1f } ?: -1f) }
+        .sortedWith(compareBy({ -it.second }, { it.first.name.lowercase() })).map { it.first }
+
+/** Someone's photo in a rounded square, or their initials without one. */
+@Composable
+private fun Portrait(repo: Repo, p: Person, modifier: Modifier) {
+    val (pic, _) = photoOf(repo, p)
+    Box(modifier.clip(RoundedCornerShape(22.dp)).background(C.chip).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(22.dp)) else Modifier), Alignment.Center) {
+        if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Initials(p)
+    }
+}
+
+/** One look at one face from the front. It takes itself once the face is steady, so nobody has to pose. */
 class Capture(private val faces: Faces) {
-    val looks = ArrayList<FloatArray>()
+    @Volatile var look: FloatArray? = null
+        private set
     var photo: ByteArray? = null
+        private set
     var male = 0.5f
+        private set
     private var steady = 0
 
     /** Takes one picture in and returns what to tell the person. */
     fun add(f: Frame): String {
+        if (look != null) return ask()
         val face = faces.find(f).maxByOrNull { it.w } ?: run { steady = 0; return "Point the camera at one face" }
         if (face.w < f.w * 0.16f) { steady = 0; return "Move closer" }
-        val t = face.turn
-        val ok = when (looks.size) { 0 -> t in -0.15f..0.15f; 1 -> t in 0.2f..0.75f; else -> t in -0.75f..-0.2f }
-        if (!ok) { steady = 0; return ask() }
+        if (face.turn !in -0.2f..0.2f) { steady = 0; return ask() }
         if (++steady < 2) return "Hold still"
-        val v = faces.describe(f, face)
-        if (looks.isNotEmpty() && Faces.same(looks[0], v) < 0.3f) { steady = 0; return "Keep the same person in view" }
-        if (looks.isEmpty()) { photo = faces.photo(f, face); male = faces.male(f, face) }
-        looks += v; steady = 0
-        return if (looks.size == 3) "Photos taken" else ask()
+        photo = faces.photo(f, face); male = faces.male(f, face); look = faces.describe(f, face)
+        return ask()
     }
 
-    fun ask() = when (looks.size) { 0 -> "Look straight at the camera"; 1 -> "Turn your head to the left"; 2 -> "Now turn to the right"; else -> "Photos taken" }
+    fun ask() = if (look == null) "Look at the camera" else "Photo taken"
 }
 
 @Composable
 fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
     val scope = rememberCoroutineScope()
     var cap by remember { mutableStateOf(Capture(faces)) }
-    var done by remember { mutableIntStateOf(0) }
+    var done by remember { mutableStateOf(false) }
     var say by remember { mutableStateOf(cap.ask()) }
     val id = rememberSaveable { Repo.newId() }
     var name by rememberSaveable { mutableStateOf("") }
@@ -735,35 +818,35 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
     fun save(force: Boolean) {
         busy = true
         scope.launch {
-            try { repo.register(id, name, birthday, gender, cap.looks.toList(), cap.photo!!, force); nav.back() } catch (e: ServerError) { if (e.code == 409) dup = e.body.optString("name") else note = why(e) } catch (e: IOException) { note = why(e) } finally { busy = false }
+            try { repo.register(id, name, birthday, gender, listOf(cap.look!!), cap.photo!!, force); nav.back() } catch (e: ServerError) { if (e.code == 409) dup = e.body.optString("name") else note = why(e) } catch (e: IOException) { note = why(e) } finally { busy = false }
         }
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(252.dp), Alignment.Center) {
                 Box(Modifier.size(220.dp).clip(CircleShape).background(C.chip)) {
-                    val shot = remember(done >= 3) { cap.photo?.takeIf { done >= 3 }?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+                    val shot = remember(done) { cap.photo?.takeIf { done }?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
                     if (shot != null) Image(shot, "Photo just taken", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else CameraBox(Modifier.fillMaxSize()) { f ->
                         val c = cap
-                        if (c.looks.size < 3) { val m = try { c.add(f) } catch (e: CancellationException) { throw e } catch (e: Exception) { why(e) }
-                            scope.launch { say = m; done = c.looks.size; if (!touched && c.looks.isNotEmpty()) gender = if (c.male >= 0.5f) "male" else "female" } }
+                        if (c.look == null) { val m = try { c.add(f) } catch (e: CancellationException) { throw e } catch (e: Exception) { why(e) }
+                            scope.launch { say = m; done = c.look != null; if (!touched && done) gender = if (c.male >= 0.5f) "male" else "female" } }
                     }
                 }
                 val line = C.quiet
                 Canvas(Modifier.fillMaxSize()) {
                     val w = 7.dp.toPx(); val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w)
                     drawArc(line, 0f, 360f, false, o, z, style = Stroke(w))
-                    if (done > 0) drawArc(BlueFill, -90f, 120f * done, false, o, z, style = Stroke(w, cap = StrokeCap.Round))
+                    if (done) drawArc(BlueFill, -90f, 360f, false, o, z, style = Stroke(w, cap = StrokeCap.Round))
                 }
             }
             T(say, Modifier.padding(top = 16.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
-            if (done < 3) T("$done of 3 photos taken", Modifier.padding(top = 2.dp, bottom = 20.dp), 14.sp, C.sub)
-            else Box(Modifier.padding(bottom = 8.dp)) { Chip("Take again", label = "Take the photos again") { cap = Capture(faces); done = 0; say = cap.ask() } }
+            if (!done) T("One photo is enough", Modifier.padding(top = 2.dp, bottom = 20.dp), 14.sp, C.sub)
+            else Box(Modifier.padding(bottom = 8.dp)) { Chip("Take again", label = "Take the photo again") { cap = Capture(faces); done = false; say = cap.ask() } }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (touched) null else if (gender.isEmpty()) "Filled in from the photo" else "Guessed from photo", { gender = it; touched = true })
         }
         TitleBar("Add a person", nav::back)
-        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done >= 3 && name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
+        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done && name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
     dup?.let { Ask("Already registered?", "This face looks like $it.", "Add anyway", "Cancel", { dup = null }) { dup = null; save(true) } }
     Notice(note) { note = null }

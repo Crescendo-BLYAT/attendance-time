@@ -277,6 +277,14 @@ func (a *Admin) Handler() http.Handler {
 		}
 		reply(w, 200, l)
 	})
+	do("GET /a/alike", func(w http.ResponseWriter, r *http.Request) {
+		l, err := a.st.Alike(r.URL.Query().Get("id"))
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		reply(w, 200, l)
+	})
 	do("GET /a/review/photo", func(w http.ResponseWriter, r *http.Request) { jpg(w, a.st.ReviewPhoto(r.URL.Query().Get("id"))) })
 	do("POST /a/review", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {

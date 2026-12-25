@@ -160,9 +160,18 @@ class EndToEndTest {
         assertEquals(6, month.getJSONArray("regular").length()); assertEquals(2, month.getJSONArray("new").length())
         File("/tmp/e2e.xlsx").writeBytes(a.sheet(today.toString().take(7)))
 
+        // Someone says Unknown-8 is Miguel. Both entries become one on every phone, and the camera knows that face as Miguel from then on.
+        val miguel = a.state.value.people.first { it.name == "Miguel Aquino" }.id
+        a.merge(miguel, a.state.value.people.first { it.name == "Unknown-8" }.id)
+        assertEquals(7, a.state.value.people.size)
+        until("joined everywhere") { b.state.value.people.size == 7 && b.state.value.people.first { it.id == miguel }.faces.size > new.faces.size && a.state.value.people.first { it.id == miguel }.faces.size > new.faces.size }
+        assertEquals(7, a.state.value.marks.count { it.value.present })
+        assertEquals("Miguel Aquino", look(a, listOf(7), 0).tracks.single { it.person != null }.person!!.name)
+        assertEquals(7, a.state.value.people.size)
+
         // A phone opened again without the server still knows everyone.
         val again = phone("a"); again.load()
-        assertEquals(8, again.state.value.people.size)
+        assertEquals(7, again.state.value.people.size)
 
         // Unpaired on the PC: the phone forgets all of it.
         val id = JSONObject(pc("/a/state")).getJSONArray("devices").map { getString("id") to getString("name") }.first { it.second == "Phone 2" }.first
@@ -238,12 +247,18 @@ class EndToEndTest {
         a.stop()
     }
 
-    @Test fun registerByHand() {
-        // Real turned heads are rare in the photo set, so this checks the order of the steps only.
+    @Test fun oneFrontPhotoIsEnough() {
+        fun big(f: File) = Bitmap.createScaledBitmap(BitmapFactory.decodeFile(f.path), 720, 720, true).frame()
         val c = Capture(faces)
-        assertEquals("Look straight at the camera", c.ask())
-        val said = (0 until 6).map { n -> c.add(Bitmap.createScaledBitmap(BitmapFactory.decodeFile(File(dir, "0${n % 3}_0.jpg").path), 720, 720, true).frame()) }
-        println(said)
-        assertTrue(c.looks.size <= 1 || said.any { it.contains("Now turn") })
+        assertEquals("Look at the camera", c.ask())
+        assertEquals("Point the camera at one face", c.add(Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888).frame()))
+        val front = shots.flatMapIndexed { i, l -> l.map { i to it } }.first { (_, f) -> faces.find(big(f)).let { l -> l.size == 1 && kotlin.math.abs(l[0].turn) < 0.15f } }
+        assertEquals("Hold still", c.add(big(front.second)))
+        assertEquals("Photo taken", c.add(big(front.second)))
+        assertNotNull(c.photo)
+        // That one photo is enough to be recognised in another one.
+        val ann = Person("a", "Ann", "", "", "regular", listOf(c.look!!))
+        val again = shots[front.first].filter { it != front.second }.map { big(it) }.map { f -> Matcher(listOf(ann)).match(faces.describe(f, faces.find(f).maxBy { it.w })) }
+        assertTrue(again.any { it is Matcher.Known })
     }
 }
