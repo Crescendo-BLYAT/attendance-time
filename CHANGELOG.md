@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+### Windows server
+
+- Improved: **Start with Windows** switches to the new version once you have opened it.
+
 ## 1.0.1 - 2026-12-25
 
 ### Phone app

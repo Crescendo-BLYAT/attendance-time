@@ -122,11 +122,11 @@ jobs:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$VERSION" -o AttendanceServer.exe .
+        run: go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$VERSION" -o "AttendanceServer-$VERSION.exe" .
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: server/AttendanceServer.exe
+          path: server/AttendanceServer-*.exe
           if-no-files-found: error
 
   publish:
@@ -149,9 +149,9 @@ jobs:
           scripts/release-notes.sh "$VERSION" > notes.md
           # The release already exists when the tag was made on the GitHub Releases page.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" files/AttendanceServer.exe
+            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
             gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "Attendance Time $VERSION" --notes-file notes.md \
-              "files/AttendanceTime-$VERSION.apk" files/AttendanceServer.exe
+              "files/AttendanceTime-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
           fi
