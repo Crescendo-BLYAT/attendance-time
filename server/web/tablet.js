@@ -18,7 +18,7 @@ views.settings = () => {
   <div class="two"><div class="col">${part('Always on', card(flip(tile('moon', 'hot'), 'Run with the screen off', 'Keep the tablet plugged in. When off, phones may have to wait until the screen is on', 'awake', o.awake) + flip(tile('power', 'hot'), 'Start with the tablet', 'Runs again by itself after a restart, once the tablet is unlocked', 'boot', o.boot) + row(tile('shield'), 'Battery', o.battery ? 'Android lets it run without limits' : 'Android may stop the server to save power', o.battery ? `<span class="st ok">${dot('on')}Allowed</span>` : btn('Allow', 'battery', 'go'))))}
   ${part('This tablet', card(row(tile('tablet'), 'Name shown on the phones', esc(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}</span>`) + row(tile('tag'), 'Version', 'Attendance Server', `<span class="sub">${esc(S.version)}</span>`)))}</div>
   <div class="col">${part('Privacy', card(flip(tile('lock', 'hot'), 'Lock the server app', o.canLock ? 'Fingerprint or tablet PIN before anyone sees names and photos' : 'Set a PIN or fingerprint in the tablet settings first', 'lock', o.lock, o.canLock ? '' : 'disabled') + oldRow()))}
-  ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Only needed when looking for a problem. Turning it off deletes the log', 'debug', S.debug)))}</div></div>`;
+  ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Only needed when looking for a problem. Turning it off deletes the log', 'debug', S.debug)))}${support()}</div></div>`;
 };
 acts.battery = () => App.battery();
 acts.stop = () => ask('Stop the server?', 'Phones keep what they count and send it once the server runs again.', 'Stop', () => App.stop(), true);

@@ -112,6 +112,9 @@ func (a *Admin) pages() *http.ServeMux {
 	m.HandleFunc("GET /extra.js", page("extra.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /logo.jpg", page("logo.jpg", "image/jpeg"))
 	m.HandleFunc("GET /inter.woff2", page("inter.woff2", "font/woff2"))
+	for _, n := range []string{"sticker.png", "logo_kofi.png", "logo_paypal.png", "logo_reddit.png"} {
+		m.HandleFunc("GET /"+n, page(n, "image/png"))
+	}
 
 	do := func(path string, fn func(w http.ResponseWriter, r *http.Request)) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {

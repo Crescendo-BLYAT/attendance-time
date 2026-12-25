@@ -106,3 +106,9 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 82px - 2 * var(--space))}
 .held{margin-top:18px;padding:12px 16px;border-radius:16px;background:var(--soft);display:flex;gap:10px;align-items:center;justify-content:space-between}
 button:disabled,.in:disabled,select:disabled{opacity:.45;cursor:default}
 #details fieldset{border:0;margin:0;padding:0;min-width:0}
+.support-card .row{min-height:0;padding:12px 16px 10px}
+.support-card .row>div{flex:1}
+.support{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 16px 14px}
+.support a{display:flex;align-items:center;justify-content:center;height:48px;padding:10px;background:#fff;border:1px solid #d5dbe4;border-radius:18px}
+.support img{max-width:100%;max-height:100%;min-height:0}
+@media(max-height:760px){.support-card{margin-top:-6px}.support-card .row{display:none}.support{padding-top:14px}}

@@ -4,6 +4,9 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.9.0 - 2026-12-25
+
+- New: a **Support** card with Ko-fi, PayPal and Reddit, at the bottom of the phone's home page and under **Settings** on the PC and tablet server. A helper finds it under **Moments**.
 - The code is now under the **GNU GPL, version 3 or later**, instead of Apache 2.0. Versions up to 1.8.0 stay available under Apache 2.0.
 
 ## 1.8.0 - 2026-12-25

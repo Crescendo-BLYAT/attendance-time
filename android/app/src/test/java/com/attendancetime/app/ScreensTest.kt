@@ -109,6 +109,8 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
         ui.onNodeWithText("Add a person").assertExists()
         ui.onNodeWithText("Front desk PC").assertExists()
+        ui.onNodeWithText("Made by Crescendo", substring = true).performScrollTo(); shot("home-support")
+        listOf("Ko-fi", "PayPal", "Reddit").forEach { ui.onNode(hasContentDescription(it)).assertExists() }
     }
 
     @Test fun backTwiceToExit() {

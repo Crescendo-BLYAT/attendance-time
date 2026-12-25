@@ -277,6 +277,18 @@ func runWindow(page, profile string, hidden bool) {
 			<-quit
 			w.Dispatch(func() { closing = true; w.Terminate() })
 		}()
+		// The support links open in the person's own browser. The page names one of these, never an address.
+		links := map[string]string{
+			"kofi":   "https://ko-fi.com/coffeetime_with_crescendo",
+			"paypal": "https://paypal.me/CrescendoCoffeeTime",
+			"reddit": "https://www.reddit.com/user/Crescendo_BLYAT/",
+		}
+		w.Bind("openLink", func(name string) error {
+			if u := links[name]; u != "" {
+				return shell("open", u, "")
+			}
+			return nil
+		})
 		w.Navigate(page)
 		if hidden {
 			showWindow.Call(h, 0)

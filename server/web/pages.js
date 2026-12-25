@@ -105,7 +105,8 @@ views.moments = () => {
     h += `<div class="two">${list('Missing lately', m.away.map((x) => line(x.id, 'Last here ' + day(x.last), n(x.missed, 'day') + ' missed')), 'Nobody who usually comes has been missing. It takes about two weeks of counting to learn who usually comes.')}${list('Birthdays this week', m.birthdays.map((x) => line(x.id, 'Turns ' + x.age, x.date === today() ? 'Today' : day(x.date).replace(/ \d+$/, ''))), 'No birthdays in the next seven days.')}</div>`;
     h += part('Longest runs', top.length ? card(top.map((x) => `<div>${face(person(x.id))}<div><div class="d">${x.days}</div><p class="sub">in a row</p></div><b style="font-weight:600;overflow-wrap:anywhere">${named(person(x.id))}</b></div>`).join(''), 'runs') : '<div class="card empty">Runs of five days or more show up here.</div>');
   }
-  return S.helper ? h + (m.on ? '' : '<div class="card empty">Moments are switched off on the server.</div>') : h + card(`<label class="row">${tile('moments', 'hot')}<div><b>Notice moments</b><p class="sub">Birthdays, welcome back, runs and who is missing, here and on the paired phones. Worked out on this ${machine} only.</p></div><input type="checkbox" class="sw" role="switch" id="noticeon" ${m.on ? 'checked' : ''}></label>`);
+  // A helper has no Settings page, so the support card sits here.
+  return S.helper ? h + (m.on ? '' : '<div class="card empty">Moments are switched off on the server.</div>') + support() : h + card(`<label class="row">${tile('moments', 'hot')}<div><b>Notice moments</b><p class="sub">Birthdays, welcome back, runs and who is missing, here and on the paired phones. Worked out on this ${machine} only.</p></div><input type="checkbox" class="sw" role="switch" id="noticeon" ${m.on ? 'checked' : ''}></label>`);
 };
 
 views.phones = () => {
@@ -182,8 +183,15 @@ views.settings = () => {
   <div class="two"><div class="col">${part('This PC', card(row(tile('pc'), 'Name shown on the phones', esc(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}${S.ips.length ? ', port ' + S.port : ''}</span>`) + row(tile('tag'), 'Version', 'Attendance Server', `<span class="sub">${esc(S.version)}</span>`)))}
   ${part('Always on', card(flip(tile('clock', 'hot'), 'Start with Windows', 'Opens quietly in the tray', 'autostart', S.autostart)))}</div>
   <div class="col">${part('Privacy', card(oldRow()))}
-  ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file', 'debug', S.debug)))}</div></div>`;
+  ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file', 'debug', S.debug)))}${support()}</div></div>`;
 };
+// The maker's donation links. The tablet and the Windows window open them in the browser.
+const support = () => card(`<div class="row">${'<img src="sticker.png" alt="" width="52" height="52">'}<div><b>Free to use</b><p class="sub">If it saves you a roll call by hand, buy me a coffee. Thank you!</p></div></div><div class="support">${[['kofi', 'Ko-fi', 'https://ko-fi.com/coffeetime_with_crescendo'], ['paypal', 'PayPal', 'https://paypal.me/CrescendoCoffeeTime'], ['reddit', 'Reddit', 'https://www.reddit.com/user/Crescendo_BLYAT/']].map(([k, t, url]) => `<a href="${url}" target="_blank" rel="noreferrer" data-link="${k}"><img src="logo_${k}.png" alt="${t}"></a>`).join('')}</div>`, 'support-card');
+// In the Windows window a link would open a bare window of its own, so it asks for the browser.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-link]');
+  if (a && window.openLink) { e.preventDefault(); window.openLink(a.dataset.link); }
+});
 const settings = (more, ok) => run(() => api('/a/settings', { name: S.name, autoMonths: S.autoMonths, autostart: S.autostart, debug: S.debug, ...more }), ok);
 acts.rename = () => dialog(`<h3>Name of this server</h3><p class="sub">Shown on the phones.</p><label class="f">Name<input class="in" name="n" maxlength="40" required autocomplete="off" value="${esc(S.name)}"></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => settings({ name: d.querySelector('form').n.value }, 'Saved'));
 document.addEventListener('change', (e) => {

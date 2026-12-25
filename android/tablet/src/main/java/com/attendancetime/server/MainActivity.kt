@@ -1,5 +1,6 @@
 package com.attendancetime.server
 
+import android.content.ActivityNotFoundException
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
@@ -50,6 +51,8 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Shows the server's pages, or in the client app those of the server it helps, behind the tablet's own lock. */
+private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/user/Crescendo_BLYAT/")
+
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var strip: View // behind the status bar
@@ -243,7 +246,14 @@ class MainActivity : Activity() {
             addJavascriptInterface(Bridge(), "Tablet")
             webViewClient = object : WebViewClient() {
                 // Nothing but the server's own page may load next to the bridge.
-                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = shown?.let { !r.url.toString().startsWith(it.substringBefore("/tablet") + "/") } ?: true
+                // The support links open in the tablet's own browser.
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                    if (r.url.toString() in SUPPORT && r.hasGesture()) {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: ActivityNotFoundException) { problem("No app here can open ${r.url}") }
+                        return true
+                    }
+                    return shown?.let { !r.url.toString().startsWith(it.substringBefore("/tablet") + "/") } ?: true
+                }
                 override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
                     // Android stops it to free memory at times. If it fails again at once, do not go round in circles.
                     val now = SystemClock.elapsedRealtime()

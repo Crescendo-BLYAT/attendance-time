@@ -1,5 +1,7 @@
 package com.attendancetime.app
 
+import android.net.Uri
+import android.content.ActivityNotFoundException
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ContentValues
@@ -62,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -286,6 +289,10 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                         }
                     }
                     val context = LocalContext.current
+                    Column {
+                        Head("Support")
+                        SupportCard { url -> try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { note = "No app here can open $url" } }
+                    }
                     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
                     T("Made by Crescendo" + if (version != null) " \u00B7 v$version" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
                 }
@@ -303,6 +310,32 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         }
     }
     Notice(note) { note = null }
+}
+
+/** The maker's donation links, on white chips so the logos read in light and dark. */
+@Composable
+private fun SupportCard(open: (String) -> Unit) = Card {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.sticker), null, Modifier.size(52.dp))
+            Column(Modifier.weight(1f)) {
+                T("Free to use", size = 17.sp, weight = FontWeight.SemiBold)
+                T("If it saves you a roll call by hand, buy me a coffee. Thank you!", size = 14.sp, color = C.sub)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("Ko-fi", R.drawable.logo_kofi, "https://ko-fi.com/coffeetime_with_crescendo"),
+                Triple("PayPal", R.drawable.logo_paypal, "https://paypal.me/CrescendoCoffeeTime"),
+                Triple("Reddit", R.drawable.logo_reddit, "https://www.reddit.com/user/Crescendo_BLYAT/"),
+            ).forEach { (name, logo, url) ->
+                val shape = RoundedCornerShape(20.dp)
+                Box(Modifier.weight(1f).height(60.dp).clip(shape).background(Color.White).border(1.dp, Color(0xFFD5DBE4), shape).clickable(role = Role.Button) { open(url) }.padding(14.dp), Alignment.Center) {
+                    Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
+            }
+        }
+    }
 }
 
 @Composable
