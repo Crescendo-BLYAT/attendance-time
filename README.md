@@ -9,14 +9,16 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 | Part | What it is |
 | --- | --- |
 | `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
-| `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite) |
+| `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite, light and dark) |
 | Apple version | An iPhone app is planned. It is not available yet |
 
 ## What it looks like
 
 ![The phone app in light and dark: home, settings and records, people, and the result of a count](docs/phone.png)
 
-The phone follows its own light or dark setting. The people shown are made up.
+![The Windows app in light and dark, on the Today page](docs/windows.png)
+
+Both apps follow the light or dark setting of the device. The people shown are made up.
 
 ## Set up
 
@@ -129,6 +131,6 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
 
-The phone app uses the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
+Both apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 
 The code is under the [Apache 2.0 license](LICENSE).
