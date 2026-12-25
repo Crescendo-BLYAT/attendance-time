@@ -18,8 +18,11 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-//go:embed build/icon.ico
-var icon []byte
+// Drawn from build/tray.svg. Windows takes the double-size picture and halves
+// it for the tray, so the shapes sit on whole pixels at 16.
+//
+//go:embed build/tray.ico
+var trayIcon []byte
 
 const (
 	title  = "Attendance Server"
@@ -184,7 +187,7 @@ func runWindow(page, profile string, hidden bool) {
 	go func() {
 		runtime.LockOSThread()
 		systray.Run(func() {
-			systray.SetIcon(icon)
+			systray.SetIcon(trayIcon)
 			systray.SetTooltip(title + " is running")
 			systray.SetOnTapped(func() { show() })
 			open := systray.AddMenuItem("Open", "")
