@@ -56,11 +56,11 @@ window.appBack = () => {
   leave(() => go('today')); return true;
 };
 
-const main4 = ['today', 'people', 'roll', 'phones'];
+const main4 = () => ['today', 'people', 'roll', S && S.helper ? 'sheets' : 'phones'];
 drawNav = () => {
   drawSide();
   const fresh = by('new').length + S.reviews, one = (k, t, on, more = '') => `<button ${k === 'more' ? 'data-menu="1"' : `data-go="${k}"`} ${on ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${more}</button>`;
-  $('#dock').innerHTML = main4.map((k) => one(k, tabs.find((t) => t[0] === k)[1], view === k || view === 'group' && k === 'people', k === 'people' && fresh ? `<span class="n">${fresh}</span>` : '')).join('') + one('more', 'More', view !== 'group' && !main4.includes(view));
+  $('#dock').innerHTML = main4().map((k) => one(k, tabs.find((t) => t[0] === k)[1], view === k || view === 'group' && k === 'people', k === 'people' && fresh ? `<span class="n">${fresh}</span>` : '')).join('') + one('more', 'More', view !== 'group' && !main4().includes(view));
 };
 /** Held upright, the logo folds into the small title as the page scrolls. */
 let dark = null;

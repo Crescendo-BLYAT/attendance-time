@@ -21,10 +21,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
-var version = "1.5.1"
+var version = "1.6.0"
 
 const (
 	defaultPort = 8787
@@ -88,7 +89,7 @@ func (s *Server) answerFind() {
 			time.Sleep(time.Second)
 			continue
 		}
-		if q := string(b[:n]); q == "ATTEND? *" && s.pair.Active() || q == "ATTEND? "+s.ID() {
+		if q := string(b[:n]); q == "ATTEND? *" && (s.pair.Active() || s.helperPair.Active()) || q == "ATTEND? "+s.ID() {
 			r, _ := json.Marshal(map[string]any{"id": s.ID(), "port": s.port, "name": s.Name()})
 			c.WriteToUDP(r, from)
 		}
@@ -112,6 +113,7 @@ func main() {
 	admin := flag.String("admin", "127.0.0.1:0", "address of the window's own page")
 	headless := flag.Bool("headless", false, "run without a window and print the page address")
 	hidden := flag.Bool("hidden", false, "start in the tray")
+	choose := flag.Bool("choose", false, "with -headless: ask a new device whether to be a server or a helper")
 	flag.Parse()
 
 	if !*headless && !firstCopy() {
@@ -122,61 +124,115 @@ func main() {
 	}
 	debug := &debugLog{path: filepath.Join(*dir, "server.log")}
 	log.SetOutput(debug)
-	cert, fp, err := loadCert(*dir)
-	if err != nil {
-		fatal("The server certificate could not be loaded.", err)
-	}
-	st, err := OpenStore(filepath.Join(*dir, "attendance.db"))
-	if err != nil {
-		fatal("The database could not be opened.", err)
-	}
-	debug.Set(st.meta("debug") == "1")
-	s := &Server{debug: debug, st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
-
-	l, err := net.Listen("tcp4", fmt.Sprintf(":%d", *port))
-	if err != nil {
-		fatal(fmt.Sprintf("Port %d is already used by another program.", *port), err)
-	}
-	phones := &http.Server{Handler: s.PhoneHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, ErrorLog: log.New(quiet{}, "", 0)}
-	go phones.Serve(tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}))
-	go s.answerFind()
-	go func() {
-		st.lockOldBackups()
-		missing := ""
-		for {
-			st.EndInitialIfDue()
-			st.Daily()
-			// Say it once when the drive goes missing, not every half minute.
-			now := ""
-			if err := st.Mirror(); err != nil {
-				now = err.Error()
-			}
-			if now != "" && now != missing {
-				st.Log("%s", now)
-			}
-			missing = now
-			time.Sleep(30 * time.Second)
-		}
-	}()
-
 	al, err := net.Listen("tcp4", *admin)
 	if err != nil {
 		fatal("The window could not be opened.", err)
 	}
-	a := &Admin{Server: s, token: newID() + newID(), sys: system{}}
-	go http.Serve(al, a.Handler())
+	// The window keeps its address while what is behind it changes.
+	var front atomic.Pointer[http.Handler]
+	serve := func(h http.Handler) { front.Store(&h) }
+	token := newID() + newID()
+	var st *Store
+	server := func() {
+		cert, fp, err := loadCert(*dir)
+		if err != nil {
+			fatal("The server certificate could not be loaded.", err)
+		}
+		st, err = OpenStore(filepath.Join(*dir, "attendance.db"))
+		if err != nil {
+			fatal("The database could not be opened.", err)
+		}
+		st.setMeta("mode", "server")
+		debug.Set(st.meta("debug") == "1")
+		s := &Server{debug: debug, st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
+		a := &Admin{Server: s, token: token, sys: system{}}
+		l, err := net.Listen("tcp4", fmt.Sprintf(":%d", *port))
+		if err != nil {
+			fatal(fmt.Sprintf("Port %d is already used by another program.", *port), err)
+		}
+		phones := &http.Server{Handler: a.Network(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, ErrorLog: log.New(quiet{}, "", 0)}
+		go phones.Serve(tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}))
+		go s.answerFind()
+		go keepUp(st)
+		serve(a.Handler())
+		stays.Store(true)
+		if *headless {
+			fmt.Println("mode server")
+		}
+	}
+
+	// A device with nothing on it yet is asked: keep the list here, or help with one
+	// kept elsewhere. Tests that run without a window stay servers unless asked.
+	client := newClient(*dir, token, system{})
+	asks := !*headless || os.Getenv("ATT_APP") != "" || *choose
+	switch {
+	case client.link() != nil || asks && blank(filepath.Join(*dir, "attendance.db")):
+		client.beServer = func() {
+			if stays.Load() {
+				return
+			}
+			server()
+		}
+		serve(client.Handler())
+		if *headless {
+			fmt.Println("mode helper")
+		}
+	default:
+		server()
+	}
+	go http.Serve(al, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { (*front.Load()).ServeHTTP(w, r) }))
 	if !*headless {
-		if err := a.sys.FollowAutostart(); err != nil {
+		if err := (system{}).FollowAutostart(); err != nil {
 			log.Print("start with Windows: ", err)
 		}
 	}
-	page := "http://" + al.Addr().String() + "/#" + a.token
+	page := "http://" + al.Addr().String() + "/#" + token
 	if *headless {
 		fmt.Println(page)
 		select {}
 	}
 	runWindow(page, filepath.Join(*dir, "window"), *hidden)
-	st.Close()
+	if st != nil {
+		st.Close()
+	}
+}
+
+// stays is set on a server, which goes on in the tray when its window is closed.
+var stays atomic.Bool
+
+// blank reports whether nothing has been kept on this device yet.
+func blank(path string) bool {
+	if _, err := os.Stat(path); err != nil {
+		return true
+	}
+	st, err := OpenStore(path)
+	if err != nil {
+		return false
+	}
+	defer st.Close()
+	var n int
+	err = st.db.QueryRow(`SELECT (SELECT COUNT(*) FROM people)+(SELECT COUNT(*) FROM devices)+(SELECT COUNT(*) FROM sessions)`).Scan(&n)
+	return err == nil && n == 0 && st.meta("mode") != "server"
+}
+
+// keepUp does the server's background work.
+func keepUp(st *Store) {
+	st.lockOldBackups()
+	missing := ""
+	for {
+		st.EndInitialIfDue()
+		st.Daily()
+		// Say it once when the drive goes missing, not every half minute.
+		now := ""
+		if err := st.Mirror(); err != nil {
+			now = err.Error()
+		}
+		if now != "" && now != missing {
+			st.Log("%s", now)
+		}
+		missing = now
+		time.Sleep(30 * time.Second)
+	}
 }
 
 // quiet drops TLS noise from port scanners.

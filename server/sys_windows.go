@@ -256,6 +256,9 @@ func runWindow(page, profile string, hidden bool) {
 		cb := syscall.NewCallback(func(hw, msg, wp, lp uintptr) uintptr {
 			if msg == 0x0010 && !closing { // WM_CLOSE
 				showWindow.Call(hw, 0)
+				if !stays.Load() {
+					go stopServer() // a helper has nothing to keep running
+				}
 				return 0
 			}
 			r, _, _ := callWndProc.Call(old, hw, msg, wp, lp)
@@ -280,11 +283,11 @@ func runWindow(page, profile string, hidden bool) {
 		runtime.LockOSThread()
 		systray.Run(func() {
 			systray.SetIcon(icon)
-			systray.SetTooltip(title + " is running")
+			systray.SetTooltip(title)
 			systray.SetOnTapped(func() { show() })
 			open := systray.AddMenuItem("Open", "")
 			systray.AddSeparator()
-			stop := systray.AddMenuItem("Quit (phones stop syncing)", "")
+			stop := systray.AddMenuItem("Quit", "A server stops syncing with its phones")
 			go func() {
 				for {
 					select {

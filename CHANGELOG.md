@@ -4,6 +4,15 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-25
+
+Update the server first, then the helpers. Phones stay paired and work as before.
+
+- New: **several people can manage the entries at once.** Other Windows PCs and Android tablets connect to the server with a one-time code, under **Devices**, **Add a helper**. They can edit, merge, remove, review and correct attendance. Backups, settings and pairing stay on the server.
+- While one person edits someone, everyone else sees who it is, and edit, merge and remove are greyed out. The server refuses a second change, from the phone app too.
+- A device with nothing on it asks on first start whether to connect to a server or be one.
+- The **Phones** page of the server is now called **Devices**.
+
 ## 1.5.1 - 2026-12-25
 
 The phone's Server card now shows only **Connected** or **Not connected**, so it fits on one line. The number of paired phones is gone from the phone app. Phones stay paired.

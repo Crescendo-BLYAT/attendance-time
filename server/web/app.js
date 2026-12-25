@@ -8,7 +8,7 @@ let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks
 async function api(path, data) {
   const r = await fetch(path, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Token': token }, body: data === undefined ? undefined : JSON.stringify(data) });
   const j = await r.json();
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { code: j.code });
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { code: j.code, status: r.status, body: j });
   return j;
 }
 let toastTimer;
@@ -42,16 +42,21 @@ const cam = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" wid
 const unknown = (p) => /^Unknown-\d+$/.test(p.name);
 const face = (p) => unknown(p) ? '<span class="tile face hot" aria-hidden="true">?</span>' : `<span class="tile face" aria-hidden="true">${esc(p.name.split(' ').filter(Boolean).filter((w, i, l) => !i || i === l.length - 1).map((w) => [...w][0].toUpperCase()).join(''))}</span>`;
 const photoBtn = (p) => p.hasPhoto ? `<button class="ph" data-photo="${p.id}" aria-label="Photo of ${esc(p.name)}" title="Photo">${cam}</button>` : '';
-const tabs = [['today', 'Today'], ['people', 'People'], ['phones', 'Phones'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
+const tabs = [['today', 'Today'], ['people', 'People'], ['phones', 'Devices'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
 const by = (s) => S.people.filter((p) => p.status === s);
 const today = () => iso(new Date(S.now));
 const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.getMinutes(), l = S.sessions.filter((x) => x.date === today()); return l.find((x) => !x.closed && x.start <= m && x.end > m) || l[0]; };
 
+// A helper's device has no backups, settings or pairing of its own.
+const serverOnly = ['phones', 'care', 'settings'];
+const open = () => tabs.filter(([k]) => !S.helper || !serverOnly.includes(k));
+
 function drawNav() {
   const fresh = by('new').length + S.reviews;
-  $('#nav').innerHTML = '<img class="logo" src="logo.jpg" alt="Attendance Time">' + tabs.map(([k, t]) =>
+  $('#nav').innerHTML = '<img class="logo" src="logo.jpg" alt="Attendance Time">' + open().map(([k, t]) =>
     `<button data-go="${k}" ${view === k || view === 'group' && k === 'people' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
-    `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`;
+    (S.helper ? `<div class="foot"><b>${dot('on')} Connected to ${esc(S.name)}</b><br>You are ${esc(S.helper)}<br><button class="btn sm" data-do="disconnect" style="margin-top:10px">Disconnect</button></div>`
+      : `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`);
 }
 
 const views = {}; // pages.js fills this in
@@ -62,7 +67,7 @@ function draw(force) {
   if (!force && html === lastDraw) { drawNav(); return; }
   const a = document.activeElement, id = a && a.id, pos = id === 'find' ? a.selectionStart : 0;
   // Do not redraw under someone who is typing or choosing.
-  if (!force && a && $('#main').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName) && a.type !== 'checkbox') return;
+  if (!force && a && $('#main').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.id !== 'find') return;
   lastDraw = html; drawNav(); $('#main').innerHTML = html;
   document.querySelectorAll('[data-face]').forEach((i) => putPhoto(i, i.dataset.face, '/a/review/photo'));
   if (id === 'find') { const f = $('#find'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }
@@ -76,7 +81,10 @@ async function load(force) {
     marks = view === 'today' && s ? await api('/a/marks?session=' + s.id) : [];
     if (view === 'people' && page === 'review') reviews = await api('/a/reviews');
     if (view === 'care' && !counts) counts = await api('/a/clean', { ...plan, run: false });
-  } catch (e) { toast(e.message === 'Failed to fetch' ? 'The server has stopped' : e.message); } finally { busy = false; }
+  } catch (e) {
+    if (e.status === 401) return location.reload(); // no longer a helper: back to the connect page
+    toast(e.message === 'Failed to fetch' ? 'The server has stopped' : e.message);
+  } finally { busy = false; }
   draw(force);
 }
 async function run(fn, ok) { try { const r = await fn(); if (ok) toast(typeof ok === 'function' ? ok(r) : ok); } catch (e) { toast(e.message); } counts = null; busy = false; await load(true); }
@@ -88,7 +96,44 @@ function dialog(html, onOk) {
 }
 const ask = (t, sub, ok, fn, warn) => dialog(`<h3>${t}</h3><p class="sub">${sub}</p><div class="end"><button class="btn" value="">Cancel</button><button class="btn ${warn ? 'warn' : 'go'}" value="ok">${ok}</button></div>`, fn);
 
+// ---- one editor at a time ----
+// An entry is held while its details are being typed or a box about it is open, and
+// let go when that ends, after two idle minutes, or when this device drops off.
+let holding = [], heldAt = 0, boxIds = [], touched = Date.now(), locking = false;
+const editor = (id) => S && S.locks && S.locks[id];
+['pointerdown', 'keydown', 'input'].forEach((e) => document.addEventListener(e, () => { touched = Date.now(); }, true));
+function wanted() {
+  if (Date.now() - touched > 120000) return [];
+  if ($('#dlg').open && boxIds.length) return boxIds;
+  const f = $('#details');
+  const a = document.activeElement;
+  return view === 'people' && f && (dirty || f.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)) ? [sel] : [];
+}
+async function keepLock() {
+  if (!S || locking) return;
+  const ids = wanted();
+  if (ids.join() === holding.join() && (!ids.length || Date.now() - heldAt < 8000)) return;
+  locking = true;
+  try { await api('/a/lock', { ids }); holding = ids; heldAt = Date.now(); } catch (e) {
+    if (e.status === 409) { // taken meanwhile, or taken over by the server
+      holding = []; boxIds = []; dirty = false; toast(e.message);
+      if ($('#dlg').open) $('#dlg').close(); else if (document.activeElement) document.activeElement.blur();
+      load(true);
+    }
+  } finally { locking = false; }
+}
+/** Takes ids for a box about them, then opens it. Says who has them when that is not possible. */
+async function hold(ids, box) {
+  try { await api('/a/lock', { ids }); } catch (e) { toast(e.message); return load(true); }
+  holding = ids; heldAt = touched = Date.now(); boxIds = ids; box();
+}
+$('#dlg').addEventListener('close', () => setTimeout(() => { if (!$('#dlg').open) { boxIds = []; keepLock(); } }));
+document.addEventListener('focusin', keepLock);
+document.addEventListener('focusout', () => setTimeout(keepLock, 300));
+setInterval(keepLock, 1000);
+
 const acts = {
+  disconnect() { ask('Disconnect from ' + esc(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
   close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !s.closed })); },
   delsession() { const s = S.sessions.find((x) => x.id === shown) || current(); ask('Delete this session?', `${day(s.date)}, ${hm(s.start)} till ${hm(s.end)}. ${n(s.count, 'person', 'people')} will no longer be counted for it. This cannot be undone.`, 'Delete', () => { shown = ''; run(() => api('/a/session/delete', { id: s.id }), 'Session deleted'); }, true); },
   endinitial() { ask('End the initial scan?', 'From now on, new people go to the New page.', 'End it', () => run(() => api('/a/initial/end', {}), 'Initial scan ended')); },
@@ -173,11 +218,16 @@ function photo(id) {
 }
 // Everyone registered, most alike first, to say who an Unknown person or a face to review is.
 async function same(id, review) {
+  if (!review) return hold([id], () => pick(id, review));
+  return pick(id, review);
+}
+async function pick(id, review) {
   let order; try { order = await api('/a/alike?id=' + id); } catch (e) { return toast(e.message); }
   const people = order.map((x) => S.people.find((p) => p.id === x)).filter(Boolean), who = review ? 'this face' : S.people.find((p) => p.id === id).name, from = review ? '/a/review/photo' : '/a/photo';
   if (!people.length) return toast('Nobody is registered yet');
   const d = dialog(`<img class="photo sm" id="pimg" alt="Photo of ${esc(who)}"><h3 class="mid">Who is this?</h3><p class="sub mid">Most alike first. Not sure? Cancel and nothing changes.</p><input class="in" id="ps" type="search" placeholder="Search" aria-label="Search registered people" autocomplete="off"><div class="pickers">${people.map((p) => `<button type="button" data-same="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}</span></button>`).join('')}</div><div class="end"><button class="btn" value="">Cancel</button></div>`);
   putPhoto($('#pimg'), id, from);
+  d.querySelectorAll('[data-same]').forEach((b) => { const x = editor(b.dataset.same); if (x) { b.disabled = true; b.title = x + ' is editing this person'; } });
   const see = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { see.unobserve(x.target); putPhoto(x.target, x.target.dataset.lazy); } }), { root: d.querySelector('.pickers'), rootMargin: '200px' });
   d.querySelectorAll('[data-lazy]').forEach((x) => see.observe(x));
   $('#ps').oninput = (e) => d.querySelectorAll('[data-same]').forEach((b) => b.hidden = !b.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()));
@@ -186,29 +236,41 @@ async function same(id, review) {
     see.disconnect();
     const p = people.find((x) => x.id === b.dataset.same);
     d.onclose = null; d.close();
-    dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(p.name)}?</h3><p class="sub">${review ? `They are counted as ${esc(p.name)}` : `${esc(who)} and their attendance move to ${esc(p.name)}`}, and the app learns this look. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
+    hold(review ? [p.id] : [id, p.id], () => { dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(p.name)}?</h3><p class="sub">${review ? `They are counted as ${esc(p.name)}` : `${esc(who)} and their attendance move to ${esc(p.name)}`}, and the app learns this look. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
       () => run(() => review ? api('/a/review', { id, person: p.id }) : api('/a/merge', { keep: p.id, drop: id }), review ? 'Counted as ' + p.name : 'Joined with ' + p.name));
-    putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id);
+    putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id); });
   });
 }
-function edit(id) {
-  const p = S.people.find((x) => x.id === id), others = S.people.filter((x) => x.id !== id && !unknown(x));
+function edit(id) { hold([id], () => editBox(id)); }
+function editBox(id) {
+  const p = S.people.find((x) => x.id === id), was = seen(p), others = S.people.filter((x) => x.id !== id && !unknown(x));
   const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3>${unknown(p) && others.length ? '<button type="button" class="btn wide" id="known1">Already registered? Pick from photos</button>' : ''}<label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" list="known" autocomplete="off"></label><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
   <div class="end"><button type="button" class="btn warn left" id="rm">Remove</button><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
-    const f = d.querySelector('form'); saveDetails(id, f.n.value, f.b.value, f.g.value);
+    const f = d.querySelector('form'); saveDetails(id, f.n.value, f.b.value, f.g.value, was);
   });
   if (p.hasPhoto) putPhoto($('#pimg'), id);
   if ($('#known1')) $('#known1').onclick = () => { d.close(); same(id); };
   $('#rm').onclick = () => { d.close(); removePerson(p); };
 }
-function saveDetails(id, name, birthday, gender) {
-  const data = { id, name, birthday, gender }, plain = name.trim().replace(/\s+/g, ' ').toLowerCase();
+/** What was on screen when typing began, so a later change by someone else is not overwritten unseen. */
+const seen = (p) => ({ name: p.name, birthday: p.birthday, gender: p.gender });
+function saveDetails(id, name, birthday, gender, was) {
+  const data = { id, name, birthday, gender, was }, plain = name.trim().replace(/\s+/g, ' ').toLowerCase();
   const same = S.people.find((x) => x.id !== id && !unknown(x) && x.name.toLowerCase() === plain);
-  if (!same) return run(() => api('/a/person', data), 'Saved');
-  const e = dialog(`<h3>${esc(same.name)} already exists</h3><p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, () => run(() => api('/a/merge', { keep: same.id, drop: id }), 'Joined'));
-  $('#diff').onclick = () => { e.close(); run(() => api('/a/person', data), 'Saved'); };
+  const save = (d) => run(async () => {
+    try { await api('/a/person', d); toast('Saved'); } catch (e) {
+      if (e.code !== 'stale') throw e;
+      const t = e.body.now, line = (x) => esc(x.name) + (x.birthday ? ', born ' + day(x.birthday) : '') + (x.gender ? ', ' + x.gender : '');
+      hold([id], () => dialog(`<h3>${esc(e.body.by)} changed this person first</h3><p class="sub">Your change is not saved yet.</p><p><b>Now</b><br>${line(t)}</p><p><b>Yours</b><br>${line(d)}</p><div class="end"><button class="btn" value="">Keep theirs</button><button class="btn go" value="ok">Save mine instead</button></div>`, () => save({ ...d, was: t })));
+    }
+  });
+  if (!same) return save(data);
+  hold([same.id, id], () => {
+    const e = dialog(`<h3>${esc(same.name)} already exists</h3><p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, () => run(() => api('/a/merge', { keep: same.id, drop: id }), 'Joined'));
+    $('#diff').onclick = () => { e.close(); save(data); };
+  });
 }
-function removePerson(p) { ask('Remove ' + esc(p.name) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id: p.id }), 'Removed'), true); }
+function removePerson(p) { hold([p.id], () => ask('Remove ' + esc(p.name) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id: p.id }), 'Removed'), true)); }
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

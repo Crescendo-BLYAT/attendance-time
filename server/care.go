@@ -181,6 +181,17 @@ func (s *Store) Restore(name, code string) error {
 		devs = append(devs, d)
 	}
 	rows.Close()
+	var helpers [][6]any
+	hrows, err := s.db.Query(`SELECT id,name,kind,token_hash,paired_at,last_seen FROM helpers`)
+	if err != nil {
+		return err
+	}
+	for hrows.Next() {
+		var h [6]any
+		hrows.Scan(&h[0], &h[1], &h[2], &h[3], &h[4], &h[5])
+		helpers = append(helpers, h)
+	}
+	hrows.Close()
 	name0 := s.meta("name")
 	s.db.Close()
 	old := s.path + ".old"
@@ -203,6 +214,10 @@ func (s *Store) Restore(name, code string) error {
 	s.db = db
 	if err != nil {
 		return err
+	}
+	s.db.Exec(`DELETE FROM helpers`)
+	for _, h := range helpers {
+		s.db.Exec(`INSERT INTO helpers(id,name,kind,token_hash,paired_at,last_seen) VALUES(?,?,?,?,?,?)`, h[:]...)
 	}
 	s.db.Exec(`DELETE FROM devices`)
 	for _, d := range devs {

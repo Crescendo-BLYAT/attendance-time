@@ -78,12 +78,14 @@ func (p *Pairing) Use(nonce, got, fp string) (string, error) {
 // ---- phone API (TLS) ----
 
 type Server struct {
-	st      *Store
-	pair    Pairing
-	fp      string // SHA-256 of the TLS certificate
-	port    int
-	version string
-	debug   *debugLog
+	st         *Store
+	pair       Pairing
+	helperPair Pairing // separate, so a phone code cannot make a helper
+	locks      Locks
+	fp         string // SHA-256 of the TLS certificate
+	port       int
+	version    string
+	debug      *debugLog
 
 	liveMu sync.Mutex
 	live   map[string]liveInfo // device id -> what it is counting right now
@@ -201,12 +203,12 @@ func (s *Server) PhoneHandler() http.Handler {
 	m.HandleFunc("GET /v1/sync", s.auth(s.hSync))
 	m.HandleFunc("POST /v1/people", s.auth(s.hAddPerson))
 	m.HandleFunc("POST /v1/unknown", s.auth(s.hUnknown))
-	m.HandleFunc("POST /v1/person", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) {
+	m.HandleFunc("POST /v1/person", s.auth(func(w http.ResponseWriter, r *http.Request, d Device) {
 		var p Person
 		if !body(w, r, &p) {
 			return
 		}
-		if err := s.st.EditPerson(p); err != nil {
+		if err := s.locks.Guard("phone:"+d.ID, d.Name, []string{p.ID}, func() error { return s.st.EditPerson(p) }); err != nil {
 			fail(w, 400, err)
 			return
 		}
@@ -217,7 +219,7 @@ func (s *Server) PhoneHandler() http.Handler {
 		if !body(w, r, &q) {
 			return
 		}
-		if err := s.st.MergePeople(q.Keep, q.Drop); err != nil {
+		if err := s.locks.Guard("phone:"+d.ID, d.Name, []string{q.Keep, q.Drop}, func() error { return s.st.MergePeople(q.Keep, q.Drop) }); err != nil {
 			fail(w, 400, err)
 			return
 		}

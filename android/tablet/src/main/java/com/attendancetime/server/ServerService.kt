@@ -38,6 +38,8 @@ object Status {
     var page: String? = null; private set
     var problem: String? = null; private set
     var watcher: (() -> Unit)? = null
+    /** This tablet helps with a list kept elsewhere, instead of being the server. */
+    var helper = false
     fun set(page: String?, problem: String? = null) { this.page = page; this.problem = problem; watcher?.invoke() }
 }
 
@@ -135,6 +137,7 @@ class ServerService : Service() {
             runCatching {
                 p.inputStream.bufferedReader().forEachLine { l ->
                     if (l.startsWith("error ")) said = l.removePrefix("error ")
+                    else if (l.startsWith("mode ")) main.post { if (process === p) { Status.helper = l == "mode helper"; note(true) } }
                     else if (l.startsWith("http://127.0.0.1:")) main.post { if (process === p) { Status.set(l.replace("/#", "/tablet#")); note(true) } }
                 }
             }
@@ -171,8 +174,8 @@ class ServerService : Service() {
 
     private fun note(show: Boolean = false): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle("Attendance Server is running")
-            .setContentText(if (ips.isEmpty()) "Not on a network, so phones cannot reach it" else "Phones can reach it at ${ips.substringBefore(' ')}")
+        val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle(if (Status.helper) "Attendance Server is open" else "Attendance Server is running")
+            .setContentText(when { Status.helper -> "Helping with a list kept on another device"; ips.isEmpty() -> "Not on a network, so phones cannot reach it"; else -> "Phones can reach it at ${ips.substringBefore(' ')}" })
             .setContentIntent(open).setOngoing(true).setShowWhen(false)
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build().also { if (show && !closing) getSystemService(NotificationManager::class.java).notify(1, it) }

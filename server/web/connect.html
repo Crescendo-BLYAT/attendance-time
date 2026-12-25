@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-machine="pc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>Attendance Server</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<main class="connect">
+<div class="box">
+  <div class="top"><img src="logo.jpg" alt="Attendance Time"><div><h1>Connect to a server</h1><p class="sub">Help manage the list kept on another PC or tablet.</p></div></div>
+  <p class="bad" id="said" hidden></p>
+  <div class="card" id="found"></div>
+  <form class="card pad" id="form">
+    <label class="f">Your name<input class="in" name="n" maxlength="30" required autocomplete="off"></label>
+    <label class="f">Code shown on the server<input class="in" name="c" maxlength="11" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345"></label>
+    <label class="f">Server address, only if it is not found above<input class="in" name="h" autocomplete="off" spellcheck="false" placeholder="192.168.1.20"></label>
+    <button class="btn go">Connect</button>
+    <p class="sub">On the server, open <b>Devices</b> and choose <b>Add a helper</b> to get a code.</p>
+  </form>
+  <p class="sub" id="serve" hidden style="text-align:center">Or <button type="button" class="link">keep the list on this <span class="m"></span></button> and be the server.</p>
+</div>
+</main>
+<div id="toast" role="status"></div>
+<script src="connect.js"></script>
+</body>
+</html>

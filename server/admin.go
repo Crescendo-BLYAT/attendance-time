@@ -76,7 +76,21 @@ var lanIPs = func() []string {
 	return out
 }
 
+// Handler serves the window on this machine.
 func (a *Admin) Handler() http.Handler {
+	m := a.pages()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Only the loopback name, so a web page cannot point its own domain here.
+		if h, _, _ := net.SplitHostPort(r.Host); h != "127.0.0.1" {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		m.ServeHTTP(w, r)
+	})
+}
+
+// pages are the window's pages and calls, also used by helpers.
+func (a *Admin) pages() *http.ServeMux {
 	m := http.NewServeMux()
 	page := func(name, typ string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -101,7 +115,7 @@ func (a *Admin) Handler() http.Handler {
 
 	do := func(path string, fn func(w http.ResponseWriter, r *http.Request)) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-			if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(a.token)) != 1 {
+			if !who(r).helper && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(a.token)) != 1 {
 				fail(w, 403, errors.New("open Attendance Server from its icon"))
 				return
 			}
@@ -116,6 +130,7 @@ func (a *Admin) Handler() http.Handler {
 		reply(w, 200, map[string]bool{"ok": true})
 	}
 	a.adminExtra(do)
+	a.adminHelpers(do)
 	a.adminGroup(m, page, do)
 	do("GET /a/state", a.state)
 	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
@@ -136,34 +151,82 @@ func (a *Admin) Handler() http.Handler {
 			done(w, a.Unpair(q.ID))
 		}
 	})
+	// change runs an edit of people unless someone else is editing them, and names
+	// helpers in the activity list.
+	change := func(w http.ResponseWriter, r *http.Request, ids []string, what string, fn func() error) {
+		x := who(r)
+		err := a.locks.Guard(x.id, x.name, ids, fn)
+		if err != nil && err.Error() == "not found" {
+			err = errors.New("this entry was already removed or merged")
+		}
+		if err == nil && what != "" {
+			if x.helper {
+				what = x.name + ": " + what
+			}
+			a.st.Log("%s", what)
+		}
+		done(w, err)
+	}
 	do("POST /a/move", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			IDs    []string
 			Status string
 		}
 		if body(w, r, &q) {
-			err := a.st.SetStatus(q.IDs, q.Status)
-			if err == nil {
-				page := map[string]string{"regular": "Regular", "new": "New"}[q.Status]
-				a.st.Log("Moved %d to %s", len(q.IDs), page)
-			}
-			done(w, err)
+			page := map[string]string{"regular": "Regular", "new": "New"}[q.Status]
+			change(w, r, q.IDs, fmt.Sprintf("Moved %d to %s", len(q.IDs), page), func() error { return a.st.SetStatus(q.IDs, q.Status) })
 		}
 	})
 	do("POST /a/person", func(w http.ResponseWriter, r *http.Request) {
-		var p Person
-		if body(w, r, &p) {
-			done(w, a.st.EditPerson(p))
+		var q struct {
+			Person
+			Was *Person // what the sender saw before typing
 		}
+		if !body(w, r, &q) {
+			return
+		}
+		var now *Person
+		x := who(r)
+		what := ""
+		if x.helper {
+			what = "Edited " + q.Name
+		}
+		a.locks.mu.Lock()
+		by := a.locks.by[q.ID]
+		a.locks.mu.Unlock()
+		stale := errors.New("changed")
+		err := a.locks.Guard(x.id, x.name, []string{q.ID}, func() error {
+			if q.Was != nil {
+				var p Person
+				a.st.mu.Lock()
+				err := a.st.db.QueryRow(`SELECT name,birthday,gender FROM people WHERE id=? AND deleted=0`, q.ID).Scan(&p.Name, &p.Birthday, &p.Gender)
+				a.st.mu.Unlock()
+				if err == nil && (p.Name != q.Was.Name || p.Birthday != q.Was.Birthday || p.Gender != q.Was.Gender) {
+					now = &p
+					return stale
+				}
+			}
+			return a.st.EditPerson(q.Person)
+		})
+		if errors.Is(err, stale) {
+			if by == "" {
+				by = "Someone"
+			}
+			reply(w, 409, map[string]any{"error": by + " changed this person first", "code": "stale", "by": by, "now": now})
+			return
+		}
+		if err != nil && err.Error() == "not found" {
+			err = errors.New("this entry was already removed or merged")
+		}
+		if err == nil && what != "" {
+			a.st.Log("%s: %s", x.name, what)
+		}
+		done(w, err)
 	})
 	do("POST /a/person/remove", func(w http.ResponseWriter, r *http.Request) {
 		var q struct{ ID string }
 		if body(w, r, &q) {
-			err := a.st.RemovePerson(q.ID)
-			if err == nil {
-				a.st.Log("Removed one person and their face data")
-			}
-			done(w, err)
+			change(w, r, []string{q.ID}, "Removed one person and their face data", func() error { return a.st.RemovePerson(q.ID) })
 		}
 	})
 	do("GET /a/photo", a.photo)
@@ -178,11 +241,7 @@ func (a *Admin) Handler() http.Handler {
 	do("POST /a/merge", func(w http.ResponseWriter, r *http.Request) {
 		var q struct{ Keep, Drop string }
 		if body(w, r, &q) {
-			err := a.st.MergePeople(q.Keep, q.Drop)
-			if err == nil {
-				a.st.Log("Merged two entries of the same person")
-			}
-			done(w, err)
+			change(w, r, []string{q.Keep, q.Drop}, "Merged two entries of the same person", func() error { return a.st.MergePeople(q.Keep, q.Drop) })
 		}
 	})
 	do("GET /a/marks", func(w http.ResponseWriter, r *http.Request) {
@@ -196,7 +255,7 @@ func (a *Admin) Handler() http.Handler {
 	do("POST /a/mark", func(w http.ResponseWriter, r *http.Request) {
 		var q Mark
 		if body(w, r, &q) {
-			done(w, a.st.SetPresent(q.Session, q.Person, "this "+machine, q.Present))
+			done(w, a.st.SetPresent(q.Session, q.Person, by(r), q.Present))
 		}
 	})
 	do("POST /a/session/close", func(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +274,7 @@ func (a *Admin) Handler() http.Handler {
 		if body(w, r, &q) {
 			err := a.st.DeleteSession(q.ID)
 			if err == nil {
-				a.st.Log("Deleted one session")
+				a.st.Log("%s deleted one session", who(r).name)
 			}
 			done(w, err)
 		}
@@ -392,14 +451,7 @@ func (a *Admin) Handler() http.Handler {
 	})
 	do("POST /a/firewall", func(w http.ResponseWriter, r *http.Request) { done(w, a.sys.AllowFirewall(a.port)) })
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Only the loopback name, so a web page cannot point its own domain here.
-		if h, _, _ := net.SplitHostPort(r.Host); h != "127.0.0.1" {
-			http.Error(w, "forbidden", 403)
-			return
-		}
-		m.ServeHTTP(w, r)
-	})
+	return m
 }
 
 func (a *Admin) state(w http.ResponseWriter, r *http.Request) {
@@ -437,8 +489,26 @@ func (a *Admin) state(w http.ResponseWriter, r *http.Request) {
 	if fi, err := os.Stat(folder); folder != "" {
 		res["backupFolderOk"] = err == nil && fi.IsDir()
 	}
+	x := who(r)
+	res["locks"] = a.locks.Others(x.id)
 	res["pairing"], res["autostart"], res["version"], res["now"] = a.pair.Active(), a.sys.Autostart(), a.version, time.Now().UnixMilli()
+	if x.helper {
+		// What only the server's own window needs stays there.
+		delete(res, "log")
+		delete(res, "backupFolderOk")
+		res["backups"], res["backupFolder"], res["helper"] = []any{}, "", x.name
+	} else {
+		res["helpers"], res["helperPairing"] = a.Helpers(), a.helperPair.Active()
+	}
 	reply(w, 200, res)
+}
+
+// by is the name an attendance correction is filed under.
+func by(r *http.Request) string {
+	if x := who(r); x.helper {
+		return x.name
+	}
+	return "this " + machine
 }
 
 func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
@@ -457,15 +527,20 @@ func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	saveDownload(w, a.sys, q.Month, buf.Bytes())
+}
+
+// saveDownload puts the month's sheet in Downloads and shows it.
+func saveDownload(w http.ResponseWriter, sys System, month string, file []byte) {
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, "Downloads")
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = home
 	}
 	for i := 1; ; i++ {
-		name := "Attendance " + q.Month + ".xlsx"
+		name := "Attendance " + month + ".xlsx"
 		if i > 1 {
-			name = fmt.Sprintf("Attendance %s (%d).xlsx", q.Month, i)
+			name = fmt.Sprintf("Attendance %s (%d).xlsx", month, i)
 		}
 		p := filepath.Join(dir, name)
 		out, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
@@ -473,14 +548,14 @@ func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if err == nil {
-			_, err = out.Write(buf.Bytes())
+			_, err = out.Write(file)
 			out.Close()
 		}
 		if err != nil {
 			fail(w, 500, err)
 			return
 		}
-		a.sys.Reveal(p)
+		sys.Reveal(p)
 		reply(w, 200, map[string]string{"file": name})
 		return
 	}

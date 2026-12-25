@@ -2,7 +2,7 @@
 // The pages of the server window, laid out to fill a wide screen. The PC and the tablet share
 // them; tablet.js adds what only the tablet has.
 const tablet = machine === 'tablet';
-let sel = '', dirty = false, pairing = null, sheet = null, sheetKey = '', sheetPage = 'regular', seenAt = { roll: '', people: {} };
+let sel = '', dirty = false, pairing = null, helping = null, sheet = null, sheetKey = '', sheetPage = 'regular', seenAt = { roll: '', people: {} };
 // Android's side of the tablet app. On the PC there is none.
 const App = window.Tablet || { state: () => '{}', set() {}, battery() {}, stop() {}, folder() {}, noFolder() {}, choose() {}, forget() {}, sheet() {}, share() {}, copied() {}, black() {} };
 const os = () => { try { return JSON.parse(App.state()); } catch (e) { return {}; } };
@@ -27,9 +27,9 @@ views.today = () => {
   const s = shown && S.sessions.find((x) => x.id === shown) || current(), past = S.sessions.filter((x) => !s || x.id !== s.id).slice(0, 12);
   let h = `<div class="head"><h1>${s ? day(s.date) : 'Today'}</h1><div class="act">${shown ? btn('Back to today', 'now', '') : ''}${s ? btn(s.closed ? 'Open again' : 'End session', 'close', '') + btn('Delete', 'delsession', 'warn') : ''}</div></div>`;
   if (S.initial) h += `<div class="note">${tile('people', 'hot')}<div><b>The initial scan is open</b><p class="sub">Everyone added now goes to the Regular page. It ends by itself after the first session.</p></div>${btn('End it now', 'endinitial', 'go')}</div>`;
-  if (os().battery === false) h += `<div class="note">${tile('shield', 'hot')}<div><b>Android may stop the server</b><p class="sub">Let it run without battery limits, so phones can reach it while the screen is off.</p></div>${btn('Allow', 'battery', 'go')}</div>`;
+  if (os().battery === false && !S.helper) h += `<div class="note">${tile('shield', 'hot')}<div><b>Android may stop the server</b><p class="sub">Let it run without battery limits, so phones can reach it while the screen is off.</p></div>${btn('Allow', 'battery', 'go')}</div>`;
   const others = past.length ? part('Other sessions', card(past.map((x) => row(tile('today'), day(x.date), `${hm(x.start)} till ${hm(x.end)}${x.room ? ', ' + esc(x.room) : ''}`, `<span class="sub">${x.count} present</span><button class="btn sm" data-session="${x.id}">Open</button>`)).join(''))) : '';
-  if (!s) return h + `<div class="card empty">No session yet today. ${S.devices.length ? 'Start counting on any paired phone.' : 'Pair a phone first, under Phones.'}</div>` + others;
+  if (!s) return h + `<div class="card empty">No session yet today. ${S.devices.length ? 'Start counting on any paired phone.' : S.helper ? 'No phone is paired with the server yet.' : 'Pair a phone first, under Devices.'}</div>` + others;
   const at = {}; marks.forEach((m) => { if (m.present) at[m.person] = m; });
   const here = S.people.filter((p) => at[p.id]), ph = S.devices.filter((d) => d.counting === s.id);
   const name = (p) => { const m = at[p.id]; return `<div class="nm"><button data-mark="${p.id}" aria-pressed="${!!m}"><span class="who">${dot(m ? 'on' : '')}<span>${esc(p.name)}</span></span><span class="sub ${m ? '' : 'bad'}">${m ? m.manual ? 'By hand' : time(m.at) : 'Not seen'}</span></button>${tablet ? '' : photoBtn(p)}</div>`; };
@@ -58,12 +58,14 @@ views.people = () => {
   h += `<div class="split people"><div class="col"><div class="seg full">${tab('regular', 'Regular', by('regular').length)}${tab('new', 'New', by('new').length)}${tab('review', 'Review', S.reviews)}</div>`;
   if (picked.size) h += btn(`Move ${picked.size} to ${to}`, 'move', 'go', 'move');
   if (l.length) h += `<label class="all sub">Choose all<input type="checkbox" id="all" ${l.every((x) => picked.has(x.id)) ? 'checked' : ''}></label>`;
-  h += l.length ? card(l.map((x) => `<div class="${x.id === sel ? 'on' : ''}"><button data-sel="${x.id}" aria-pressed="${x.id === sel}">${face(x)}<span><b>${esc(x.name)}</b><span class="sub">Added ${when(x.createdAt)}</span></span></button><input type="checkbox" data-pick="${x.id}" aria-label="Choose ${esc(x.name)}" ${picked.has(x.id) ? 'checked' : ''}></div>`).join(''), 'plist')
+  h += l.length ? card(l.map((x) => `<div class="${x.id === sel ? 'on' : ''}"><button data-sel="${x.id}" aria-pressed="${x.id === sel}">${face(x)}<span><b>${esc(x.name)}</b><span class="sub">${editor(x.id) ? esc(editor(x.id)) + ' is editing' : 'Added ' + when(x.createdAt)}</span></span></button><input type="checkbox" data-pick="${x.id}" aria-label="Choose ${esc(x.name)}" ${picked.has(x.id) ? 'checked' : ''}></div>`).join(''), 'plist')
     : `<div class="card empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Choose Add from a photo to name everyone in a photo of the room, or start counting on a paired phone.'}</div>`;
   h += `<p class="sub" style="padding:0 6px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them to Regular.' : 'On page 1 of the sheet.'}</p></div>`;
-  if (p) h += card(`<div style="display:flex;gap:22px;align-items:center"><div class="pic ${unknown(p) && !p.hasPhoto ? 'hot' : ''}" id="dpic">${p.hasPhoto ? `<img id="dphoto" alt="Photo of ${esc(p.name)}">` : unknown(p) ? '?' : esc(face(p).replace(/<[^>]*>/g, ''))}</div><div class="col" style="gap:12px;align-items:flex-start"><div><div class="title">${esc(p.name)}</div><p class="sub">First seen ${when(p.createdAt)}${p.createdBy ? '<br>by ' + esc(p.createdBy) : ''}</p></div><button class="btn sm" data-one="${p.id}">${pic('move')}Move to ${to}</button></div></div>${unknown(p) ? `<button class="btn" style="width:100%;margin-top:20px" data-merge="${p.id}">Already registered? Pick from photos</button>` : ''}
-  <form id="details"><div class="who2"><label class="f">Name<input class="in" name="n" maxlength="80" required autocomplete="off" value="${unknown(p) ? '' : esc(p.name)}" placeholder="${unknown(p) ? 'Who is this?' : ''}"></label><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender, a guess from the photo<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label></div>
-  <p class="sub" style="margin-top:16px">Type a name that already exists to join the two.</p><div style="display:flex;justify-content:space-between;margin-top:22px"><button type="button" class="btn warn" data-do="drop">Remove</button><button class="btn go">${pic('check')}Save</button></div></form>`, 'pad');
+  const by_ = p && editor(p.id), lock = by_ ? 'disabled' : '';
+  if (p) h += card(`<div style="display:flex;gap:22px;align-items:center"><div class="pic ${unknown(p) && !p.hasPhoto ? 'hot' : ''}" id="dpic">${p.hasPhoto ? `<img id="dphoto" alt="Photo of ${esc(p.name)}">` : unknown(p) ? '?' : esc(face(p).replace(/<[^>]*>/g, ''))}</div><div class="col" style="gap:12px;align-items:flex-start"><div><div class="title">${esc(p.name)}</div><p class="sub">First seen ${when(p.createdAt)}${p.createdBy ? '<br>by ' + esc(p.createdBy) : ''}</p></div><button class="btn sm" data-one="${p.id}" ${lock}>${pic('move')}Move to ${to}</button></div></div>${unknown(p) ? `<button class="btn" style="width:100%;margin-top:20px" data-merge="${p.id}" ${lock}>Already registered? Pick from photos</button>` : ''}
+${by_ ? `<div class="held"><span>${dot('on')} <b>${esc(by_)}</b> is editing this person.</span>${S.helper ? '' : `<button class="btn sm" data-take="${p.id}">Take over</button>`}</div>` : ''}
+  <form id="details" data-was="${esc(JSON.stringify(seen(p)))}"><fieldset ${lock}><div class="who2"><label class="f">Name<input class="in" name="n" maxlength="80" required autocomplete="off" value="${unknown(p) ? '' : esc(p.name)}" placeholder="${unknown(p) ? 'Who is this?' : ''}"></label><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender, a guess from the photo<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label></div>
+  <p class="sub" style="margin-top:16px">Type a name that already exists to join the two.</p><div style="display:flex;justify-content:space-between;margin-top:22px"><button type="button" class="btn warn" data-do="drop">Remove</button><button class="btn go">${pic('check')}Save</button></div></fieldset></form>`, 'pad');
   return h + '</div>';
 };
 acts.drop = () => { const p = person(sel); if (p) { dirty = false; removePerson(p); } };
@@ -71,7 +73,7 @@ document.addEventListener('input', (e) => { if (e.target.closest('#details')) di
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'details') return;
   e.preventDefault(); const f = e.target; dirty = false; if (document.activeElement) document.activeElement.blur();
-  saveDetails(sel, f.n.value, f.b.value, f.g.value);
+  saveDetails(sel, f.n.value, f.b.value, f.g.value, JSON.parse(f.dataset.was));
 });
 /** Runs fn, after asking when typed details would be lost. */
 function leave(fn) {
@@ -103,7 +105,7 @@ views.moments = () => {
     h += `<div class="two">${list('Missing lately', m.away.map((x) => line(x.id, 'Last here ' + day(x.last), n(x.missed, 'day') + ' missed')), 'Nobody who usually comes has been missing. It takes about two weeks of counting to learn who usually comes.')}${list('Birthdays this week', m.birthdays.map((x) => line(x.id, 'Turns ' + x.age, x.date === today() ? 'Today' : day(x.date).replace(/ \d+$/, ''))), 'No birthdays in the next seven days.')}</div>`;
     h += part('Longest runs', top.length ? card(top.map((x) => `<div>${face(person(x.id))}<div><div class="d">${x.days}</div><p class="sub">in a row</p></div><b style="font-weight:600;overflow-wrap:anywhere">${esc(person(x.id).name)}</b></div>`).join(''), 'runs') : '<div class="card empty">Runs of five days or more show up here.</div>');
   }
-  return h + card(`<label class="row">${tile('moments', 'hot')}<div><b>Notice moments</b><p class="sub">Birthdays, welcome back, runs and who is missing, here and on the paired phones. Worked out on this ${machine} only.</p></div><input type="checkbox" class="sw" role="switch" id="noticeon" ${m.on ? 'checked' : ''}></label>`);
+  return S.helper ? h + (m.on ? '' : '<div class="card empty">Moments are switched off on the server.</div>') : h + card(`<label class="row">${tile('moments', 'hot')}<div><b>Notice moments</b><p class="sub">Birthdays, welcome back, runs and who is missing, here and on the paired phones. Worked out on this ${machine} only.</p></div><input type="checkbox" class="sw" role="switch" id="noticeon" ${m.on ? 'checked' : ''}></label>`);
 };
 
 views.phones = () => {
@@ -111,14 +113,34 @@ views.phones = () => {
   const note = (t, title, sub) => `<div class="note">${t}<div><b style="font-weight:600;font-size:16px">${title}</b><p class="sub">${sub}</p></div></div>`;
   const pair = !pairing ? card(`${tile('phones', 'xl')}<div style="text-align:center"><div class="title" style="font-size:21px;line-height:28px">Pair a phone</div><p class="sub" style="margin-top:4px">Shows a code to scan with Attendance Time on the phone.</p></div>${btn('Show the code', 'pair', 'go', 'plus')}`, 'pad col ctr')
     : card(`<div class="title" style="font-size:21px;line-height:28px">Pair a phone</div><p class="sub">Open Attendance Time on the phone and scan this code.</p><img class="qr" src="${pairing.qr}" alt="Pairing code"><div class="code">${pairing.code}</div><p class="sub" id="left" style="text-align:center;margin-top:4px;min-height:19px"></p><p class="sub" style="text-align:center;margin:10px 0 16px">${pairing.ips.length ? 'Typing it in? Use address ' + pairing.ips.map(esc).join(' or ') : `<span class="bad">This ${machine} is not on a network. Connect it, then make a new code.</span>`}</p><button class="btn" style="width:100%" data-do="unpairing">Close</button>`, 'pad');
-  return `<div class="head"><h1>Phones</h1></div><div class="split phones"><div class="col">${list}${note(tile('net'), `Phones find this ${machine} by themselves`, `They only need the same ${tablet ? 'Wi-Fi' : 'network'}. If the ${machine} gets a new address, they look for it again.`)}${tablet ? note(tile('again', 'hot'), 'Phones paired with the PC before?', 'Pair each one with this tablet once. On the phone, open Server and unpair the PC first. A phone sends its counts to one server at a time.') : `<div class="note">${tile('shield', 'hot')}<div><b style="font-weight:600;font-size:16px">Phones cannot connect?</b><p class="sub">Let this program through Windows Firewall on private networks. Windows will ask you to confirm.</p></div>${btn('Allow', 'firewall', '')}</div>`}</div>${pair}</div>`;
+  const seenNow = (h) => h.online ? 'Editing from a ' + h.kind : h.kind + ', last seen ' + when(h.lastSeen);
+  const helpers = S.helpers.length ? card(S.helpers.map((h) => row(tile(h.kind === 'tablet' ? 'tablet' : 'pc'), esc(h.name), seenNow(h), `<span class="st ${h.online ? 'ok' : 'sub'}">${dot(h.online ? 'on' : '')}${h.online ? 'On' : 'Away'}</span><button class="btn sm" data-unhelp="${h.id}">Remove</button>`)).join('')) : '<div class="card empty">No helpers yet.</div>';
+  const add = !helping ? card(`${tile('people', 'xl')}<div style="text-align:center"><div class="title" style="font-size:21px;line-height:28px">Add a helper</div><p class="sub" style="margin-top:4px">Another PC or tablet that manages the list with you.</p></div>${btn('Show the code', 'help', 'go', 'plus')}`, 'pad col ctr')
+    : card(`<div class="title" style="font-size:21px;line-height:28px">Add a helper</div><p class="sub">On the other PC or tablet, open Attendance Server and type this code.</p><div class="code">${helping.code}</div><p class="sub" id="hleft" style="text-align:center;margin-top:4px;min-height:19px"></p><p class="sub" style="text-align:center;margin:10px 0 16px">${helping.ips.length ? 'If it does not find this ' + machine + ', type ' + helping.ips.map(esc).join(' or ') : `<span class="bad">This ${machine} is not on a network.</span>`}</p><button class="btn" style="width:100%" data-do="unhelping">Close</button>`, 'pad');
+  return `<div class="head"><h1>Devices</h1></div><div class="split phones"><div class="col">${part('Phones that count', list)}${part('Helpers on a PC or tablet', helpers)}${note(tile('shield', 'hot'), 'Helpers see names and face photos', `Nothing of that is saved on their device. Backups, settings and pairing stay on this ${machine}.`)}${note(tile('net'), `Phones find this ${machine} by themselves`, `They only need the same ${tablet ? 'Wi-Fi' : 'network'}. If the ${machine} gets a new address, they look for it again.`)}${tablet ? note(tile('again', 'hot'), 'Phones paired with the PC before?', 'Pair each one with this tablet once. On the phone, open Server and unpair the PC first. A phone sends its counts to one server at a time.') : `<div class="note">${tile('shield', 'hot')}<div><b style="font-weight:600;font-size:16px">Phones cannot connect?</b><p class="sub">Let this program through Windows Firewall on private networks. Windows will ask you to confirm.</p></div>${btn('Allow', 'firewall', '')}</div>`}</div><div class="col">${pair}${add}</div></div>`;
 };
+acts.help = async () => {
+  if (pairing) acts.unpairing();
+  let p; try { p = await api('/a/helper/pair', {}); } catch (e) { return toast(e.message); }
+  helping = { ...p, had: S.helpers.map((h) => h.id) }; draw(true);
+};
+acts.unhelping = () => { if (helping) { helping = null; api('/a/helper/cancel', {}).catch(() => {}); } draw(true); };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'), x = b && b.dataset.unhelp && S.helpers.find((h) => h.id === b.dataset.unhelp); if (!x) return;
+  ask('Remove ' + esc(x.name) + '?', 'That device can no longer see or change the list.', 'Remove', () => run(() => api('/a/helper/remove', { id: x.id }), 'Removed'), true);
+});
 acts.pair = async () => {
+  if (helping) acts.unhelping();
   let p; try { p = await api('/a/pair', {}); } catch (e) { return toast(e.message); }
   pairing = { ...p, had: S.devices.map((d) => d.id) }; draw(true);
 };
 acts.unpairing = () => { if (pairing) { pairing = null; api('/a/pair/cancel', {}).catch(() => {}); } draw(true); };
 function countdown() {
+  if (helping) {
+    if (S.helpers.some((h) => !helping.had.includes(h.id))) { acts.unhelping(); return toast('Helper added'); }
+    const e = $('#hleft'), left = Math.max(0, Math.round((helping.until - Date.now()) / 1000));
+    if (e) e.textContent = left ? `Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'This code has expired. Close and make a new one.';
+  }
   if (!pairing) return;
   if (S.devices.some((d) => !pairing.had.includes(d.id))) { acts.unpairing(); return toast('Phone paired'); }
   const e = $('#left'), left = Math.max(0, Math.round((pairing.until - Date.now()) / 1000));
@@ -170,16 +192,17 @@ document.addEventListener('change', (e) => {
   else if (t.dataset.app === 'debug') settings({ debug: t.checked }, t.checked ? 'Debug logging is on' : 'Debug logging is off');
   else if (t.dataset.app === 'autostart') settings({ autostart: t.checked }, t.checked ? 'Starts with Windows' : 'Does not start with Windows');
 });
-function go(v) { if (pairing && v !== 'phones') acts.unpairing(); view = v; shown = ''; counts = null; dirty = false; $('#main').scrollTop = 0; load(true); if (mine()) loadX(true); }
+function go(v) { if (pairing && v !== 'phones') acts.unpairing(); if (helping && v !== 'phones') acts.unhelping(); view = v; shown = ''; counts = null; dirty = false; $('#main').scrollTop = 0; load(true); if (mine()) loadX(true); }
 // Comes before the handler in app.js, which would leave the page at once.
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, stop = () => { e.stopImmediatePropagation(); };
-  if (d.menu) { stop(); dialog(`<h3>More</h3><div class="menu">${tabs.filter(([k]) => !main4.includes(k)).map(([k, t]) => `<button data-go="${k}">${pic(k)}${t}</button>`).join('')}</div>`); }
+  if (d.menu) { stop(); dialog(`<h3>More</h3><div class="menu">${open().filter(([k]) => !main4().includes(k)).map(([k, t]) => `<button data-go="${k}">${pic(k)}${t}</button>`).join('')}</div>${S.helper ? `<p class="sub">Connected to ${esc(S.name)}. You are ${esc(S.helper)}.</p><div class="end"><button type="button" class="btn" data-do="disconnect">Disconnect</button></div>` : ''}`); }
   else if (d.go) { stop(); if (b.closest('dialog')) { e.preventDefault(); $('#dlg').close(); } leave(() => go(d.go)); }
   else if (d.sel) { stop(); leave(() => { sel = d.sel; draw(true); }); }
   else if (d.page && dirty) { stop(); leave(() => { page = d.page; picked.clear(); page === 'review' ? load(true) : draw(true); }); }
   else if (d.merge) { stop(); leave(() => same(d.merge)); }
   else if (d.do === 'group' && dirty) { stop(); leave(acts.group); }
+  else if (d.take) { stop(); api('/a/lock', { ids: [d.take], take: true }).then(async () => { holding = [d.take]; heldAt = Date.now(); await load(true); const f = $('#details'); if (f) f.elements.n.focus(); }).catch((x) => toast(x.message)); }
   else if (d.sheet) { stop(); sheetPage = d.sheet; draw(true); }
   else if (d.month) setTimeout(getSheet);
 }, true);

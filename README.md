@@ -4,7 +4,7 @@
 
 # Attendance Time
 
-Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A server on the same network, a Windows PC or an Android tablet, keeps the shared list, so nobody is counted twice.
+Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A server on the same network, a Windows PC or an Android tablet, keeps the shared list, so nobody is counted twice. Other PCs and tablets can connect to it, so several people can manage the entries at the same time.
 
 | Part | What it is |
 | --- | --- |
@@ -23,9 +23,9 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceServer-Setup-1.5.1.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceServer-Setup-1.6.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
-3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
+3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
 
 Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person**, **Server** and **Export to Excel** are there too.
@@ -52,9 +52,9 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing.
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTablet-1.5.1.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTablet-1.6.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
-3. **Pair** each phone under **Phones**, **Show the code**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
+3. **Pair** each phone under **Devices**, **Pair a phone**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
 Good to know:
 
@@ -66,6 +66,19 @@ Good to know:
 **Moving from the PC:** on the PC choose **Maintenance**, **Back up now**, then **Open folder**, and copy the newest `.attbak` file to the tablet. Note the **Recovery code**. On the tablet choose **Maintenance**, **Choose backup**, and type the code. Then unpair each phone under **Server** and pair it with the tablet. Counts not sent yet are lost when a phone is unpaired, so let phones send them to the PC first.
 
 Use one server at a time. A PC and a tablet do not share their lists with each other.
+
+## Several people at once
+
+One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. They run the same program or app.
+
+1. **On the server:** open **Devices**, and under **Add a helper** choose **Show the code**.
+2. **On the other PC or tablet:** install Attendance Server and open it. A device with nothing on it yet asks to **Connect to a server**. Type your name and the code. If the server is not found, type its address too.
+
+A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and saving the Excel file to their own device. Changes show on every screen within a few seconds. **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
+
+**One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
+
+A device that already keeps its own list stays a server. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
 
 ## How counting works
 
@@ -152,6 +165,7 @@ Data is kept in `%LOCALAPPDATA%\Attendance Server`. On a tablet it is in the app
 ## Privacy and security
 
 - Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing goes to the internet.
+- Helpers see names and face photos on their screen. Their device keeps only its pairing key, and the connection is encrypted and tied to the server it paired with. Removing a helper on the server ends their access.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.
 - Backups are encrypted. The recovery code is kept in the data folder of the PC, so this protects copies that leave the PC, such as on a USB drive.
@@ -209,7 +223,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "Attenda
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceServer-Setup-1.5.1.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.1 installer/setup.nsi`.
+It writes `AttendanceServer-Setup-1.6.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.1 installer/setup.nsi`.
 
 Tests:
 

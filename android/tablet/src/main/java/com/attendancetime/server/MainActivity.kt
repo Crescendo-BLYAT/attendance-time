@@ -117,6 +117,7 @@ class MainActivity : Activity() {
         val on = prefs.getBoolean("run", true)
         title.text = when { shut -> "Locked"; !on -> "The server is stopped"; broken -> "The pages cannot be shown"; Status.problem != null -> "The server has a problem"; else -> "Starting the server" }
         words.text = when {
+            shut && Status.helper -> "Unlock to see names and photos."
             shut -> if (on) "The server keeps running. Unlock to see names and photos." else "Unlock to start the server."
             !on -> "Phones keep what they count and send it once the server runs again."
             broken -> "The server keeps running. Update Android System WebView in the Play Store, then try again."
