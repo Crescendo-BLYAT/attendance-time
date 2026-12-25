@@ -4,12 +4,13 @@
 
 # Attendance Time
 
-Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A Windows PC on the same network keeps the shared list, so nobody is counted twice.
+Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A server on the same network, a Windows PC or an Android tablet, keeps the shared list, so nobody is counted twice.
 
 | Part | What it is |
 | --- | --- |
 | `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
 | `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite, light and dark) |
+| `android/tablet/` | Attendance Server for Android tablets (Android 10 and up, light and dark). The program from `server/` inside an app |
 | Apple version | An iPhone app is planned. It is not available yet |
 
 ## What it looks like
@@ -36,6 +37,25 @@ Going back on the home page asks for a second time before the app closes. The sa
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
 Closing the PC window leaves the server running in the tray. Use **Quit** in the tray menu to stop it.
+
+## A tablet as the server
+
+A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages, laid out for a large touch screen. The month's sheet can be read on the screen too.
+
+1. **Install** `AttendanceTablet-1.4.0.apk` on the tablet and open **Attendance Server**.
+2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
+3. **Pair** each phone under **Phones**, **Show the code**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
+
+Good to know:
+
+- Keep the tablet plugged in. The server goes on with the screen off or another app open, and a small notification shows that it runs. **Settings**, **Stop** ends it.
+- After a restart the server starts by itself once the tablet has been unlocked. Some makers, Samsung among them, also have their own list of apps that are put to sleep. Leave Attendance Server off that list.
+- If the tablet has a PIN or fingerprint, the app asks for it before it shows names and photos. The server runs while the app is locked.
+- **Save as Excel** puts the file in Downloads and offers to share it. The second backup folder can be a USB drive or memory card.
+
+**Moving from the PC:** on the PC choose **Maintenance**, **Back up now**, then **Open folder**, and copy the newest `.attbak` file to the tablet. Note the **Recovery code**. On the tablet choose **Maintenance**, **Choose backup**, and type the code. Then unpair each phone under **Server** and pair it with the tablet. Counts not sent yet are lost when a phone is unpaired, so let phones send them to the PC first.
+
+Use one server at a time. A PC and a tablet do not share their lists with each other.
 
 ## How counting works
 
@@ -92,14 +112,15 @@ In **Maintenance** on the PC:
 - **Second folder** copies every backup to a USB drive or a shared folder. If the drive is not there, copying catches up when it is back.
 - **Recovery code** opens your backups on another PC. Write it down and keep it apart from the PC and the drive. Without it, a backup cannot be opened when this PC is gone. To move to a new PC, set the same second folder there and choose **Restore**.
 
-Data is kept in `%LOCALAPPDATA%\Attendance Server`.
+Data is kept in `%LOCALAPPDATA%\Attendance Server`. On a tablet it is in the app's own storage and goes when the app is uninstalled, so set a second folder.
 
 ## Privacy and security
 
-- Photos and face data stay on your PC and the paired phones. Nothing goes to the internet.
+- Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing goes to the internet.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.
 - Backups are encrypted. The recovery code is kept in the data folder of the PC, so this protects copies that leave the PC, such as on a USB drive.
+- On a tablet, other apps cannot read the data. Set a screen lock, which Android also uses to encrypt the storage.
 - The database on the PC is **not** encrypted. Use a password on the Windows account, and BitLocker if you can.
 - Debug logging is off unless you switch it on, in **Settings** on the PC or under **Server** on the phone. Turning it off deletes the log.
 - Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
@@ -115,6 +136,15 @@ cd android
 ```
 
 For a signed release, add `android/signing.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run `:app:assembleRelease`.
+
+Tablet server (also needs Go and the Android NDK; `ANDROID_NDK_HOME`, or one installed in the SDK):
+
+```sh
+cd android
+./gradlew :tablet:assembleDebug
+```
+
+It has the version number and signing key of the phone app. Add `-Pabis=x86_64` to run it in an emulator.
 
 Windows server (Go 1.24 or newer, from any system):
 
@@ -145,7 +175,7 @@ GitHub builds and publishes releases by itself when a version tag is pushed.
 git tag v1.0.2 && git push origin v1.0.2
 ```
 
-The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
+The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
 
 To try a build without publishing, open **Actions**, then **Release**, then **Run workflow**.
 
@@ -159,6 +189,6 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
 
-Both apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
+All apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 
 The code is under the [Apache 2.0 license](LICENSE).

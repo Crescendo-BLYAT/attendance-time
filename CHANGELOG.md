@@ -4,6 +4,18 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-25
+
+Phones and the PC work as before and stay paired.
+
+### Tablet server
+
+- New: **Attendance Server for Android tablets**. A tablet can now be the server in place of the PC, with the same pages laid out for a large touch screen, light and dark, flat or upright.
+- It goes on with the screen off and starts again with the tablet.
+- The month's sheet can be read on the screen, saved as Excel and shared.
+- A backup from the PC brings everyone and their attendance over.
+- The app can be locked with the tablet's fingerprint or PIN.
+
 ## 1.3.0 - 2026-12-25
 
 Update the PC first, then the phones. Phones stay paired.

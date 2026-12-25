@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v1.0.1 builds both apps and publishes them as a GitHub Release.
+# Pushing a tag such as v1.0.1 builds all apps and publishes them as a GitHub Release.
 # "Run workflow" on the Actions page does the same build without publishing anything.
 on:
   push:
@@ -52,6 +52,10 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - name: Test
         run: ./gradlew :app:testDebugUnitTest
       - name: Add the signing key
@@ -79,24 +83,26 @@ jobs:
             echo "keyPassword=$SIGNING_KEY_PASSWORD"
           } > signing.properties
       - name: Build
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease :tablet:assembleRelease
       - name: Remove the signing key
         if: always()
         run: rm -f release.jks signing.properties
       - name: Check the signature
         run: |
-          apk="AttendanceTime-$VERSION.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$apk"
+          mv app/build/outputs/apk/release/app-release.apk "AttendanceTime-$VERSION.apk"
+          mv tablet/build/outputs/apk/release/tablet-release.apk "AttendanceTablet-$VERSION.apk"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$apksigner" verify --print-certs "$apk" | tee certs.txt
-          if ! grep -q "SHA-256 digest: $CERT_SHA256" certs.txt; then
-            echo "::error::The APK was signed with a different key, so it would not install over the current app."
-            exit 1
-          fi
+          for apk in "AttendanceTime-$VERSION.apk" "AttendanceTablet-$VERSION.apk"; do
+            "$apksigner" verify --print-certs "$apk" | tee certs.txt
+            if ! grep -q "SHA-256 digest: $CERT_SHA256" certs.txt; then
+              echo "::error::$apk was signed with a different key, so it would not install over the current app."
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: android/AttendanceTime-*.apk
+          path: android/Attendance*.apk
           if-no-files-found: error
 
   windows:
@@ -149,9 +155,9 @@ jobs:
           scripts/release-notes.sh "$VERSION" > notes.md
           # The release already exists when the tag was made on the GitHub Releases page.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
+            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
             gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "Attendance Time $VERSION" --notes-file notes.md \
-              "files/AttendanceTime-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
+              "files/AttendanceTime-$VERSION.apk" "files/AttendanceTablet-$VERSION.apk" "files/AttendanceServer-$VERSION.exe"
           fi
