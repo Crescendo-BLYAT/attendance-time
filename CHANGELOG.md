@@ -18,6 +18,7 @@ Update the PC first, then the phones. Phones stay paired.
 
 - New: **Roll call** page to start, follow and end a roll call, with the results of earlier ones.
 - New: **Moments** page with people who have been missing lately, birthdays of the week and the longest runs. One switch turns it off on the PC and the phones.
+- New icon for the taskbar, the window and the program file, drawn from the neon logo to stay clear at small sizes.
 
 ## 1.0.2 - 2026-12-25
 
