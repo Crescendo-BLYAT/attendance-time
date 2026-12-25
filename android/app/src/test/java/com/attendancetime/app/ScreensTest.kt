@@ -9,9 +9,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,11 +84,14 @@ class ScreensTest(private val dark: Boolean) {
 
     @Test fun home() {
         open("home"); shot("home")
-        ui.onNodeWithText("Date").performClick(); shot("home-date")
+        ui.onNode(hasContentDescription("Change the session")).performScrollTo().performClick(); shot("home-change")
+        ui.onNodeWithText("Date").performScrollTo().performClick(); shot("home-date")
         ui.onNodeWithText("Date").performClick()
-        ui.onNode(hasContentDescription("Start time", substring = true)).performClick(); shot("home-time")
+        ui.onNode(hasContentDescription("Start time", substring = true)).performScrollTo().performClick(); shot("home-time")
         ui.onNode(hasContentDescription("Start time", substring = true)).performClick()
         ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
+        ui.onNode(hasContentDescription("More options")).performClick()
+        check(ui.onAllNodesWithText("Server").fetchSemanticsNodes().size == 2) // the card heading and the menu
     }
 
     @Test fun people() {
@@ -99,6 +104,14 @@ class ScreensTest(private val dark: Boolean) {
     @Test fun result() { open("result"); shot("result") }
     @Test fun edit() { open("edit:u1"); Thread.sleep(300); shot("edit") }
     @Test fun export() { open("export"); shot("export") }
+    @Test fun sheet() {
+        val people = listOf("Aisha Rahman" to setOf(21, 22, 23, 24, 25), "Andi Pratama" to setOf(21, 22, 24), "Bartholomew Alexander Santos-Villanueva" to setOf(23), "Carlo Reyes" to emptySet(), "Dewi Lestari" to setOf(25), "Elena Cruz" to setOf(21, 25))
+        ui.setContent { AppTheme(dark) { Card { Preview(java.time.YearMonth.of(2026, 12), 28, people) } } }
+        shot("sheet")
+        ui.onNodeWithText("6 people", useUnmergedTree = true).assertExists()
+        ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(2) // the 21st and the 25th
+    }
+
     @Test fun server() { open("server"); shot("server") }
 
     @Test fun pair() { open("home", repo().apply { fill(AppState(loaded = true), emptyMap()) }); shot("pair") }

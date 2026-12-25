@@ -11,9 +11,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,17 +23,19 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -42,13 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -73,18 +77,18 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 
 // ---- moving between pages ----
 
@@ -101,7 +105,7 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     val nav = Nav(rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(start) })
     val page = nav.pages.last()
     BackHandler(nav.pages.size > 1) { nav.back() }
-    LightBars(page == "home" || page == "scan")
+    if (s.link == null || page != "home") LightBars(s.link != null && page == "scan")
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
     Box(Modifier.fillMaxSize().background(C.bg)) {
         when {
@@ -119,7 +123,7 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     }
 }
 
-/** White status bar icons over the dark logo and the camera. */
+/** White status bar icons over the dark logo and the camera. The home page asks for them itself as it scrolls. */
 @Composable
 private fun LightBars(always: Boolean) {
     val view = LocalView.current
@@ -146,109 +150,128 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var till by rememberSaveable { mutableIntStateOf(repo.hours.second) }
     var room by rememberSaveable { mutableStateOf(repo.room) }
     var open by rememberSaveable { mutableStateOf("") }
+    var change by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val day = LocalDate.parse(date)
+    val problem = when {
+        day != today -> if (day < today) "Date has passed" else "Not today"
+        minute >= till -> "End time has passed"
+        else -> null
+    }
+    // How far the logo has gone, from 0 to 1. Read while drawing, so scrolling does not rebuild the page.
+    val density = LocalDensity.current
+    val gone = { with(density) { (scroll.value / 270.dp.toPx()).coerceIn(0f, 1f) } }
+    val title = { ((gone() - 0.7f) / 0.3f).coerceIn(0f, 1f) }
+    val small by remember { derivedStateOf { gone() > 0.6f } }
+    LightBars(!small)
 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val hero = maxWidth * 1.13f
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Box(Modifier.fillMaxWidth().height(hero * 0.965f)) {
+            val width = maxWidth
+            // Tall status bars push the logo down so its name stays clear of them.
+            val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
+            val hero = width * 1.025f + drop
+            Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
+                Box(Modifier.fillMaxWidth().height(hero - 8.dp)) {
                     // The logo sinks and fades as the page scrolls up over it.
                     Box(Modifier.fillMaxWidth().requiredHeight(hero).align(Alignment.TopCenter).graphicsLayer {
-                        val p = (scroll.value / 270.dp.toPx()).coerceIn(0f, 1f)
+                        val p = gone()
                         alpha = 1 - p; translationY = min(scroll.value.toFloat(), 330.dp.toPx()) * 0.45f; scaleX = 1 - p * 0.08f; scaleY = scaleX
                         compositingStrategy = CompositingStrategy.Offscreen
                     }.drawWithContent {
                         drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.72f to Color.Black, 0.79f to Color.Black.copy(alpha = 0.8f), 0.88f to Color.Black.copy(alpha = 0.4f), 0.95f to Color.Black.copy(alpha = 0.12f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                    }.background(Color.Black)) {
-                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.fillMaxWidth().aspectRatio(1f).offset(y = 8.dp), contentScale = ContentScale.Crop)
+                        drawRect(Brush.verticalGradient(0f to Color.Black, 0.74f to Color.Black, 0.81f to Color.Black.copy(alpha = 0.85f), 0.9f to Color.Black.copy(alpha = 0.5f), 0.96f to Color.Black.copy(alpha = 0.15f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    }.clipToBounds().background(Color.Black)) {
+                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop - 8.dp).size(width * 1.092f), contentScale = ContentScale.Crop)
                     }
                 }
-                Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 132.dp).navigationBarsPadding(), Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
+                    T("Everyone in the room, counted once", Modifier.fillMaxWidth(), 14.sp, C.sub, align = TextAlign.Center)
+                    Pill(problem ?: if (busy) "Starting" else "Start counting", Modifier.fillMaxWidth(), enabled = problem == null && !busy, glyph = Glyph.Camera) {
+                        focus.clearFocus(); busy = true; repo.room = room.trim(); repo.hours = from to till
+                        scope.launch {
+                            try { repo.begin(date, from, till, room.trim()); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
+                        }
+                    }
                     Column {
-                        Head("Session")
+                        val flip = { focus.clearFocus(); open = ""; change = !change }
+                        Head("Session") { Chip(if (change) "Done" else "Change", if (change) Glyph.Check else Glyph.Edit, if (change) "Close the session details" else "Change the session", flip) }
                         Card {
-                            Item("Date", Modifier.clickable { focus.clearFocus(); open = if (open == "date") "" else "date" }) { T(day.long(), color = C.blue, weight = FontWeight.Medium) }
-                            if (open == "date") Month(day) { date = it.toString(); open = "" }
-                            Line()
-                            Item("Time") {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TimeChip(hm(from), "Start time", open == "from") { focus.clearFocus(); open = if (open == "from") "" else "from" }
-                                    T("till", size = 15.sp, color = C.sub)
-                                    TimeChip(hm(till), "End time", open == "till") { focus.clearFocus(); open = if (open == "till") "" else "till" }
+                            Feature(Glyph.Calendar, room.trim().ifEmpty { "No room name" }, day.long(), Modifier.clickable(onClick = flip), "${hm(from)} till ${hm(till)}") { Draw(if (change) Glyph.Down else Glyph.Next, 20.dp, C.sub, 2.1f) }
+                            if (change) {
+                                Line()
+                                Item("Date", Modifier.clickable { focus.clearFocus(); open = if (open == "date") "" else "date" }) { T(day.long(), color = C.blue, weight = FontWeight.SemiBold) }
+                                if (open == "date") Month(day) { date = it.toString(); open = "" }
+                                Line()
+                                Item("Time") {
+                                    Row(Modifier.offset(x = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TimeChip(hm(from), "Start time", open == "from") { focus.clearFocus(); open = if (open == "from") "" else "from" }
+                                        T("till", size = 14.sp, color = C.sub)
+                                        TimeChip(hm(till), "End time", open == "till") { focus.clearFocus(); open = if (open == "till") "" else "till" }
+                                    }
                                 }
-                            }
-                            if (open == "from") Wheels(from) { from = it.coerceAtMost(1425); if (till <= from) till = min(1439, from + 60) }
-                            if (open == "till") Wheels(till) { if (it > from) till = it }
-                            Line()
-                            Item("Room") {
-                                BasicTextField(room, { room = it.take(60) }, Modifier.width(200.dp).semantics { contentDescription = "Room" }, textStyle = TextStyle(color = C.blue, fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(C.blue), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                                if (open == "from") Wheels(from) { from = it.coerceAtMost(1425); if (till <= from) till = min(1439, from + 60) }
+                                if (open == "till") Wheels(till) { if (it > from) till = it }
+                                Line()
+                                Field("Room", room, "No name", KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)) { room = it.take(60) }
                             }
                         }
                     }
                     Column {
+                        val u = s.people.count { it.unknown }
+                        Head("People")
+                        Card { Feature(Glyph.People, if (s.people.isEmpty()) "Nobody yet" else "${s.people.size - u} registered", if (s.people.isEmpty()) "New faces are added as you count" else if (u > 0) "$u unknown, waiting for a name" else "Everyone has a name", Modifier.clickable { nav.go("people") }, dot = if (s.people.isEmpty()) null else if (u > 0) Orange else Green) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) } }
+                        Dashed("Add a person", Modifier.padding(top = 12.dp)) { nav.go("add") }
+                    }
+                    Column {
                         Head("Counting")
                         Card {
-                            Toggle("Stop at end time", "Closes the count at ${hm(till)}", stop) { stop = it; repo.stopAtEnd = it }
+                            Toggle(Glyph.Clock, "Stop at end time", "Closes the count at ${hm(till)}", stop) { stop = it; repo.stopAtEnd = it }
                             Line()
-                            Toggle("Sound when counted", "Short beep for each new person", sound) { sound = it; repo.sound = it }
+                            Toggle(Glyph.Sound, "Sound when counted", "Beep for each new person", sound) { sound = it; repo.sound = it }
                         }
                     }
                     Column {
                         Head("Server")
                         Card {
-                            Item(s.link?.server ?: "", Modifier.clickable { nav.go("server") }, if (s.waiting > 0) "${s.waiting} waiting to be sent" else "${s.phones} ${if (s.phones == 1) "phone" else "phones"} paired", 72.dp) {
-                                T(if (s.online) "Connected" else "Not connected", size = 15.sp, color = if (s.online) C.good else C.bad, weight = FontWeight.Medium)
-                            }
+                            val paired = if (s.waiting > 0) "${s.waiting} waiting to be sent" else "${s.phones} ${if (s.phones == 1) "phone" else "phones"} paired"
+                            Feature(Glyph.Computer, s.link?.server ?: "", "${if (s.online) "Connected" else "Not connected"} \u00B7 $paired", Modifier.clickable { nav.go("server") }, s.link?.host, if (s.online) Green else Orange) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
                         }
                     }
                     Column {
                         Head("Records")
                         Card {
-                            val u = s.people.count { it.unknown }
-                            Item("People", Modifier.clickable { nav.go("people") }, "${s.people.size} registered" + if (u > 0) ", $u unknown" else "", 72.dp)
-                            Line()
-                            Item("Export to Excel", Modifier.clickable { nav.go("export") }, "One file per month", 72.dp)
-                        }
-                    }
-                    if (s.sessions.isNotEmpty()) Column {
-                        Head("Past sessions")
-                        Card {
                             s.sessions.take(8).forEach { x ->
-                                Item(LocalDate.parse(x.date).long(), Modifier.clickable { repo.show(x); nav.go("result") }, "${hm(x.start)} till ${hm(x.end)}", 60.dp) { T("${x.count} present", size = 15.sp, color = C.sub) }
+                                Item(LocalDate.parse(x.date).long(), Modifier.clickable { repo.show(x); nav.go("result") }, "${hm(x.start)} till ${hm(x.end)}") { T("${x.count} present", size = 14.sp, color = C.sub) }
+                                Line()
                             }
+                            LinkRow("Export to Excel") { nav.go("export") }
                         }
                     }
+                    val context = LocalContext.current
+                    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
+                    T("Made by Crescendo" + if (version != null) " \u00B7 v$version" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
                 }
             }
         }
-        // Collapsed title
-        val p by remember { derivedStateOf { scroll.value } }
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val f = with(density) { (p / 270.dp.toPx()).coerceIn(0f, 1f) }
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0.7f to C.bg.copy(alpha = f), 1f to C.bg.copy(alpha = 0f)))) {
+        // The logo becomes this small title.
+        val bg = C.bg; val line = C.line
+        Column(Modifier.fillMaxWidth().drawBehind { drawRect(bg, alpha = title()); if (title() > 0.9f) drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("Attendance Time", Modifier.weight(1f).alpha(((f - 0.7f) / 0.3f).coerceIn(0f, 1f)).semantics { heading() }, 21.sp, weight = FontWeight.SemiBold)
-                Round(Glyph.Plus, "Add a person") { nav.go("add") }
-            }
-        }
-        val problem = when {
-            day != today -> if (day < today) "Date has passed" else "Not today"
-            minute >= till -> "End time has passed"
-            else -> null
-        }
-        Floating {
-            Pill(problem ?: if (busy) "Starting" else "Start counting", Modifier.weight(1f), enabled = problem == null && !busy) {
-                focus.clearFocus(); busy = true; repo.room = room.trim(); repo.hours = from to till
-                scope.launch {
-                    try { repo.begin(date, from, till, room.trim()); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 3.dp, bottom = 4.dp)) {
+                Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = title() }.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+                    T("Attendance", size = 20.sp, weight = FontWeight.Bold); Cup(); T("Time", size = 20.sp, weight = FontWeight.Bold)
+                }
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    Small(Glyph.More, "More options", if (small) C.text else Color.White, size = 24.dp) { menu = true }
+                    DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(22.dp), containerColor = C.card, border = BorderStroke(1.dp, C.edge)) {
+                        listOf("Add a person" to "add", "Export to Excel" to "export", "Server" to "server").forEach { (t, page) -> DropdownMenuItem({ T(t, Modifier.padding(horizontal = 6.dp)) }, { menu = false; nav.go(page) }) }
+                    }
                 }
             }
         }
@@ -258,16 +281,16 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
 
 @Composable
 private fun TimeChip(text: String, label: String, on: Boolean, click: () -> Unit) =
-    Box(Modifier.height(44.dp).clip(CircleShape).background(if (on) C.soft else Color.Transparent).clickable(onClick = click).semantics { contentDescription = "$label $text" }.padding(horizontal = 10.dp), Alignment.Center) { T(text, color = C.blue, weight = FontWeight.Medium) }
+    Box(Modifier.height(44.dp).clip(CircleShape).background(if (on) C.soft else Color.Transparent).clickable(onClick = click).semantics { contentDescription = "$label $text" }.padding(horizontal = 10.dp), Alignment.Center) { T(text, color = C.blue, weight = FontWeight.SemiBold) }
 
 @Composable
 private fun Month(day: LocalDate, pick: (LocalDate) -> Unit) {
     var m by remember { mutableStateOf(YearMonth.from(day)) }
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Step("Previous", "Previous month") { m = m.minusMonths(1) }
+            Small(Glyph.Back, "Previous month") { m = m.minusMonths(1) }
             T(m.title(), size = 16.sp, weight = FontWeight.SemiBold)
-            Step("Next", "Next month") { m = m.plusMonths(1) }
+            Small(Glyph.Next, "Next month") { m = m.plusMonths(1) }
         }
         Row { "SMTWTFS".forEach { T(it.toString(), Modifier.weight(1f), 13.sp, C.sub, align = TextAlign.Center) } }
         val lead = m.atDay(1).dayOfWeek.value % 7
@@ -277,16 +300,13 @@ private fun Month(day: LocalDate, pick: (LocalDate) -> Unit) {
                 Box(Modifier.weight(1f).height(44.dp), Alignment.Center) {
                     if (d in 1..m.lengthOfMonth()) {
                         val on = m.atDay(d) == day
-                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) C.button else Color.Transparent).clickable { pick(m.atDay(d)) }, Alignment.Center) { T("$d", size = 16.sp, color = if (on) Color.White else C.text, weight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) Blue else Color.Transparent).clickable { pick(m.atDay(d)) }, Alignment.Center) { T("$d", size = 16.sp, color = if (on) Color.White else C.text, weight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun Step(text: String, label: String, click: () -> Unit) = Box(Modifier.height(44.dp).clip(CircleShape).clickable(onClick = click).semantics { contentDescription = label }.padding(horizontal = 12.dp), Alignment.Center) { T(text, size = 15.sp, color = C.blue, weight = FontWeight.Medium) }
 
 @Composable
 private fun Wheels(v: Int, set: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.Center, Alignment.CenterVertically) {
@@ -332,8 +352,8 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 12.dp).padding(top = 76.dp, bottom = 130.dp)) {
-            Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF3B424D))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop, bottom = 130.dp)) {
+            Box(Modifier.fillMaxWidth().height(290.dp).clip(CardShape).background(Color(0xFF20262F))) {
                 CameraBox(Modifier.fillMaxSize()) { f ->
                     if (!busy) readQr(f)?.takeIf { it != last }?.let { t -> last = t; val p = PairCode.read(t); if (p == null) error = "That is not a pairing code from Attendance Server." else scope.launch { pair { p } } }
                 }
@@ -344,11 +364,11 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
                         val x = cx * w; val y = cy * w; val dx = 1 - 2 * cx; val dy = 1 - 2 * cy
                         p.moveTo(x, y + dy * (r + l)); p.lineTo(x, y + dy * r); p.quadraticTo(x, y, x + dx * r, y); p.lineTo(x + dx * (r + l), y)
                     }
-                    drawPath(p, Color.White, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(p, Cyan, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
                 }
             }
-            T("Scan the code on the PC", Modifier.fillMaxWidth().padding(top = 20.dp), 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
-            T(error ?: "Open Attendance Server and choose Pair a phone. Both must be on the same Wi-Fi.", Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp), 15.sp, if (error != null) C.bad else C.sub, align = TextAlign.Center)
+            T("Scan the code on the PC", Modifier.fillMaxWidth().padding(top = 18.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(error ?: "Open Attendance Server and choose Pair a phone. Both must be on the same Wi-Fi.", Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp), 14.sp, if (error != null) C.bad else C.sub, align = TextAlign.Center)
             Head("Or type the code")
             Card {
                 Field("Pairing code", code, "ABCD-2345", KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)) { code = it.take(9) }
@@ -357,9 +377,9 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
                 Field("Name for this phone", name) { name = it.take(40) }
             }
         }
-        if (done != null) TitleBar("Pair with server", done) else Box(Modifier.fillMaxWidth().background(C.bg).statusBarsPadding().padding(start = 28.dp, top = 8.dp, bottom = 12.dp)) { T("Pair with server", Modifier.padding(vertical = 8.dp).semantics { heading() }, 21.sp, weight = FontWeight.SemiBold) }
+        TitleBar("Pair with server", done)
         Floating {
-            Pill(if (busy) "Pairing" else "Pair", Modifier.weight(1f), enabled = !busy && Api.cleanCode(code).length == 8) {
+            Pill(if (busy) "Pairing" else "Pair", Modifier.weight(1f), enabled = !busy && Api.cleanCode(code).length == 8, glyph = Glyph.Link) {
                 pair {
                     val at = if (address.isNotBlank()) address.substringBefore(':') to (address.substringAfter(':', "").toIntOrNull() ?: 8787) else runInterruptible(Dispatchers.IO) { Api.find("*") }
                     at?.let { PairCode(listOf(it.first), it.second, null, Api.cleanCode(code)) }
@@ -374,12 +394,12 @@ fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
     var ask by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.statusBarsPadding().padding(top = 76.dp, start = 12.dp, end = 12.dp)) {
+        Column(Modifier.statusBarsPadding().padding(top = PageTop, start = 18.dp, end = 18.dp), Arrangement.spacedBy(12.dp)) {
+            Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange) }
             Card {
-                Item("Server") { T(s.link?.server ?: "", size = 15.sp, color = C.sub) }; Line()
                 Item("Address") { T(s.link?.host ?: "", size = 15.sp, color = C.sub) }; Line()
                 Item("This phone") { T(s.link?.phone ?: "", size = 15.sp, color = C.sub) }; Line()
-                Item("Status") { T(if (s.online) "Connected" else "Not connected", size = 15.sp, color = if (s.online) C.good else C.bad) }
+                Item("Phones paired") { T("${s.phones}", size = 15.sp, color = C.sub) }
             }
         }
         TitleBar("Server", nav::back)
@@ -443,10 +463,10 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 val w = max(face.w, face.h) * k * 1.12f
                 val x = (face.x + face.w / 2) * k + ox - w / 2
                 val y = (face.y + face.h / 2) * k + oy - w / 2
-                val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (p.unknown) Color(0xFFFFC46B) else Color.White
+                val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (p.unknown) Color(0xFFFFB347) else Cyan
                 drawRoundRect(c, Offset(x, y), Size(w, w), CornerRadius(min(w / 4, 16.dp.toPx())), Stroke(2.5.dp.toPx(), pathEffect = if (p?.unknown == true) PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())) else null))
                 if (p != null) {
-                    val t = pen.measure(if (p.unknown) p.name else p.name.substringBefore(' '), TextStyle(Color(0xFF17171A), 13.sp, FontWeight.SemiBold), maxLines = 1)
+                    val t = pen.measure(if (p.unknown) p.name else p.name.substringBefore(' '), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
                     val tw = t.size.width + 18.dp.toPx(); val th = 23.dp.toPx()
                     val tx = (x + w / 2 - tw / 2).coerceIn(4.dp.toPx(), max(4.dp.toPx(), size.width - tw - 4.dp.toPx()))
                     drawRoundRect(c, Offset(tx, y - th - 6.dp.toPx()), Size(tw, th), CornerRadius(th / 2))
@@ -454,34 +474,35 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xB0101318), Color.Transparent))).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp)) {
-            Round(Glyph.Back, "Stop and go back") { repo.endCounting(); nav.back() }
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
+            Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { repo.endCounting(); nav.back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                T(LocalDate.parse(session.date).long(), color = Color.White, weight = FontWeight.SemiBold)
+                T(session.room.ifEmpty { LocalDate.parse(session.date).long() }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
                 T("${hm(session.start)} till ${hm(session.end)}" + if (s.counting > 1) ", ${s.counting} phones counting" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(34.dp)).background(C.card).padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-                Row(verticalAlignment = Alignment.Bottom) { T("$here", size = 50.sp, weight = FontWeight.SemiBold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
-                T(when { before -> "Starts at ${hm(session.start)}"; after -> "Past end time"; else -> left(session.end - minute) }, Modifier.padding(bottom = 10.dp), 14.sp, C.sub)
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) { T("$here", size = 50.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
+                T(when { before -> "Starts at ${hm(session.start)}"; after -> "Past end time"; else -> left(session.end - minute) }, Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.sub)
             }
-            Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(C.line))
+            Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(C.line))
             val rows = recent.mapNotNull { repo.current(it) }.distinctBy { it.id }.take(2)
             if (rows.isEmpty()) Say(broken ?: if (before) "Counting has not started yet" else "Point the camera at the room", "")
-            rows.forEach { p -> val m = s.marks[p.id]; Say(p.name, if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}") }
-            if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad)
+            rows.forEach { p -> val m = s.marks[p.id]; Say(p.name, if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
+            if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad, Orange)
             val u = s.people.count { it.unknown && s.marks[it.id]?.present == true }
-            if (u > 0) Row(Modifier.fillMaxWidth().padding(start = 12.dp).height(46.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(if (u == 1) "1 unknown person" else "$u unknown people", size = 16.sp); Step("View", "View unknown people") { nav.go("people") } }
-            Pill("Finish", Modifier.padding(top = 8.dp).fillMaxWidth()) { finish() }
+            if (u > 0) Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(46.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(if (u == 1) "1 unknown person" else "$u unknown people", Modifier.weight(1f), weight = FontWeight.Medium); Chip("View", label = "View unknown people") { nav.go("people") } }
+            Pill("Finish", Modifier.padding(top = 8.dp).fillMaxWidth(), glyph = Glyph.Check) { finish() }
         }
     }
 }
 
 @Composable
-private fun Say(a: String, b: String, color: Color = C.sub) = Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(42.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-    T(a, Modifier.weight(1f), 16.sp, lines = 1)
-    if (b.isNotEmpty()) T(b, size = 14.sp, color = color, lines = 1)
+private fun Say(a: String, b: String, color: Color = C.sub, dot: Color? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(42.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+    if (dot != null) Dot(dot)
+    T(a, Modifier.weight(1f), weight = FontWeight.Medium, lines = 1)
+    if (b.isNotEmpty()) T(b, size = 13.sp, color = color, lines = 1)
 }
 
 // ---- lists of people ----
@@ -491,11 +512,11 @@ private fun Say(a: String, b: String, color: Color = C.sub) = Row(Modifier.fillM
 fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
     val (pic, note) = photoOf(repo, p)
     Dialog(close) {
-        Column(Modifier.clip(RoundedCornerShape(32.dp)).background(C.card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(C.chip), Alignment.Center) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(C.chip), Alignment.Center) {
                 if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(note, Modifier.padding(20.dp), 15.sp, C.sub, align = TextAlign.Center)
             }
-            T(p.name, Modifier.padding(top = 14.dp, bottom = 16.dp), 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
+            T(p.name, Modifier.padding(top = 14.dp, bottom = 16.dp), 20.sp, weight = FontWeight.Bold, align = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Close", Modifier.weight(1f), main = false, onClick = close); Pill("Edit", Modifier.weight(1f), onClick = edit) }
         }
     }
@@ -522,32 +543,27 @@ fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
     var photo by remember { mutableStateOf<Person?>(null) }
     val groups = listOf("Regular" to s.people.filter { it.status == "regular" }, "New" to s.people.filter { it.status == "new" }).filter { it.second.isNotEmpty() }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 80.dp, bottom = 140.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
+            item { Dashed("Add a person") { nav.go("add") } }
             groups.asReversed().forEach { (title, list) ->
-                item(title) { Head("$title, ${list.size}", Modifier.padding(top = 8.dp)) }
+                item(title) { Head(title, Modifier.padding(top = 10.dp)) { T("${list.size}", size = 14.sp, color = C.sub) } }
                 val order = list.sortedByDescending { it.unknown }
                 itemsIndexed(order, { _, p -> p.id }) { i, p ->
                     Rows(i, order.size) {
-                        Row(Modifier.fillMaxWidth().clickable { nav.go("edit:${p.id}") }.defaultMinSize(minHeight = 64.dp).padding(start = 20.dp, end = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                            Initials(if (p.unknown) "?" else p.name, i)
-                            T(p.name, Modifier.weight(1f), color = if (p.unknown) C.bad else C.text)
+                        Row(Modifier.fillMaxWidth().clickable { nav.go("edit:${p.id}") }.defaultMinSize(minHeight = 62.dp).padding(start = 14.dp, end = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+                            Initials(p)
+                            T(p.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
                             Row { PersonButtons(p, nav) { photo = it } }
                         }
                     }
                 }
-                item("$title-gap") { Spacer(Modifier.height(16.dp)) }
             }
-            if (groups.isEmpty()) item { T("Nobody yet. Start counting and new faces are added by themselves.", Modifier.fillMaxWidth().padding(40.dp), 16.sp, C.sub, align = TextAlign.Center) }
+            if (groups.isEmpty()) item { T("Nobody yet. Start counting and new faces are added by themselves.", Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center) }
         }
         TitleBar("People", nav::back)
-        Floating { Pill("Add a person", Modifier.weight(1f)) { nav.go("add") } }
     }
     photo?.let { p -> PhotoDialog(repo, p, { photo = null; nav.go("edit:${p.id}") }) { photo = null } }
 }
-
-/** One row of a long rounded card. */
-@Composable
-private fun Rows(i: Int, n: Int, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (i == 0) 28.dp else 0.dp, if (i == 0) 28.dp else 0.dp, if (i == n - 1) 28.dp else 0.dp, if (i == n - 1) 28.dp else 0.dp)).background(C.card)) { if (i > 0) Line(); content() }
 
 @Composable
 fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
@@ -557,29 +573,35 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
     var photo by remember { mutableStateOf<Person?>(null) }
     val here = s.people.count { s.marks[it.id]?.present == true }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp, bottom = 140.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 140.dp)) {
             item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) { T("$here", size = 58.sp, weight = FontWeight.SemiBold); T("of ${s.people.size} present", Modifier.padding(start = 10.dp, bottom = 11.dp), 18.sp, C.sub) }
-                    T("${hm(x.start)} till ${hm(x.end)}" + if (x.room.isNotEmpty()) ", ${x.room}" else "", size = 15.sp, color = C.sub)
-                    if (s.waiting > 0) T("${s.waiting} not sent yet. Keep the app open on the same Wi-Fi.", Modifier.padding(top = 6.dp), 15.sp, C.bad)
+                Card {
+                    Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                        Tile(Glyph.People, size = 58.dp)
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.Bottom) { T("$here", size = 44.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
+                            T("${hm(x.start)} till ${hm(x.end)}" + if (x.room.isNotEmpty()) ", ${x.room}" else "", size = 14.sp, color = C.sub)
+                        }
+                    }
+                    if (s.waiting > 0) T("${s.waiting} not sent yet. Keep the app open on the same Wi-Fi.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), 14.sp, C.bad)
                 }
             }
-            item { Head("Tap a name to correct it", Modifier.padding(top = 10.dp)) }
+            item { Column(Modifier.padding(top = 10.dp, bottom = 8.dp)) { Head("Who was here"); T("Tap a name to correct it", Modifier.padding(horizontal = 4.dp), 14.sp, C.sub) } }
             val order = s.people.sortedByDescending { it.unknown }
             itemsIndexed(order, { _, p -> p.id }) { i, p ->
                 Rows(i, order.size) {
                     val m = s.marks[p.id]?.takeIf { it.present }
-                    Row(Modifier.fillMaxWidth().clickable { scope.launch { try { repo.correct(p.id, m == null) } catch (e: IOException) { note = why(e) } } }.defaultMinSize(minHeight = 58.dp).padding(start = 20.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        T(p.name, Modifier.weight(1f))
-                        T(if (m == null) "Not seen" else if (m.manual) "By hand" else clock(m.at), size = 15.sp, color = if (m == null) C.bad else C.sub, weight = if (m == null) FontWeight.SemiBold else FontWeight.Normal)
+                    Row(Modifier.fillMaxWidth().clickable { scope.launch { try { repo.correct(p.id, m == null) } catch (e: IOException) { note = why(e) } } }.defaultMinSize(minHeight = 58.dp).padding(start = 16.dp, end = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Dot(if (m == null) C.off else Green)
+                        T(p.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                        T(if (m == null) "Not seen" else if (m.manual) "By hand" else clock(m.at), size = 14.sp, color = if (m == null) C.bad else C.sub, weight = FontWeight.Medium)
                         Row { PersonButtons(p, nav) { photo = it } }
                     }
                 }
             }
         }
         TitleBar(LocalDate.parse(x.date).long(), nav::back)
-        Floating { Pill("Export to Excel", Modifier.weight(1f)) { nav.go("export") } }
+        Floating { Pill("Export to Excel", Modifier.weight(1f), glyph = Glyph.Sheet) { nav.go("export") } }
     }
     photo?.let { p -> PhotoDialog(repo, p, { photo = null; nav.go("edit:${p.id}") }) { photo = null } }
     Notice(note) { note = null }
@@ -588,7 +610,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
 // ---- details ----
 
 @Composable
-private fun Details(name: String, setName: (String) -> Unit, birthday: String, setBirthday: (String) -> Unit, gender: String, note: String?, setGender: (String) -> Unit, hint: String = "") {
+private fun Details(name: String, setName: (String) -> Unit, birthday: String, setBirthday: (String) -> Unit, gender: String, note: String?, setGender: (String) -> Unit, hint: String = "Type a name") {
     val context = LocalContext.current
     Card {
         Field("Name", name, hint, KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { setName(it.take(80)) }
@@ -596,10 +618,10 @@ private fun Details(name: String, setName: (String) -> Unit, birthday: String, s
         Item("Birthday", Modifier.clickable {
             val d = runCatching { LocalDate.parse(birthday) }.getOrDefault(LocalDate.of(2000, 1, 1))
             DatePickerDialog(context, { _, y, m, dd -> setBirthday(LocalDate.of(y, m + 1, dd).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
-        }) { T(runCatching { LocalDate.parse(birthday).short() }.getOrDefault("Not set"), color = C.blue, weight = FontWeight.Medium) }
+        }) { T(runCatching { LocalDate.parse(birthday).short() }.getOrDefault("Not set"), color = C.blue, weight = FontWeight.SemiBold) }
         Line()
-        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 76.dp).padding(start = 20.dp, end = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T("Gender"); if (note != null) T(note, size = 14.sp, color = C.sub) }
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 76.dp).padding(start = 16.dp, end = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { T("Gender"); if (note != null) T(note, size = 13.sp, color = C.sub) }
             Segments(listOf("Male", "Female"), when (gender) { "male" -> 0; "female" -> 1; else -> -1 }) { setGender(if (it == 0) "male" else "female") }
         }
     }
@@ -622,20 +644,20 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
         scope.launch { try { repo.edit(p.id, name, birthday, gender, asIs); nav.back() } catch (e: SameName) { same = e.other } catch (e: IOException) { note = why(e) } finally { busy = false } }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 12.dp).padding(top = 84.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(232.dp).clip(RoundedCornerShape(36.dp)).background(C.card), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
-            T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 16.dp), 20.sp, weight = FontWeight.SemiBold)
-            T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", Modifier.padding(top = 3.dp, bottom = 22.dp), 15.sp, C.sub)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(216.dp).clip(RoundedCornerShape(40.dp)).background(C.card).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(40.dp)) else Modifier), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
+            T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            Row(Modifier.padding(top = 2.dp, bottom = 20.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Dot(if (p.status == "new") Orange else Green); T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", size = 14.sp, color = C.sub) }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name)
         }
         TitleBar(if (p.unknown) p.name else "Edit person", nav::back)
-        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = name.isNotBlank() && !busy) { save(false) } }
+        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
     same?.let { o ->
         Dialog({ same = null }) {
-            Column(Modifier.clip(RoundedCornerShape(32.dp)).background(C.card).padding(24.dp), Arrangement.spacedBy(10.dp)) {
-                T("${o.name} already exists", size = 20.sp, weight = FontWeight.SemiBold)
-                T("If this is the same person, both entries and their attendance are joined. That cannot be undone.", Modifier.padding(bottom = 8.dp), 16.sp, C.sub)
+            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+                T("${o.name} already exists", size = 20.sp, weight = FontWeight.Bold)
+                T("If this is the same person, both entries and their attendance are joined. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
                 Pill("Same person, join them", Modifier.fillMaxWidth()) { same = null; busy = true; scope.launch { try { repo.merge(o.id, p.id); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } } }
                 Pill("Different person", Modifier.fillMaxWidth(), main = false) { same = null; save(true) }
             }
@@ -690,7 +712,7 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 12.dp).padding(top = 84.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(252.dp), Alignment.Center) {
                 Box(Modifier.size(220.dp).clip(CircleShape).background(C.chip)) {
                     val shot = remember(done >= 3) { cap.photo?.takeIf { done >= 3 }?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
@@ -701,20 +723,20 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
                             scope.launch { say = m; done = c.looks.size; if (!touched && c.looks.isNotEmpty()) gender = if (c.male >= 0.5f) "male" else "female" } }
                     }
                 }
-                val line = if (C.dark) Color(0xFF3A3A41) else Color(0xFFDCDCE2); val blue = C.button
+                val line = C.quiet
                 Canvas(Modifier.fillMaxSize()) {
                     val w = 7.dp.toPx(); val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w)
                     drawArc(line, 0f, 360f, false, o, z, style = Stroke(w))
-                    if (done > 0) drawArc(blue, -90f, 120f * done, false, o, z, style = Stroke(w, cap = StrokeCap.Round))
+                    if (done > 0) drawArc(BlueFill, -90f, 120f * done, false, o, z, style = Stroke(w, cap = StrokeCap.Round))
                 }
             }
-            T(say, Modifier.padding(top = 18.dp), 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
-            if (done < 3) T("$done of 3 photos taken", Modifier.padding(top = 3.dp, bottom = 24.dp), 15.sp, C.sub)
-            else Box(Modifier.padding(bottom = 8.dp)) { Step("Take again", "Take the photos again") { cap = Capture(faces); done = 0; say = cap.ask() } }
+            T(say, Modifier.padding(top = 16.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            if (done < 3) T("$done of 3 photos taken", Modifier.padding(top = 2.dp, bottom = 20.dp), 14.sp, C.sub)
+            else Box(Modifier.padding(bottom = 8.dp)) { Chip("Take again", label = "Take the photos again") { cap = Capture(faces); done = 0; say = cap.ask() } }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (touched) null else if (gender.isEmpty()) "Filled in from the photo" else "Guessed from photo", { gender = it; touched = true })
         }
         TitleBar("Add a person", nav::back)
-        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done >= 3 && name.isNotBlank() && !busy) { save(false) } }
+        Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done >= 3 && name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
     dup?.let { Ask("Already registered?", "This face looks like $it.", "Add anyway", "Cancel", { dup = null }) { dup = null; save(true) } }
     Notice(note) { note = null }
@@ -740,47 +762,63 @@ fun ExportPage(repo: Repo, nav: Nav) {
     }
     fun get(then: suspend (ByteArray) -> Unit) { busy = true; scope.launch { try { then(repo.sheet(month)) } catch (e: IOException) { note = why(e) } finally { busy = false } } }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 12.dp).padding(top = 80.dp, bottom = 130.dp), Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop, bottom = 130.dp), Arrangement.spacedBy(12.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val list = pages?.get(if (page == 0) "regular" else "new")
-                Card(Modifier.height(222.dp)) { Preview(m, list) }
+                Card { Preview(m, if (m == now) dayAndMinute(repo.now()).first.dayOfMonth else m.lengthOfMonth(), list) }
                 Spacer(Modifier.height(12.dp))
                 Segments(listOf("Regular", "New"), page) { page = it }
             }
             Column {
                 Head("Month")
-                Card { Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Step("Previous", "Previous month") { month = m.minusMonths(1).toString() }; T(m.title(), size = 18.sp, weight = FontWeight.SemiBold); if (m < now) Step("Next", "Next month") { month = m.plusMonths(1).toString() } else Spacer(Modifier.width(56.dp)) } }
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Small(Glyph.Back, "Previous month") { month = m.minusMonths(1).toString() }
+                        T(m.title(), size = 17.sp, weight = FontWeight.SemiBold)
+                        if (m < now) Small(Glyph.Next, "Next month") { month = m.plusMonths(1).toString() } else Spacer(Modifier.width(44.dp))
+                    }
+                }
             }
             Column {
                 Head("File")
-                Card { Item("Name") { T(file, size = 15.sp, color = C.sub) }; Line(); Item("Save to") { T("Downloads", size = 15.sp, color = C.sub) } }
+                Card { Feature(Glyph.Sheet, file, "Saves to Downloads") }
             }
         }
         TitleBar("Export to Excel", nav::back)
         Floating {
-            Pill("Share", Modifier.weight(1f), main = false, enabled = !busy) { get { b -> share(context, file, b) } }
-            Pill("Save", Modifier.weight(1f), enabled = !busy) { get { b -> save(context, file, b); note = "Saved in Downloads as $file" } }
+            Pill("Share", Modifier.weight(1f), main = false, enabled = !busy, glyph = Glyph.Share) { get { b -> share(context, file, b) } }
+            Pill("Save", Modifier.weight(1f), enabled = !busy, glyph = Glyph.Save) { get { b -> save(context, file, b); note = "Saved in Downloads as $file" } }
         }
     }
     Notice(note) { note = null }
 }
 
+/** A corner of the sheet: up to five people, five days and the daily count. */
 @Composable
-private fun Preview(m: YearMonth, list: List<Pair<String, Set<Int>>>?) {
-    val ink = C.text; val sub = C.sub; val line = C.line
-    val pen = rememberTextMeasurer()
-    Canvas(Modifier.fillMaxSize().padding(16.dp).semantics { contentDescription = "Preview of the ${m.title()} sheet" }) {
-        drawText(pen.measure(m.title(), TextStyle(ink, 17.sp, FontWeight.SemiBold)), topLeft = Offset.Zero)
-        val top = 34.dp.toPx(); val names = 88.dp.toPx(); val step = (size.width - names) / m.lengthOfMonth(); val rowH = 17.dp.toPx()
-        drawLine(line, Offset(0f, top), Offset(size.width, top), 1.dp.toPx())
-        if (list != null && list.isEmpty()) drawText(pen.measure("Nobody on this page", TextStyle(sub, 14.sp)), topLeft = Offset(0f, top + 12.dp.toPx()))
-        list?.take(((size.height - top) / rowH).toInt())?.forEachIndexed { r, (n, days) ->
-            val y = top + rowH * (r + 0.62f)
-            val t = pen.measure(n, TextStyle(sub, 10.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, constraints = androidx.compose.ui.unit.Constraints(maxWidth = (names - 6.dp.toPx()).toInt()))
-            drawText(t, topLeft = Offset(0f, y - t.size.height / 2))
-            days.forEach { d -> drawCircle(ink, 2.4.dp.toPx(), Offset(names + step * (d - 0.5f), y)) }
+internal fun Preview(m: YearMonth, today: Int, list: List<Pair<String, Set<Int>>>?) {
+    val last = (list?.flatMap { it.second }?.maxOrNull() ?: today).coerceAtLeast(5)
+    val days = last - 4..last
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).semantics(mergeDescendants = true) { contentDescription = "Preview of the ${m.title()} sheet" }) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            T(m.title(), size = 17.sp, weight = FontWeight.Bold)
+            if (!list.isNullOrEmpty()) T(if (list.size == 1) "1 person" else "${list.size} people", size = 13.sp, color = C.sub)
         }
+        PreviewRow("Name", days.map { "$it" }, C.text, FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth().height(140.dp)) {
+            if (list != null && list.isEmpty()) T("Nobody on this page", Modifier.padding(top = 12.dp), 14.sp, C.sub)
+            Column { list?.take(5)?.forEach { (name, on) -> PreviewRow(name, days.map { if (it in on) "\u25CF" else "" }, C.sub, FontWeight.Normal) } }
+        }
+        PreviewRow("Present", days.map { d -> if (list == null) "" else "${list.count { d in it.second }}" }, C.text, FontWeight.Bold)
     }
+}
+
+@Composable
+private fun PreviewRow(name: String, cells: List<String>, color: Color, weight: FontWeight) = Column {
+    Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(name, Modifier.weight(1f), 13.sp, color, weight, lines = 1)
+        cells.forEach { T(it, Modifier.width(32.dp), if (it == "\u25CF") 10.sp else 13.sp, C.text, weight, TextAlign.Center) }
+    }
+    if (name != "Present") Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

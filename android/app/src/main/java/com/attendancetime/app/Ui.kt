@@ -3,25 +3,10 @@ package com.attendancetime.app
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -42,22 +27,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,37 +59,77 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
-class Palette(val bg: Color, val card: Color, val text: Color, val sub: Color, val line: Color, val blue: Color, val button: Color, val soft: Color, val chip: Color, val off: Color, val good: Color, val bad: Color, val dark: Boolean)
+class Palette(
+    val bg: Color, val card: Color, val edge: Color, val text: Color, val sub: Color, val line: Color,
+    /** Links and anything that can be tapped as text. */
+    val blue: Color,
+    /** Small tinted buttons. */
+    val soft: Color,
+    /** Behind segmented switches and empty pictures. */
+    val chip: Color, val picked: Color,
+    /** The quieter of two big buttons, and buttons that can't be used yet. */
+    val quiet: Color, val off: Color, val dash: Color, val tint: Color, val onTint: Color, val good: Color, val bad: Color, val dark: Boolean)
 
-private val Light = Palette(Color(0xFFF3F3F6), Color.White, Color(0xFF17171A), Color(0xFF606068), Color(0xFFEBEBEF), Color(0xFF1F63E0), Color(0xFF1F63E0), Color(0xFFE4EDFD), Color(0xFFEEEEF2), Color(0xFF8E8E97), Color(0xFF1A7A43), Color(0xFFB3400F), false)
-private val Dark = Palette(Color.Black, Color(0xFF1B1B1E), Color(0xFFF4F4F6), Color(0xFFA6A6AE), Color(0xFF2C2C31), Color(0xFF7FA9FF), Color(0xFF2B6BE4), Color(0xFF1F2E4D), Color(0xFF2B2B30), Color(0xFF6D6D76), Color(0xFF6BCB8F), Color(0xFFFF9A70), true)
+private val Light = Palette(Color(0xFFF4F4FB), Color.White, Color.Transparent, Color(0xFF14141C), Color(0xFF5F606E), Color(0xFFE9E9F1), Color(0xFF0A74B8), Color(0xFFE6EFFC), Color(0xFFE9E9F3), Color.White, Color(0xFFE3E4EF), Color(0xFFB4B5C4), Color(0xFFB9BACE), Color(0xFFE2EEFB), Color(0xFF14425F), Color(0xFF1A7A43), Color(0xFFB0430C), false)
+private val Dark = Palette(Color.Black, Color(0xFF18181D), Color(0xFF292930), Color(0xFFF5F5F8), Color(0xFFA5A6B3), Color(0xFF2A2A32), Color(0xFF43B9F7), Color(0xFF1E2230), Color(0xFF26262E), Color(0xFF474853), Color(0xFF2B2B34), Color(0xFF5A5B68), Color(0xFF4B4D60), Color(0xFF1D3040), Color(0xFFC5E6FB), Color(0xFF5FD68C), Color(0xFFFFA06B), true)
 val LocalPalette = staticCompositionLocalOf { Light }
 val C: Palette @Composable get() = LocalPalette.current
+
+// The neon colours of the logo, the same in light and dark.
+val Green = Color(0xFF2FD072)
+val Orange = Color(0xFFFF8A3C)
+val Cyan = Color(0xFF4FDCFF)
+val Blue = Color(0xFF2866FF)
+private val MainFill = Brush.horizontalGradient(listOf(Color(0xFF14BDF0), Blue))
+val BlueFill = Brush.linearGradient(listOf(Color(0xFF19CDF2), Color(0xFF2A72FF)))
+val OrangeFill = Brush.linearGradient(listOf(Color(0xFFFF9340), Color(0xFFFF5079)))
+
+@OptIn(ExperimentalTextApi::class)
+val Inter = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { Font(R.font.inter, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight))) })
 
 @Composable
 fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val p = if (dark) Dark else Light
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = p.blue, surface = p.card) else lightColorScheme(primary = p.blue, surface = p.card)) {
-        CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.text, LocalTextStyle provides TextStyle(fontSize = 17.sp, lineHeight = 22.sp), content = content)
+        CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.text, LocalTextStyle provides TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp), content = content)
     }
 }
 
 @Composable
-fun T(text: String, modifier: Modifier = Modifier, size: TextUnit = 17.sp, color: Color = C.text, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null, lines: Int = Int.MAX_VALUE) =
-    Text(text, modifier, color = color, fontSize = size, lineHeight = size * 1.32f, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+fun T(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, color: Color = C.text, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null, lines: Int = Int.MAX_VALUE) =
+    Text(text, modifier, color = color, fontSize = size, lineHeight = size * 1.35f, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/** Heading above a card, with room for a count or a small button at its end. */
+@Composable
+fun Head(text: String, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) = Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp).padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    T(text, Modifier.weight(1f).semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
+    end()
+}
+
+val CardShape = RoundedCornerShape(24.dp)
 
 @Composable
-fun Head(text: String, modifier: Modifier = Modifier) = T(text, modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics { heading() }, 14.sp, C.sub, FontWeight.SemiBold)
+fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().shadow(if (C.dark) 0.dp else 5.dp, CardShape, ambientColor = Color(0x66282C5A), spotColor = Color(0x66282C5A)).clip(CardShape).background(C.card).border(1.dp, C.edge, CardShape), content = content)
+
+/** One row of a card that is too long to draw in one piece. */
+@Composable
+fun Rows(i: Int, n: Int, content: @Composable () -> Unit) {
+    val first = i == 0; val last = i == n - 1; val edge = C.edge
+    val top = if (first) 24.dp else 0.dp; val end = if (last) 24.dp else 0.dp
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(C.card).drawBehind {
+        // The outline runs past the row where the card goes on.
+        val h = 0.5.dp.toPx(); val r = 24.dp.toPx(); val y = if (first) h else -2 * r
+        drawRoundRect(edge, Offset(h, y), Size(size.width - 2 * h, (if (last) size.height - h else size.height + 2 * r) - y), CornerRadius(r - h), Stroke(2 * h))
+    }) { if (!first) Line(); content() }
+}
 
 @Composable
-fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card), content = content)
+fun Line() = Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(C.line))
 
 @Composable
-fun Line() = Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(C.line))
-
-@Composable
-fun Item(title: String, modifier: Modifier = Modifier, sub: String? = null, min: Dp = 64.dp, end: @Composable RowScope.() -> Unit = {}) =
-    Row(modifier.fillMaxWidth().defaultMinSize(minHeight = min).padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+fun Item(title: String, modifier: Modifier = Modifier, sub: String? = null, min: Dp = 56.dp, end: @Composable RowScope.() -> Unit = {}) =
+    Row(modifier.fillMaxWidth().defaultMinSize(minHeight = min).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             T(title)
             if (sub != null) T(sub, Modifier.padding(top = 2.dp), 14.sp, C.sub)
@@ -105,95 +137,166 @@ fun Item(title: String, modifier: Modifier = Modifier, sub: String? = null, min:
         end()
     }
 
+/** The coloured square with a white picture in it. */
 @Composable
-fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) =
-    Item(title, Modifier.toggleable(on, role = Role.Switch, onValueChange = set), sub, 76.dp) {
-        val c by animateColorAsState(if (on) C.button else C.off, label = "track")
-        val x by animateDpAsState(if (on) 23.dp else 3.dp, label = "knob")
-        Box(Modifier.size(46.dp, 26.dp).clip(CircleShape).background(c)) { Box(Modifier.offset(x = x, y = 3.dp).size(20.dp).clip(CircleShape).background(Color.White)) }
+fun Tile(glyph: Glyph, fill: Brush = BlueFill, size: Dp = 50.dp) = Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(fill), Alignment.Center) { Draw(glyph, size * 0.56f, Color.White) }
+
+@Composable
+fun Dot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+
+/** A tile, a bold title and up to two lines under it. */
+@Composable
+fun Feature(glyph: Glyph, title: String, sub: String, modifier: Modifier = Modifier, more: String? = null, dot: Color? = null, fill: Brush = BlueFill, end: @Composable RowScope.() -> Unit = {}) =
+    Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Tile(glyph, fill)
+        Column(Modifier.weight(1f)) {
+            T(title, size = 17.sp, weight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { if (dot != null) Dot(dot); T(sub, size = 14.sp, color = C.sub) }
+            if (more != null) T(more, size = 13.sp, color = C.sub)
+        }
+        end()
     }
+
+@Composable
+fun Toggle(glyph: Glyph, title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) =
+    Feature(glyph, title, sub, Modifier.toggleable(on, role = Role.Switch, onValueChange = set), fill = OrangeFill) {
+        val c by animateColorAsState(if (on) Green else C.off, label = "track")
+        val x by animateDpAsState(if (on) 27.dp else 3.dp, label = "knob")
+        Box(Modifier.size(54.dp, 30.dp).clip(CircleShape).background(c)) { Box(Modifier.offset(x = x, y = 3.dp).size(24.dp).clip(CircleShape).background(Color.White)) }
+    }
+
+/** A line of a card that leads to another page. */
+@Composable
+fun LinkRow(text: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).defaultMinSize(minHeight = 54.dp).padding(horizontal = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    T(text, color = C.blue, weight = FontWeight.SemiBold)
+    Draw(Glyph.Next, 20.dp, C.blue, 2.2f)
+}
+
+/** The dashed box that adds one more. */
+@Composable
+fun Dashed(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val dash = C.dash
+    Row(modifier.fillMaxWidth().height(54.dp).clip(CardShape).clickable(role = Role.Button, onClick = onClick).drawBehind {
+        val w = 1.5.dp.toPx()
+        drawRoundRect(dash, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(24.dp.toPx()), Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))))
+    }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Draw(Glyph.Plus, 18.dp, C.blue, 2.4f)
+        T(text, color = C.blue, weight = FontWeight.SemiBold)
+    }
+}
+
+/** Small tinted button. It is taller to the finger than to the eye. */
+@Composable
+fun Chip(text: String, glyph: Glyph? = null, label: String = text, onClick: () -> Unit) = Box(Modifier.height(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
+    Row(Modifier.height(30.dp).clip(CircleShape).background(C.soft).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        if (glyph != null) Draw(glyph, 15.dp, C.blue, 2.2f)
+        T(text, size = 14.sp, color = C.blue, weight = FontWeight.SemiBold)
+    }
+}
 
 @Composable
 fun Segments(options: List<String>, chosen: Int, pick: (Int) -> Unit) = Row(Modifier.clip(CircleShape).background(C.chip).padding(3.dp)) {
     options.forEachIndexed { i, t ->
         val on = i == chosen
-        Box(Modifier.height(44.dp).clip(CircleShape).background(if (on) (if (C.dark) Color(0xFF4A4A52) else Color.White) else Color.Transparent).selectable(on, role = Role.RadioButton) { pick(i) }.padding(horizontal = 16.dp), Alignment.Center) {
-            T(t, size = 15.sp, color = if (on) C.text else C.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+        Box(Modifier.height(42.dp).clip(CircleShape).background(if (on) C.picked else Color.Transparent).selectable(on, role = Role.RadioButton) { pick(i) }.padding(horizontal = 16.dp), Alignment.Center) {
+            T(t, size = 14.sp, color = if (on) C.text else C.sub, weight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, main: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
-    val bg = if (main) C.button else if (C.dark) Color(0xFF3A3A41) else Color(0xFFE1E1E7)
-    Box(modifier.height(58.dp).clip(CircleShape).background(if (enabled) bg else if (main) bg.copy(alpha = if (C.dark) 0.4f else 0.42f) else bg.copy(alpha = 0.6f)).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp), Alignment.Center) {
-        T(text, size = 18.sp, color = if (main) Color.White else if (enabled) C.text else C.sub, weight = FontWeight.SemiBold, align = TextAlign.Center)
+fun Pill(text: String, modifier: Modifier = Modifier, main: Boolean = true, enabled: Boolean = true, glyph: Glyph? = null, onClick: () -> Unit) {
+    val ink = if (!enabled) C.sub else if (main) Color.White else C.text
+    Row(modifier.defaultMinSize(minHeight = 56.dp).clip(CircleShape).then(if (main && enabled) Modifier.background(MainFill) else Modifier.background(C.quiet)).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (glyph != null && enabled) Draw(glyph, 24.dp, ink, 2.1f)
+        T(text, size = 19.sp, color = ink, weight = FontWeight.Bold, align = TextAlign.Center)
     }
 }
 
 /** The button that floats over the end of the page. */
 @Composable
 fun BoxScope.Floating(content: @Composable RowScope.() -> Unit) = Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to C.bg.copy(alpha = 0f), 0.55f to C.bg.copy(alpha = 0.94f), 1f to C.bg))) {
-    Row(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 18.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), content = content)
+    Row(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 18.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), content = content)
 }
 
-enum class Glyph { Back, Plus, Photo, Edit }
+/** Line drawings on a 24 by 24 grid. */
+enum class Glyph(d: String) {
+    Back("M15 5l-7 7 7 7"),
+    Next("M9 5l7 7-7 7"),
+    Down("M5 9l7 7 7-7"),
+    Plus("M12 5v14M5 12h14"),
+    More("M12 5h.01M12 12h.01M12 19h.01"),
+    Check("M5 12.5l4.5 4.5L19 7.5"),
+    Photo("M7 4h10a3.5 3.5 0 0 1 3.5 3.500v9a3.5 3.5 0 0 1-3.5 3.500H7a3.5 3.5 0 0 1-3.5-3.500v-9A3.5 3.5 0 0 1 7 4zM7.4 9.500a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M4 17l5-4.5 3.5 3 3-2.5 4.5 4"),
+    Edit("M4.5 19.500l1.1-4.300L16 4.8 19.2 8 8.8 18.400z"),
+    Camera("M4 8.500A2.5 2.5 0 0 1 6.5 6h1.700l1.3-2h5l1.3 2h1.700A2.5 2.5 0 0 1 20 8.500v8a2.5 2.5 0 0 1-2.5 2.500h-11A2.5 2.5 0 0 1 4 16.500zM8.6 12.300a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0"),
+    Calendar("M7 5.500h10a3 3 0 0 1 3 3V17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8.500a3 3 0 0 1 3-3zM4 10.500h16M8.5 3.500v4M15.5 3.500v4"),
+    People("M5.7 8.500a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0M3 19c.4-3.6 2.8-5.5 6-5.500s5.6 1.9 6 5.500M15.5 5.500a3.2 3.2 0 0 1 0 6M17.5 14c2 .7 3.2 2.4 3.5 5"),
+    Clock("M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7.500V12l3 2"),
+    Sound("M4.5 9.500v5h3l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"),
+    Computer("M6.5 5.500h11A1.5 1.5 0 0 1 19 7v6.500a1.5 1.5 0 0 1-1.5 1.500h-11A1.5 1.5 0 0 1 5 13.500V7a1.5 1.5 0 0 1 1.5-1.500zM2.5 18.500h19"),
+    Sheet("M6.5 4.500h11A2.5 2.5 0 0 1 20 7v10a2.5 2.5 0 0 1-2.5 2.500h-11A2.5 2.5 0 0 1 4 17V7a2.5 2.5 0 0 1 2.5-2.500zM4 9.500h16M4 14.500h16M10 9.500v10"),
+    Share("M12 15V4M8 7.500L12 3.500l4 4M6 12v6.500h12V12"),
+    Save("M12 4v11M8 11.500l4 4 4-4M5 20h14"),
+    Link("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.700l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.700l1-1");
 
-@Composable
-fun Round(glyph: Glyph, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val ink = C.text
-    Box(modifier.size(44.dp).shadow(if (C.dark) 0.dp else 3.dp, CircleShape).clip(CircleShape).background(if (C.dark) Color(0xE62B2B30) else Color(0xE6FFFFFF)).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
-        Box(Modifier.size(22.dp).drawBehind {
-            val u = size.width / 24
-            val p = Path()
-            p.glyph(glyph, u)
-            drawPath(p, ink, style = Stroke(2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        })
-    }
-}
-
-private fun Path.glyph(g: Glyph, u: Float) = when (g) {
-    Glyph.Back -> { moveTo(15 * u, 5 * u); lineTo(8 * u, 12 * u); lineTo(15 * u, 19 * u) }
-    Glyph.Plus -> { moveTo(12 * u, 5 * u); lineTo(12 * u, 19 * u); moveTo(5 * u, 12 * u); lineTo(19 * u, 12 * u) }
-    Glyph.Photo -> {
-        addRoundRect(RoundRect(3.5f * u, 4 * u, 20.5f * u, 20 * u, CornerRadius(3.5f * u)))
-        addOval(Rect(7.4f * u, 7.9f * u, 10.6f * u, 11.1f * u))
-        moveTo(4 * u, 17 * u); lineTo(9 * u, 12.5f * u); lineTo(12.5f * u, 15.5f * u); lineTo(15.5f * u, 13 * u); lineTo(20 * u, 17 * u)
-    }
-    Glyph.Edit -> { moveTo(4.5f * u, 19.5f * u); lineTo(5.6f * u, 15.2f * u); lineTo(16 * u, 4.8f * u); lineTo(19.2f * u, 8 * u); lineTo(8.8f * u, 18.4f * u); close() }
-}
-
-/** Plain icon button inside a list row. */
-@Composable
-fun Small(glyph: Glyph, label: String, onClick: () -> Unit) {
-    val ink = C.blue
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
-        Box(Modifier.size(23.dp).drawBehind { val u = size.width / 24; drawPath(Path().apply { glyph(glyph, u) }, ink, style = Stroke(1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)) })
-    }
-}
-
-/** Small title bar used on every page but the first. */
-@Composable
-fun BoxScope.TitleBar(title: String, back: () -> Unit) = Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Brush.verticalGradient(0.78f to C.bg, 1f to C.bg.copy(alpha = 0f)))) {
-    Box(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Round(Glyph.Back, "Back", onClick = back)
-        T(title, Modifier.padding(start = 14.dp).semantics { heading() }, 21.sp, weight = FontWeight.SemiBold, lines = 1)
-    }
+    val path by lazy { PathParser().parsePathString(d).toPath() }
 }
 
 @Composable
-fun Field(label: String, value: String, hint: String = "", keyboard: KeyboardOptions = KeyboardOptions.Default, set: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-    T(label, size = 14.sp, color = C.sub)
-    BasicTextField(value, set, Modifier.fillMaxWidth().padding(top = 5.dp).semantics { contentDescription = label }, textStyle = TextStyle(color = C.text, fontSize = 18.sp, lineHeight = 26.sp), singleLine = true, keyboardOptions = keyboard, cursorBrush = SolidColor(C.blue),
-        decorationBox = { inner -> Box { if (value.isEmpty() && hint.isNotEmpty()) T(hint, size = 18.sp, color = C.sub.copy(alpha = 0.75f)); inner() } })
+fun Draw(glyph: Glyph, size: Dp, ink: Color, width: Float = 1.9f) =
+    Box(Modifier.size(size).drawBehind { scale(this.size.width / 24, Offset.Zero) { drawPath(glyph.path, ink, style = Stroke(if (glyph == Glyph.More) 4f else width, cap = StrokeCap.Round, join = StrokeJoin.Round)) } })
+
+/** Plain icon button. */
+@Composable
+fun Small(glyph: Glyph, label: String, ink: Color = C.blue, modifier: Modifier = Modifier, size: Dp = 22.dp, onClick: () -> Unit) =
+    Box(modifier.size(if (size > 22.dp) 48.dp else 44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Draw(glyph, size, ink, if (size > 22.dp) 2.2f else 1.9f) }
+
+private fun line(d: String) = PathParser().parsePathString(d).toPath()
+private val steam by lazy { line("M11 11c-1.6-2 1.6-3.5 0-6M16 10c-1.8-2.6 1.8-4.5 0-8M21 11c-1.6-2 1.6-3.5 0-6") }
+private val cup by lazy { line("M5.5 15h21c0 8-3 14.5-10.5 14.500S5.5 23 5.5 15zM26 17.500c5.5-1 5.5 6.5-1.8 6.800M4 30.500c2 3 22 3 24 0") }
+private val tick by lazy { line("M12.5 21.500l2.8 2.8 4.7-5.3") }
+
+/** The cup from the logo, small enough for the title. */
+@Composable
+fun Cup() {
+    val dark = C.dark
+    Box(Modifier.size(34.dp, 36.dp).drawBehind {
+        scale(size.width / 34, Offset.Zero) {
+            fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            drawPath(steam, Color(if (dark) 0xFFFFC04A else 0xFFD98E14), style = pen(1.9f))
+            drawPath(cup, Color(if (dark) 0xFF35D3F5 else 0xFF17809C), style = pen(1.9f))
+            drawPath(tick, Color(if (dark) 0xFF4BE07C else 0xFF1F9D50), style = pen(2.3f))
+        }
+    })
+}
+
+/** Title bar used on every page but the first. */
+@Composable
+fun BoxScope.TitleBar(title: String, back: (() -> Unit)?) = Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(C.bg)) {
+    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) Small(Glyph.Back, "Back", C.text, size = 24.dp, onClick = back) else Spacer(Modifier.size(48.dp))
+        T(title, Modifier.weight(1f).padding(end = 48.dp).semantics { heading() }, 20.sp, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1)
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+}
+
+/** Where a page starts under its title bar. */
+val PageTop = 72.dp
+
+@Composable
+fun Field(label: String, value: String, hint: String = "", keyboard: KeyboardOptions = KeyboardOptions.Default, set: (String) -> Unit) = Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    T(label)
+    BasicTextField(value, set, Modifier.weight(1f).semantics { contentDescription = label }, textStyle = TextStyle(color = C.blue, fontFamily = Inter, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End), singleLine = true, keyboardOptions = keyboard, cursorBrush = SolidColor(C.blue),
+        decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), Alignment.CenterEnd) { if (value.isEmpty() && hint.isNotEmpty()) T(hint, color = C.sub, weight = FontWeight.Medium, lines = 1); inner() } })
 }
 
 @Composable
 fun Ask(title: String, text: String, yes: String, no: String?, onNo: () -> Unit, onYes: () -> Unit) = Dialog(onNo) {
-    Column(Modifier.clip(RoundedCornerShape(32.dp)).background(C.card).padding(24.dp)) {
-        T(title, size = 20.sp, weight = FontWeight.SemiBold)
-        T(text, Modifier.padding(top = 8.dp, bottom = 20.dp), 16.sp, C.sub)
+    Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp)) {
+        T(title, size = 20.sp, weight = FontWeight.Bold)
+        T(text, Modifier.padding(top = 8.dp, bottom = 20.dp), 15.sp, C.sub)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (no != null) Pill(no, Modifier.weight(1f), main = false, onClick = onNo)
             Pill(yes, Modifier.weight(1f), onClick = onYes)
@@ -201,8 +304,9 @@ fun Ask(title: String, text: String, yes: String, no: String?, onNo: () -> Unit,
     }
 }
 
+/** The square beside a name: initials, or a question mark for someone unknown. */
 @Composable
-fun Initials(name: String, i: Int) {
-    val tints = if (C.dark) listOf(0xFF24395F, 0xFF2B4229, 0xFF4D3A22, 0xFF3D2E50, 0xFF22454B) else listOf(0xFFD5E2FB, 0xFFDCEAD9, 0xFFF3E2CF, 0xFFE6DCF2, 0xFFD6E9EC)
-    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(tints[i % 5])), Alignment.Center) { T(name.split(' ').filter { it.isNotBlank() }.let { w -> listOfNotNull(w.firstOrNull(), w.drop(1).lastOrNull()) }.joinToString("") { it.take(1).uppercase() }, size = 14.sp, weight = FontWeight.SemiBold) }
+fun Initials(p: Person) = Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).then(if (p.unknown) Modifier.background(OrangeFill) else Modifier.background(C.tint)), Alignment.Center) {
+    if (p.unknown) T("?", size = 19.sp, color = Color.White, weight = FontWeight.Bold)
+    else T(p.name.split(' ').filter { it.isNotBlank() }.let { w -> listOfNotNull(w.firstOrNull(), w.drop(1).lastOrNull()) }.joinToString("") { it.take(1).uppercase() }, size = 14.sp, color = C.onTint, weight = FontWeight.Bold)
 }
