@@ -37,6 +37,7 @@ type System interface {
 	Reveal(path string) error
 	Autostart() bool
 	SetAutostart(on bool) error
+	FollowAutostart() error
 	AllowFirewall(port int) error
 }
 

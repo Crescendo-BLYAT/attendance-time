@@ -21,6 +21,7 @@ func (system) Open(string) error       { return nil }
 func (system) Reveal(string) error     { return nil }
 func (system) Autostart() bool         { return false }
 func (system) SetAutostart(bool) error { return nil }
+func (system) FollowAutostart() error  { return nil }
 func (system) AllowFirewall(int) error { return nil }
 func firstCopy() bool                  { return true }
 func fatal(msg string, err error) {

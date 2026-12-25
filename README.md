@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.4.0.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** run `AttendanceServer-Setup-1.5.0.exe`, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
@@ -37,6 +37,16 @@ Going back on the home page asks for a second time before the app closes. The sa
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
 Closing the PC window leaves the server running in the tray. Use **Quit** in the tray menu to stop it.
+
+## Installing on Windows
+
+The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Server` for your Windows account, with a Start menu entry and an entry under **Settings**, **Apps** in Windows. It does not need an administrator.
+
+- **Updating:** run the newer setup file. It closes the running server, replaces it and keeps everyone, their attendance and the paired phones.
+- **Moving from the single file:** if you have been opening `AttendanceServer-x.y.z.exe` from a folder, just run the setup. The installed copy uses the same data, and **Start with Windows** moves to it. Windows may ask about the network once more. Afterwards you can delete the old file.
+- **Uninstalling:** removes the program. It asks whether to delete the attendance data too, and keeps it unless you choose **Yes**. A second backup folder is never touched.
+
+The single file `AttendanceServer-x.y.z.exe` still works without installing.
 
 ## A tablet as the server
 
@@ -188,6 +198,19 @@ $env:CGO_ENABLED = "0"
 go build -trimpath -ldflags "-s -w -H windowsgui" -o AttendanceServer.exe .
 ```
 
+The installer needs [NSIS 3](https://nsis.sourceforge.io) as well. It packs the program built under the version in its name:
+
+```powershell
+cd server
+winget install NSIS.NSIS   # once
+$v = "1.5.0"
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "AttendanceServer-$v.exe" .
+& "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
+```
+
+It writes `AttendanceServer-Setup-1.5.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.5.0 installer/setup.nsi`.
+
 Tests:
 
 ```sh
@@ -206,7 +229,7 @@ GitHub builds the apps only when a release is published there. Pushing, tagging 
 3. Commit and push to `main`.
 4. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2`, choose **Create new tag**, and press **Publish release**. Leave the title and notes empty.
 
-The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
+The release gets that changelog section as its notes, with `AttendanceTime-1.0.2.apk`, `AttendanceTablet-1.0.2.apk`, `AttendanceServer-Setup-1.0.2.exe` and `AttendanceServer-1.0.2.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
 
 To try a build without publishing, build on your own computer as described under [Build](#build).
 

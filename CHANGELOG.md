@@ -24,6 +24,7 @@ Update the server first, then the phones. Phones stay paired. This also brings e
 
 ### Windows server
 
+- New: **a setup file**, `AttendanceServer-Setup-1.5.0.exe`. It installs the server with a Start menu entry and an uninstaller, and later versions update it in place. Data and paired phones are kept, and uninstalling asks before deleting anything.
 - New layout, the same as the tablet's: it fills a wide window with two columns, has clear space around the edges and shows no scroll bars. Scrolling works as before.
 - New: the month's sheet can be read on screen under **Sheets**.
 - **People** shows the chosen person's photo and details beside the list.

@@ -8,7 +8,10 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -27,6 +30,9 @@ var icon []byte
 const (
 	title  = "Attendance Server"
 	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
+	// Written by installer/setup.nsi, which uses the same names.
+	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\AttendanceServer`
+	quitName     = `Local\AttendanceServerQuit`
 )
 
 var (
@@ -74,6 +80,41 @@ func (system) Autostart() bool {
 	return err == nil
 }
 
+// FollowAutostart points "Start with Windows" at this copy when it is switched
+// on, since a downloaded file has a new name in every version. A copy that was
+// set up with the installer keeps it: opening an old download must not take over.
+func (s system) FollowAutostart() error {
+	if !s.Autostart() {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if in := installed(); in != "" && !strings.EqualFold(in, exe) {
+		return nil
+	}
+	return s.SetAutostart(true)
+}
+
+// installed is the program the installer put on this PC, or "".
+func installed() string {
+	k, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey, registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer k.Close()
+	dir, _, err := k.GetStringValue("InstallLocation")
+	if err != nil {
+		return ""
+	}
+	exe := filepath.Join(dir, "AttendanceServer.exe")
+	if _, err := os.Stat(exe); err != nil {
+		return ""
+	}
+	return exe
+}
+
 func (system) SetAutostart(on bool) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
@@ -107,8 +148,9 @@ func (system) AllowFirewall(port int) error {
 }
 
 func hwnd() uintptr {
+	c, _ := windows.UTF16PtrFromString("webview") // so a folder window with the same name is not taken for it
 	t, _ := windows.UTF16PtrFromString(title)
-	h, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(t)))
+	h, _, _ := findWindow.Call(uintptr(unsafe.Pointer(c)), uintptr(unsafe.Pointer(t)))
 	return h
 }
 
@@ -177,6 +219,22 @@ func smallIcon(h uintptr) {
 	}
 }
 
+// onQuitRequest calls stop when the installer or uninstaller asks the server to
+// close, so the database is closed properly before the program is replaced.
+func onQuitRequest(stop func()) {
+	n, _ := windows.UTF16PtrFromString(quitName)
+	e, err := windows.CreateEvent(nil, 0, 0, n)
+	if e == 0 {
+		log.Print("quit event: ", err)
+		return
+	}
+	go func() {
+		if r, _ := windows.WaitForSingleObject(e, windows.INFINITE); r == windows.WAIT_OBJECT_0 {
+			stop()
+		}
+	}()
+}
+
 // runWindow shows the page in a maximised window. Closing it leaves the server in
 // the tray, so phones keep counting; Quit in the tray menu stops it.
 func runWindow(page, profile string, hidden bool) {
@@ -185,6 +243,8 @@ func runWindow(page, profile string, hidden bool) {
 		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 780, Center: true, IconId: 1}})
 	show := func() {}
 	quit := make(chan struct{})
+	var once sync.Once
+	stopServer := func() { once.Do(func() { close(quit); systray.Quit() }) }
 	if w == nil {
 		// Old PCs without the WebView2 part of Edge use the default browser.
 		show = func() { exec.Command("rundll32", "url.dll,FileProtocolHandler", page).Start() }
@@ -231,14 +291,14 @@ func runWindow(page, profile string, hidden bool) {
 					case <-open.ClickedCh:
 						show()
 					case <-stop.ClickedCh:
-						close(quit)
-						systray.Quit()
+						stopServer()
 						return
 					}
 				}
 			}()
 		}, nil)
 	}()
+	onQuitRequest(stopServer)
 	if w == nil {
 		if !hidden {
 			show()
