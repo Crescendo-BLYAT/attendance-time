@@ -45,7 +45,7 @@ section{min-width:0}
 .miss b{font-size:20px;line-height:26px;font-weight:700;overflow-wrap:anywhere}
 .runs{display:flex}.runs>div{flex:1;min-width:0;padding:22px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .runs .d{font-size:26px;line-height:34px;font-weight:700}
-.sheet{overflow:auto;max-height:calc(100vh - 112px);overscroll-behavior:contain}
+.sheet{overflow:auto;max-height:calc(100vh - 176px);overscroll-behavior:contain}
 .sheet table{border-collapse:separate;border-spacing:0}
 .sheet th,.sheet td{height:31px;padding:0 2px;text-align:center;font-size:13px;width:auto;min-width:40px;background:var(--card)}
 .sheet tr>:first-child{position:sticky;left:0;z-index:1;width:92px;min-width:92px;max-width:92px;padding:0 0 0 18px;text-align:left;font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -72,7 +72,7 @@ html[data-machine=pc] nav .logo{margin:0 0 10px;border-radius:24px;-webkit-mask-
 html[data-machine=pc] main{padding:0 0 0 12px}
 html[data-machine=pc] .head{padding-top:2px}
 html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
-html[data-machine=pc] .sheet{max-height:calc(100vh - 82px - 2 * var(--space))}
+html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 @media(max-width:1250px){
   html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:200px}
   html[data-machine=pc] nav .logo{height:190px}
@@ -144,3 +144,11 @@ label.row{flex-wrap:nowrap}
   html[data-machine=pc] nav button{height:34px}
   html[data-machine=pc] nav button svg{width:28px;height:28px;padding:5px}
 }
+
+/* Rooms: an emoji in place of a drawing. */
+.tile.emo{background:var(--tint);font-size:25px;font-weight:400;font-family:"Segoe UI Emoji","Noto Color Emoji",sans-serif;line-height:1}
+.ph.del{color:var(--bad)}
+.emos{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.emos button{height:48px;border:0;border-radius:14px;background:var(--chip);font-size:24px;line-height:1;padding:0}
+.emos button[aria-pressed=true]{background:var(--soft2);box-shadow:0 0 0 2px #2a72ff}
+.seg.pages{display:inline-flex;flex-wrap:wrap;max-width:100%}

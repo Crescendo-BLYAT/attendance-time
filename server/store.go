@@ -65,6 +65,7 @@ type Mark struct {
 	At      int64  `json:"at"`
 	Device  string `json:"device"`
 	Manual  bool   `json:"manual"`
+	Room    string `json:"room,omitempty"` // where the camera saw them
 	Rev     int64  `json:"rev"`
 }
 
@@ -75,6 +76,7 @@ type Review struct {
 	Session string      `json:"session"`
 	At      int64       `json:"at"`
 	Device  string      `json:"device"`
+	Room    string      `json:"room,omitempty"`
 	Gender  string      `json:"gender"`
 	Maybe   string      `json:"maybe"`   // the registered person it looks most like, if any
 	Counted bool        `json:"counted"` // that person is already present in the session
@@ -123,7 +125,11 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema + codeSchema); err != nil {
+	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema + codeSchema + roomSchema); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err = roomsUpgrade(db); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -561,8 +567,8 @@ func (s *Store) MergePeople(keep, drop string) error {
 			return err
 		}
 		for _, q := range []string{
-			`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) SELECT session_id,?1,present,seen_at,device,manual,?2 FROM presence WHERE person_id=?3 AND present=1
-			 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,seen_at=CASE WHEN presence.present=1 THEN MIN(presence.seen_at,excluded.seen_at) ELSE excluded.seen_at END,rev=excluded.rev`,
+			`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,rev) SELECT session_id,?1,present,seen_at,device,manual,room,?2 FROM presence WHERE person_id=?3 AND present=1
+			 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,room=CASE WHEN excluded.room<>'' AND (presence.room='' OR presence.present=0 OR excluded.seen_at<presence.seen_at) THEN excluded.room ELSE presence.room END,seen_at=CASE WHEN presence.present=1 THEN MIN(presence.seen_at,excluded.seen_at) ELSE excluded.seen_at END,rev=excluded.rev`,
 			`UPDATE presence SET present=0,rev=?2 WHERE person_id=?3 AND ?1<>''`,
 			`UPDATE faces SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
 			`UPDATE OR IGNORE photos SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
@@ -604,7 +610,8 @@ func (s *Store) Duplicates() ([]Pair, error) {
 	return out, nil
 }
 
-const sessionCols = `SELECT s.id,s.date,s.start_min,s.end_min,s.room,s.created_by,s.closed,s.deleted,s.rev,
+const sessionCols = `SELECT s.id,s.date,s.start_min,s.end_min,
+ IFNULL((SELECT group_concat(room,', ') FROM (SELECT DISTINCT room FROM presence WHERE session_id=s.id AND present=1 AND room<>'' ORDER BY room COLLATE NOCASE)),s.room),s.created_by,s.closed,s.deleted,s.rev,
  (SELECT COUNT(*) FROM presence p JOIN people q ON q.id=p.person_id WHERE p.session_id=s.id AND p.present=1) FROM sessions s `
 
 type querier interface {
@@ -687,8 +694,8 @@ type MarkResult struct {
 func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, error) {
 	out := []MarkResult{}
 	err := s.write(func(tx *sql.Tx, rev int64) error {
-		var date string
-		if err := tx.QueryRow(`SELECT date FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date); errors.Is(err, sql.ErrNoRows) {
+		var date, first string
+		if err := tx.QueryRow(`SELECT date,room FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date, &first); errors.Is(err, sql.ErrNoRows) {
 			return Refusal("this session was removed on the server")
 		} else if err != nil {
 			return err
@@ -700,7 +707,11 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 				return err
 			}
 			if alive == 1 && time.UnixMilli(m.At).Format("2006-01-02") == date {
-				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,1,?,?,0,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, rev)
+				room := cleanRoom(m.Room)
+				if room == "" { // a phone from before rooms were kept on each mark
+					room = cleanRoom(first)
+				}
+				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,rev) VALUES(?,?,1,?,?,0,?,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, room, rev)
 				if err != nil {
 					return err
 				}
@@ -708,14 +719,20 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 					r.Status, r.Device, r.At = "counted", device, m.At
 				} else {
 					var present bool
-					if err := tx.QueryRow(`SELECT present,device,seen_at FROM presence WHERE session_id=? AND person_id=?`, session, m.Person).Scan(&present, &r.Device, &r.At); err != nil {
+					var had string
+					if err := tx.QueryRow(`SELECT present,device,seen_at,room FROM presence WHERE session_id=? AND person_id=?`, session, m.Person).Scan(&present, &r.Device, &r.At, &had); err != nil {
 						return err
 					}
 					r.Status = "already"
 					if !present { // someone took this person off by hand; the camera does not undo that
 						r.Status = "removed"
 					} else if m.At < r.At { // a phone that was offline saw them earlier
-						if _, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, rev, session, m.Person); err != nil {
+						if _, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,room=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, room, rev, session, m.Person); err != nil {
+							return err
+						}
+					}
+					if present && had == "" && room != "" { // marked by hand, then seen by a camera
+						if _, err := tx.Exec(`UPDATE presence SET room=?,rev=? WHERE session_id=? AND person_id=?`, room, rev, session, m.Person); err != nil {
 							return err
 						}
 					}
@@ -745,7 +762,7 @@ func (s *Store) SetPresent(session, person, by string, present bool) error {
 }
 
 func (s *Store) Marks(session string, since int64) ([]Mark, error) {
-	rows, err := s.db.Query(`SELECT session_id,person_id,present,seen_at,device,manual,rev FROM presence WHERE session_id=? AND rev>? ORDER BY seen_at`, session, since)
+	rows, err := s.db.Query(`SELECT session_id,person_id,present,seen_at,device,manual,room,rev FROM presence WHERE session_id=? AND rev>? ORDER BY seen_at`, session, since)
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +770,7 @@ func (s *Store) Marks(session string, since int64) ([]Mark, error) {
 	out := []Mark{}
 	for rows.Next() {
 		var m Mark
-		if err := rows.Scan(&m.Session, &m.Person, &m.Present, &m.At, &m.Device, &m.Manual, &m.Rev); err != nil {
+		if err := rows.Scan(&m.Session, &m.Person, &m.Present, &m.At, &m.Device, &m.Manual, &m.Room, &m.Rev); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

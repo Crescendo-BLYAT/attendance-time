@@ -7,23 +7,19 @@ import android.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.swipeUp
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -52,6 +48,8 @@ class ScreensTest(private val dark: Boolean) {
     private val photo: File? = System.getenv("ATT_FACES")?.let { File(it, "05_0.jpg") }?.takeIf { it.exists() }
     private val today = LocalDate.now()
 
+    private val rooms = Plan(listOf(Room("Main room", "\u2615"), Room("Balcony", "\uD83C\uDF3F"), Room("Music studio", "\uD83C\uDFB5")), "", 480, 600)
+
     private fun repo(): Repo {
         val ctx = RuntimeEnvironment.getApplication()
         val names = "Aisha Rahman,Andi Pratama,Bea Santos,Carlo Reyes,Dewi Lestari,Elena Cruz,Farid Hakim,Grace Tan,Hana Kim,Ivan Mendoza,Joy Navarro,Kevin Lim".split(',')
@@ -62,6 +60,7 @@ class ScreensTest(private val dark: Boolean) {
         return Repo(ctx, Vault(ctx.filesDir) { SecretKeySpec(ByteArray(32), "AES") }).apply {
             fill(AppState(true, Link("192.168.1.20", 1, "0".repeat(64), "t", "Phone 1", "Front desk PC"), true, null, people, false, 3,
                 (1..4L).map { x.copy(id = "o$it", date = today.minusDays(it).toString(), start = 480, end = 600, count = 14 - it.toInt()) }, x, marks), photo?.let { f -> people.associate { it.id to f.readBytes() } } ?: emptyMap())
+            fill(state.value.copy(plan = rooms), emptyMap())
         }
     }
 
@@ -90,23 +89,17 @@ class ScreensTest(private val dark: Boolean) {
     }
 
     @Test fun home() {
-        open("home"); shot("home")
-        ui.onNode(hasContentDescription("Change the session")).performScrollTo().performClick(); shot("home-change")
-        ui.onNodeWithText("Date").performScrollTo().performClick(); shot("home-date")
-        ui.onNodeWithText("Date").performClick()
-        ui.onNode(hasContentDescription("Start time", substring = true)).performScrollTo().performClick(); shot("home-time")
-        // The wheels turn under a finger, and a tap on a number turns to it.
-        fun start() = ui.onNode(hasContentDescription("Start time", substring = true)).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].first().removePrefix("Start time ")
-        val before = start()
-        ui.onNode(hasContentDescription("Hour", substring = true)).performTouchInput { swipeUp() }
-        ui.waitForIdle()
-        val after = start()
-        assertTrue("the hour wheel did not turn from $before", after != before)
-        ui.onNode(hasContentDescription("Minute", substring = true)).performTouchInput { swipe(center, center - Offset(0f, height * 0.6f), 1000) }
-        ui.waitForIdle()
-        assertTrue("the minute wheel did not turn from $after", start() != after && start().substringBefore(':') == after.substringBefore(':'))
-        ui.onNode(hasContentDescription("Start time", substring = true)).performClick()
-        ui.onNodeWithText("Export to Excel").performScrollTo(); shot("home-scrolled")
+        val r = open("home"); shot("home")
+        // Only the room can be chosen here: the date and time are the server's.
+        ui.onAllNodesWithText("8:00 till 10:00").onFirst().assertExists()
+        ui.onNode(hasContentDescription("Choose the room")).performScrollTo().performClick()
+        shot("home-rooms", true)
+        ui.onNodeWithText("Date").assertDoesNotExist()
+        ui.onNodeWithText("Balcony").performClick()
+        ui.onNodeWithText("Which room is this phone in?").assertDoesNotExist()
+        assertTrue(r.room == "Balcony")
+        ui.onNodeWithText("Export to Excel").assertDoesNotExist()
+        ui.onNodeWithText("Records").performScrollTo(); shot("home-scrolled")
         ui.onNodeWithText("Add a person").assertExists()
         ui.onNodeWithText("Front desk PC").assertExists()
         ui.onNodeWithText("Made by Crescendo", substring = true).performScrollTo(); shot("home-support")
@@ -127,7 +120,7 @@ class ScreensTest(private val dark: Boolean) {
     @Test fun backTwiceToStopCounting() {
         ui.mainClock.autoAdvance = false
         // A session that lasts all day: "Start counting" is off once the end time has passed.
-        open("home", repo().apply { hours = 0 to 24 * 60 }); ui.mainClock.advanceTimeBy(500)
+        open("home", repo().apply { fill(state.value.copy(plan = rooms.copy(from = 0, till = 24 * 60)), emptyMap()) }); ui.mainClock.advanceTimeBy(500)
         ui.onNodeWithText("Start counting").performClick()
         // The PC in this test does not exist. How long the phone takes to find that out depends on the network.
         for (i in 1..400) { if (ui.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty()) break; Thread.sleep(50); ui.mainClock.advanceTimeBy(50) }
@@ -192,15 +185,6 @@ class ScreensTest(private val dark: Boolean) {
 
     @Test fun result() { open("result"); shot("result") }
     @Test fun edit() { open("edit:u1"); Thread.sleep(300); shot("edit") }
-    @Test fun export() { open("export"); shot("export") }
-    @Test fun sheet() {
-        val people = listOf("Aisha Rahman" to setOf(21, 22, 23, 24, 25), "Andi Pratama" to setOf(21, 22, 24), "Bartholomew Alexander Santos-Villanueva" to setOf(23), "Carlo Reyes" to emptySet(), "Dewi Lestari" to setOf(25), "Elena Cruz" to setOf(21, 25))
-        val rows = people.mapIndexed { i, (n, d) -> SheetRow(showNumber(i + 1L), n, d) }
-        ui.setContent { AppTheme(dark) { Card { Preview(java.time.YearMonth.of(2026, 12), 28, rows) } } }
-        shot("sheet")
-        ui.onNodeWithText("6 people", useUnmergedTree = true).assertExists()
-        ui.onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(1) // the 25th
-    }
 
     @Test fun server() { open("server"); shot("server"); ui.onNodeWithText("Debug logging").performClick(); shot("server-debug"); ui.onNodeWithText("Debug logging").performClick() }
 

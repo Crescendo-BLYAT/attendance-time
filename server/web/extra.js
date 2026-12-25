@@ -9,7 +9,7 @@ const lastFound = (r) => Math.max(r.started, ...r.people.filter((p) => p.expecte
 
 icon.roll = '<path d="M9 5H6.500A1.500 1.500 0 0 0 5 6.500v13A1.500 1.500 0 0 0 6.500 21h11a1.500 1.500 0 0 0 1.500-1.500v-13A1.500 1.500 0 0 0 17.500 5H15M9 3.500h6v3H9zM8.500 14l2.500 2.500 4.500-5"/>';
 icon.moments = '<path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.700a4.600 4.600 0 0 1 8.500 2.600C20.500 15.500 12 20.500 12 20.500z"/>';
-tabs.splice(2, 0, ['roll', 'Roll call'], ['moments', 'Moments']);
+tabs.splice(3, 0, ['roll', 'Roll call'], ['moments', 'Moments']);
 
 const rollName = (x, live) => `<button ${live ? `data-roll="${x.person}" data-found="${x.found ? 0 : 1}" title="Click to correct"` : 'disabled'}><span class="who">${dot(x.found ? 'on' : 'wait')}<span>${named(person(x.person) || { name: 'Removed' })}</span></span><span class="sub${x.found ? '' : ' bad'}" title="${esc(x.device)}">${x.found ? x.manual ? 'By hand' : time(x.at) : 'Missing'}</span></button>`;
 const rollList = (title, l, live) => l.length ? `<section><h2>${title}</h2><div class="card names">${l.map((x) => rollName(x, live)).join('')}</div></section>` : '';

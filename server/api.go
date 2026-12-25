@@ -238,8 +238,6 @@ func (s *Server) PhoneHandler() http.Handler {
 	m.HandleFunc("POST /v1/marks/set", s.auth(s.hSet))
 	m.HandleFunc("GET /v1/notice", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hNotice(w, r) }))
 	m.HandleFunc("POST /v1/roll", s.auth(s.hRoll))
-	m.HandleFunc("GET /v1/export", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.export(w, r) }))
-	m.HandleFunc("GET /v1/month", s.auth(func(w http.ResponseWriter, r *http.Request, _ Device) { s.hMonth(w, r) }))
 	m.HandleFunc("POST /v1/unpair", s.auth(func(w http.ResponseWriter, r *http.Request, d Device) {
 		s.Unpair(d.ID)
 		reply(w, 200, map[string]bool{"ok": true})
@@ -366,6 +364,12 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 			res["session"] = l[0]
 		}
 	}
+	rooms, _, err := s.st.Rooms()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	res["rooms"], res["when"] = rooms, s.st.When() // what a phone may choose, and when it counts
 	res["roll"], res["noticing"] = s.st.ActiveRoll(), s.st.meta("notice") != "0"
 	if res["here"], err = here(s.st.db, s.st.now().Format("2006-01-02")); err != nil { // a phone needs this to call the roll out of reach
 		fail(w, 500, err)
@@ -406,6 +410,7 @@ func (s *Server) hUnknown(w http.ResponseWriter, r *http.Request, d Device) {
 		Person
 		Session string `json:"session"`
 		At      int64  `json:"at"`
+		Room    string `json:"room"`
 	}
 	if !body(w, r, &q) {
 		return
@@ -416,7 +421,7 @@ func (s *Server) hUnknown(w http.ResponseWriter, r *http.Request, d Device) {
 		failFor(w, 400, err)
 		return
 	}
-	res, err := s.st.AddMarks(q.Session, d.Name, []Mark{{Person: p.ID, At: q.At}})
+	res, err := s.st.AddMarks(q.Session, d.Name, []Mark{{Person: p.ID, At: q.At, Room: q.Room}})
 	var no Refusal
 	if errors.As(err, &no) {
 		res = []MarkResult{{Person: p.ID, Status: "unknown"}} // session deleted meanwhile; the person stays
@@ -434,7 +439,7 @@ func (s *Server) hReview(w http.ResponseWriter, r *http.Request, d Device) {
 	if !body(w, r, &q) {
 		return
 	}
-	q.Device = d.Name
+	q.Device, q.Room = d.Name, cleanRoom(q.Room)
 	if err := s.st.AddReview(q); err != nil {
 		failFor(w, 400, err)
 		return
@@ -464,10 +469,7 @@ func (s *Server) hJoin(w http.ResponseWriter, r *http.Request, d Device) {
 	if !body(w, r, &q) {
 		return
 	}
-	q.By = d.Name
-	if rs := []rune(q.Room); len(rs) > 60 {
-		q.Room = string(rs[:60])
-	}
+	q.By, q.Room = d.Name, cleanRoom(q.Room)
 	x, joined, err := s.st.JoinSession(q.Session, q.Late)
 	if err != nil {
 		fail(w, 400, err)

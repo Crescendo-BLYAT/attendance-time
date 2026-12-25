@@ -133,6 +133,7 @@ func (a *Admin) pages() *http.ServeMux {
 		reply(w, 200, map[string]bool{"ok": true})
 	}
 	a.adminExtra(do)
+	a.adminRooms(do, done)
 	a.adminHelpers(do)
 	a.adminGroup(m, page, do)
 	do("GET /a/state", a.state)
@@ -482,9 +483,15 @@ func (a *Admin) state(w http.ResponseWriter, r *http.Request) {
 		}
 		rows.Close()
 	}
+	rooms, others, err := a.st.Rooms()
+	if err != nil {
+		a.st.mu.Unlock()
+		fail(w, 500, err)
+		return
+	}
 	months, _ := strconv.Atoi(a.st.meta("auto_months"))
 	res := map[string]any{"name": a.Name(), "initial": a.st.meta("initial") == "1", "people": people, "sessions": sessions, "log": logs,
-		"rev": a.st.rev, "size": a.st.size(), "autoMonths": months, "debug": a.st.meta("debug") == "1", "reviews": a.st.ReviewCount()}
+		"rev": a.st.rev, "size": a.st.size(), "autoMonths": months, "debug": a.st.meta("debug") == "1", "reviews": a.st.ReviewCount(), "rooms": rooms, "otherRooms": others, "when": a.st.When()}
 	folder := a.st.meta("backup_folder")
 	a.st.mu.Unlock()
 	res["devices"], res["backups"], res["ips"], res["port"] = a.Devices(), a.st.Backups(folder), lanIPs(), a.port

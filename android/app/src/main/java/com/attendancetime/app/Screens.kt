@@ -4,15 +4,12 @@ import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.Manifest
 import android.app.DatePickerDialog
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,11 +18,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -66,7 +63,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -81,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,7 +92,6 @@ import com.google.zxing.qrcode.QRCodeReader
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
-import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
@@ -138,7 +134,6 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
             page == "moments" -> MomentsPage(repo, s, nav)
             page == "people" -> PeoplePage(repo, s, nav)
             page == "add" -> AddPage(repo, faces, nav)
-            page == "export" -> ExportPage(repo, nav)
             page == "server" -> ServerPage(repo, s, nav)
             page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
             page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
@@ -186,12 +181,13 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var clock by remember { mutableLongStateOf(repo.now()) }
     LaunchedEffect(Unit) { while (true) { clock = repo.now(); delay(5000) } }
     val (today, minute) = dayAndMinute(clock)
-    var date by rememberSaveable { mutableStateOf(today.toString()) }
-    var from by rememberSaveable { mutableIntStateOf(repo.hours.first) }
-    var till by rememberSaveable { mutableIntStateOf(repo.hours.second) }
-    var room by rememberSaveable { mutableStateOf(repo.room) }
-    var open by rememberSaveable { mutableStateOf("") }
-    var change by rememberSaveable { mutableStateOf(false) }
+    // The server sets the date and time. A set date that has gone by is today again.
+    val date = s.plan.day.takeIf { it >= today.toString() } ?: today.toString()
+    val from = s.plan.from
+    val till = s.plan.till
+    var picked by rememberSaveable { mutableStateOf(repo.room) }
+    val room = remember(s.plan, picked) { repo.chosen(s.plan) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -234,33 +230,28 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                 }
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
                     T("Everyone in the room, counted once", Modifier.fillMaxWidth(), 14.sp, C.sub, align = TextAlign.Center)
+                    if (s.lost) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.bad.copy(alpha = 0.14f)).padding(horizontal = 16.dp, vertical = 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Draw(Glyph.Computer, 20.dp, C.bad)
+                        T("Server not reachable. Using its last rooms and time. Counts are sent later.", Modifier.weight(1f), 14.sp, C.bad)
+                    }
                     Pill(problem ?: if (busy) "Starting" else "Start counting", Modifier.fillMaxWidth(), enabled = problem == null && !busy, glyph = Glyph.Camera) {
-                        focus.clearFocus(); busy = true; repo.room = room.trim(); repo.hours = from to till
+                        busy = true
                         scope.launch {
-                            try { repo.begin(date, from, till, room.trim()); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
+                            try { repo.begin(date, from, till, room.name); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
                         }
                     }
                     Column {
-                        val flip = { focus.clearFocus(); open = ""; change = !change }
-                        Head("Session") { Chip(if (change) "Done" else "Change", if (change) Glyph.Check else Glyph.Edit, if (change) "Close the session details" else "Change the session", flip) }
+                        val choose = { choosing = true }
+                        Head("Session") { Chip("Choose room", label = "Choose the room", onClick = choose) }
                         Card {
-                            Feature(Glyph.Calendar, room.trim().ifEmpty { "No room name" }, day.long(), Modifier.clickable(onClick = flip), "${hm(from)} till ${hm(till)}") { Draw(if (change) Glyph.Down else Glyph.Next, 20.dp, C.sub, 2.1f) }
-                            if (change) {
-                                Line()
-                                Item("Date", Modifier.clickable { focus.clearFocus(); open = if (open == "date") "" else "date" }) { T(day.long(), color = C.blue, weight = FontWeight.SemiBold) }
-                                if (open == "date") Month(day) { date = it.toString(); open = "" }
-                                Line()
-                                Item("Time") {
-                                    Row(Modifier.offset(x = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TimeChip(hm(from), "Start time", open == "from") { focus.clearFocus(); open = if (open == "from") "" else "from" }
-                                        T("till", size = 14.sp, color = C.sub)
-                                        TimeChip(hm(till), "End time", open == "till") { focus.clearFocus(); open = if (open == "till") "" else "till" }
-                                    }
+                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Choose the room", onClick = choose).defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                                RoomTile(room.icon)
+                                Column(Modifier.weight(1f)) {
+                                    T(room.name, size = 17.sp, weight = FontWeight.Bold)
+                                    T(day.long(), size = 14.sp, color = C.sub)
+                                    T("${hm(from)} till ${hm(till)}", size = 13.sp, color = C.sub)
                                 }
-                                if (open == "from") Wheels(from) { from = it.coerceAtMost(1425); if (till <= from) till = min(1439, from + 60) }
-                                if (open == "till") Wheels(till) { if (it > from) till = it }
-                                Line()
-                                Field("Room", room, "No name", KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)) { room = it.take(60) }
+                                Draw(Glyph.Next, 20.dp, C.sub, 2.1f)
                             }
                         }
                     }
@@ -288,11 +279,11 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     Column {
                         Head("Records")
                         Card {
+                            if (s.sessions.isEmpty()) Item("No sessions yet")
                             s.sessions.take(8).forEach { x ->
                                 Item(LocalDate.parse(x.date).long(), Modifier.clickable { repo.show(x); nav.go("result") }, "${hm(x.start)} till ${hm(x.end)}") { T("${x.count} present", size = 14.sp, color = C.sub) }
-                                Line()
+                                if (x.id != s.sessions.take(8).last().id) Line()
                             }
-                            LinkRow("Export to Excel") { nav.go("export") }
                         }
                     }
                     val context = LocalContext.current
@@ -317,6 +308,34 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         }
     }
     Notice(note) { note = null }
+    if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name; choosing = false }
+}
+
+/** A room's emoji, where other cards have a drawing. */
+@Composable
+private fun RoomTile(icon: String) = Box(Modifier.size(50.dp).clip(RoundedCornerShape(15.dp)).background(C.tint), Alignment.Center) {
+    if (icon.isEmpty()) Draw(Glyph.Calendar, 28.dp, C.onTint) else T(icon, size = 25.sp, lines = 1)
+}
+
+/** The rooms the server offers, rising from the bottom. */
+@Composable
+private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: (Room) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = close), Alignment.BottomCenter) {
+        val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+        Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(shape).background(C.card).border(1.dp, C.edge, shape).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(top = 20.dp, bottom = 18.dp)) {
+            T("Which room is this phone in?", Modifier.padding(horizontal = 22.dp).semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f, false).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
+                rooms.forEach { r ->
+                    Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 70.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        RoomTile(r.icon)
+                        T(r.name, Modifier.weight(1f), 17.sp, weight = FontWeight.SemiBold)
+                        if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
+                    }
+                }
+            }
+            T(if (rooms.isEmpty()) "No rooms yet. They appear once the server is reached." else "The list, date and time come from the server.", Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp), 14.sp, C.sub)
+        }
+    }
 }
 
 /** The maker's donation links, on white chips so the logos read in light and dark. */
@@ -341,64 +360,6 @@ private fun SupportCard(open: (String) -> Unit) = Card {
                     Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TimeChip(text: String, label: String, on: Boolean, click: () -> Unit) =
-    Box(Modifier.height(44.dp).clip(CircleShape).background(if (on) C.soft else Color.Transparent).clickable(onClick = click).semantics { contentDescription = "$label $text" }.padding(horizontal = 10.dp), Alignment.Center) { T(text, color = C.blue, weight = FontWeight.SemiBold) }
-
-@Composable
-private fun Month(day: LocalDate, pick: (LocalDate) -> Unit) {
-    var m by remember { mutableStateOf(YearMonth.from(day)) }
-    Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Small(Glyph.Back, "Previous month") { m = m.minusMonths(1) }
-            T(m.title(), size = 16.sp, weight = FontWeight.SemiBold)
-            Small(Glyph.Next, "Next month") { m = m.plusMonths(1) }
-        }
-        Row { "SMTWTFS".forEach { T(it.toString(), Modifier.weight(1f), 13.sp, C.sub, align = TextAlign.Center) } }
-        val lead = m.atDay(1).dayOfWeek.value % 7
-        for (w in 0 until (lead + m.lengthOfMonth() + 6) / 7) Row {
-            for (i in 0 until 7) {
-                val d = w * 7 + i - lead + 1
-                Box(Modifier.weight(1f).height(44.dp), Alignment.Center) {
-                    if (d in 1..m.lengthOfMonth()) {
-                        val on = m.atDay(d) == day
-                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) Blue else Color.Transparent).clickable { pick(m.atDay(d)) }, Alignment.Center) { T("$d", size = 16.sp, color = if (on) Color.White else C.text, weight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Wheels(v: Int, set: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.Center, Alignment.CenterVertically) {
-    Wheel(v / 60, 24, "Hour", { "$it" }) { set(it * 60 + v % 60) }
-    T(":", Modifier.padding(horizontal = 16.dp), 28.sp, weight = FontWeight.SemiBold)
-    Wheel(v % 60, 60, "Minute", { "%02d".format(it) }) { set(v / 60 * 60 + it) }
-}
-
-/** A wheel to flick or drag that goes round without end. It reports where it comes to rest; tapping a number turns to it. */
-@Composable
-private fun Wheel(value: Int, count: Int, label: String, text: (Int) -> String, pick: (Int) -> Unit) {
-    val row = 44.dp
-    val half = with(LocalDensity.current) { row.toPx() / 2 }
-    // The first row on screen is the one above the chosen one.
-    val list = rememberLazyListState(count * 500 + value - 1)
-    val middle by remember(list, half) { derivedStateOf { list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > half) 2 else 1 } }
-    val picked by rememberUpdatedState(pick)
-    var rests by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.drop(1).filter { !it }.collect { picked(middle % count); rests++ } }
-    // Turns back when the number it rests on was refused, and follows changes made elsewhere.
-    LaunchedEffect(value, rests) { if (!list.isScrollInProgress && middle % count != value) list.scrollToItem(middle - middle % count + value - 1) }
-    LazyColumn(Modifier.width(84.dp).height(row * 3).semantics { contentDescription = "$label ${text(value)}" }, list, flingBehavior = rememberSnapFlingBehavior(list)) {
-        items(count * 1000) { i ->
-            val on = i == middle
-            Box(Modifier.fillMaxWidth().height(row).clip(CircleShape).clickable { scope.launch { list.animateScrollToItem(i - 1) } }, Alignment.Center) { T(text(i % count), size = if (on) 28.sp else 20.sp, color = if (on) C.text else C.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
         }
     }
 }
@@ -572,7 +533,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
         Box(picture) { Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
             Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                T(session.room.ifEmpty { LocalDate.parse(session.date).long() }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
+                T(repo.countingRoom.ifEmpty { session.room.ifEmpty { LocalDate.parse(session.date).long() } }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
                 T("${hm(session.start)} till ${hm(session.end)}" + if (s.counting > 1) ", ${s.counting} phones counting" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         } }
@@ -702,7 +663,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
         if (s.unsent && !s.online && Build.VERSION.SDK_INT >= 33 && !repo.askedNotice) { repo.askedNotice = true; allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 140.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 40.dp)) {
             item {
                 Card {
                     Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
@@ -732,7 +693,6 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
             }
         }
         TitleBar(LocalDate.parse(x.date).long(), nav::back)
-        Floating { Pill("Export to Excel", Modifier.weight(1f), glyph = Glyph.Sheet) { nav.go("export") } }
     }
     photo?.let { p -> PhotoDialog(repo, p, { photo = null; nav.go("edit:${p.id}") }) { photo = null } }
 }
@@ -942,97 +902,9 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
     Notice(note) { note = null }
 }
 
-// ---- export ----
+// ---- sharing the debug log ----
 
-@Composable
-fun ExportPage(repo: Repo, nav: Nav) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val now = YearMonth.from(dayAndMinute(repo.now()).first)
-    var month by rememberSaveable { mutableStateOf(now.toString()) }
-    var pages by remember { mutableStateOf<Map<String, List<SheetRow>>?>(null) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val m = YearMonth.parse(month)
-    val file = "Attendance $month.xlsx"
-    LaunchedEffect(month) {
-        pages = null
-        try { val j = repo.month(month); pages = listOf("regular", "new").associateWith { k -> j.getJSONArray(k).map { SheetRow(optString("id"), getString("name"), getJSONArray("days").let { d -> (0 until d.length()).map { d.getInt(it) }.toSet() }) } } } catch (e: IOException) { note = why(e) }
-    }
-    fun get(then: suspend (ByteArray) -> Unit) { busy = true; scope.launch { try { then(repo.sheet(month)) } catch (e: IOException) { note = why(e) } finally { busy = false } } }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop, bottom = 130.dp), Arrangement.spacedBy(12.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val list = pages?.get(if (page == 0) "regular" else "new")
-                Card { Preview(m, if (m == now) dayAndMinute(repo.now()).first.dayOfMonth else m.lengthOfMonth(), list) }
-                Spacer(Modifier.height(12.dp))
-                Segments(listOf("Regular", "New"), page) { page = it }
-            }
-            Column {
-                Head("Month")
-                Card {
-                    Row(Modifier.fillMaxWidth().padding(6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Small(Glyph.Back, "Previous month") { month = m.minusMonths(1).toString() }
-                        T(m.title(), size = 17.sp, weight = FontWeight.SemiBold)
-                        if (m < now) Small(Glyph.Next, "Next month") { month = m.plusMonths(1).toString() } else Spacer(Modifier.width(44.dp))
-                    }
-                }
-            }
-            Column {
-                Head("File")
-                Card { Feature(Glyph.Sheet, file, "Saves to Downloads") }
-            }
-        }
-        TitleBar("Export to Excel", nav::back)
-        Floating {
-            Pill("Share", Modifier.weight(1f), main = false, enabled = !busy, glyph = Glyph.Share) { get { b -> share(context, file, b) } }
-            Pill("Save", Modifier.weight(1f), enabled = !busy, glyph = Glyph.Save) { get { b -> save(context, file, b); note = "Saved in Downloads as $file" } }
-        }
-    }
-    Notice(note) { note = null }
-}
-
-internal class SheetRow(val id: String, val name: String, val days: Set<Int>)
-
-/** A corner of the sheet: up to five people, four days and the daily count. */
-@Composable
-internal fun Preview(m: YearMonth, today: Int, list: List<SheetRow>?) {
-    val last = (list?.flatMap { it.days }?.maxOrNull() ?: today).coerceAtLeast(4)
-    val days = last - 3..last
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).semantics(mergeDescendants = true) { contentDescription = "Preview of the ${m.title()} sheet" }) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            T(m.title(), size = 17.sp, weight = FontWeight.Bold)
-            if (!list.isNullOrEmpty()) T(if (list.size == 1) "1 person" else "${list.size} people", size = 13.sp, color = C.sub)
-        }
-        PreviewRow("ID", "Name", days.map { "$it" }, C.text, FontWeight.SemiBold)
-        Box(Modifier.fillMaxWidth().height(140.dp)) {
-            if (list != null && list.isEmpty()) T("Nobody on this page", Modifier.padding(top = 12.dp), 14.sp, C.sub)
-            Column { list?.take(5)?.forEach { r -> PreviewRow(r.id, r.name, days.map { if (it in r.days) "\u25CF" else "" }, C.sub, FontWeight.Normal) } }
-        }
-        PreviewRow("", "Present", days.map { d -> if (list == null) "" else "${list.count { d in it.days }}" }, C.text, FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun PreviewRow(id: String, name: String, cells: List<String>, color: Color, weight: FontWeight) = Column {
-    Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
-        T(id, Modifier.width(66.dp), 11.sp, C.sub, weight, lines = 1)
-        T(name, Modifier.weight(1f), 13.sp, color, weight, lines = 1)
-        cells.forEach { T(it, Modifier.width(28.dp), if (it == "\u25CF") 10.sp else 13.sp, C.text, weight, TextAlign.Center) }
-    }
-    if (name != "Present") Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
-}
-
-private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-private suspend fun save(context: Context, name: String, b: ByteArray) = withContext(Dispatchers.IO) {
-    val r = context.contentResolver
-    val u = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, XLSX); put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS) }) ?: throw IOException("The file could not be saved")
-    r.openOutputStream(u)?.use { it.write(b) } ?: throw IOException("The file could not be saved")
-}
-
-private suspend fun share(context: Context, name: String, b: ByteArray, type: String = XLSX) {
+private suspend fun share(context: Context, name: String, b: ByteArray, type: String) {
     val u = withContext(Dispatchers.IO) { val f = File(context.cacheDir, "sheets").apply { deleteRecursively(); mkdirs() }.resolve(name); f.writeBytes(b); FileProvider.getUriForFile(context, "${context.packageName}.files", f) }
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }

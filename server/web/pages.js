@@ -149,14 +149,54 @@ function countdown() {
 }
 setInterval(countdown, 500);
 
+// The same pages as the Excel file: Global, New and one per room.
+const sheetPages = (s) => [['regular', 'Global', s.regular], ['new', 'New', s.new], ...s.rooms.map((r) => ['room:' + r.name, r.name, r.rows])];
 views.sheets = () => {
   if (!month) month = today().slice(0, 7);
-  const [y, m] = month.split('-').map(Number), l = sheet && sheetKey.startsWith(month) ? sheet[sheetPage] : [], days = [...new Set(sheet && sheetKey.startsWith(month) ? [...sheet.regular, ...sheet.new].flatMap((r) => r.days) : [])].sort((a, b) => a - b);
-  const now = (d) => today() === month + '-' + String(d).padStart(2, '0') ? ' class="now"' : '', tab = (k, t) => `<button data-sheet="${k}" aria-pressed="${sheetPage === k}">${t}</button>`;
-  return `<div class="head"><div style="display:flex;align-items:center;gap:6px;margin-left:-8px"><button class="btn arrow" data-month="-1" aria-label="Previous month">${pic('prev')}</button><h1>${ML[m - 1]} ${y}</h1><button class="btn arrow" data-month="1" ${month >= today().slice(0, 7) ? 'disabled' : ''} aria-label="Next month">${pic('next')}</button></div><div class="act"><div class="seg">${tab('regular', 'Regular')}${tab('new', 'New')}</div>${btn('Save as Excel', 'export', 'go', 'save')}</div></div>
+  const [y, m] = month.split('-').map(Number), all = sheet && sheetKey.startsWith(month) ? sheetPages(sheet) : [];
+  if (all.length && !all.some(([k]) => k === sheetPage)) sheetPage = 'regular';
+  const l = (all.find(([k]) => k === sheetPage) || [0, 0, []])[2], days = [...new Set(all.slice(0, 2).flatMap(([, , rows]) => rows).flatMap((r) => r.days))].sort((a, b) => a - b);
+  const now = (d) => today() === month + '-' + String(d).padStart(2, '0') ? ' class="now"' : '', tab = ([k, t]) => `<button data-sheet="${esc(k)}" aria-pressed="${sheetPage === k}">${esc(t)}</button>`;
+  return `<div class="head"><div style="display:flex;align-items:center;gap:6px;margin-left:-8px"><button class="btn arrow" data-month="-1" aria-label="Previous month">${pic('prev')}</button><h1>${ML[m - 1]} ${y}</h1><button class="btn arrow" data-month="1" ${month >= today().slice(0, 7) ? 'disabled' : ''} aria-label="Next month">${pic('next')}</button></div>${S.helper ? '' : `<div class="act">${btn('Save as Excel', 'export', 'go', 'save')}</div>`}</div>
+  ${all.length ? `<div><div class="seg pages">${all.map(tab).join('')}</div></div>` : ''}
   ${days.length && l.length ? card(`<table><thead><tr><th>ID</th><th>Name</th>${days.map((d) => `<th${now(d)}>${D[new Date(y, m - 1, d).getDay()]}<br>${d}</th>`).join('')}</tr></thead><tbody>${l.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td>${days.map((d) => `<td${now(d)}>${r.days.includes(d) ? '●' : ''}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td></td><td>Present</td>${days.map((d) => `<td${now(d)}>${l.filter((r) => r.days.includes(d)).length}</td>`).join('')}</tr></tfoot></table>`, 'sheet')
     : `<div class="card empty">${days.length ? 'Nobody is on this page.' : 'Nobody was counted in this month.'}</div>`}`;
 };
+
+// ---- rooms, and when phones count. Only the server has this page. ----
+const icons = ['☕', '🌿', '🎵', '📚', '🎨', '🏀', '🙏', '💻', '🍳', '🧒', '🎭', '🚪'];
+const emo = (e) => `<span class="tile emo" aria-hidden="true">${esc(e)}</span>`;
+views.rooms = () => {
+  const w = S.when, used = (r) => r.used ? 'Counted in ' + n(r.used, 'session') : 'Not used yet';
+  const one = (r, i) => row(emo(r.icon), esc(r.name), used(r), `<span class="act"><button class="ph" data-room="${i}" aria-label="Edit ${esc(r.name)}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.pen}</svg></button>${S.rooms.length > 1 ? `<button class="ph del" data-unroom="${i}" aria-label="Delete ${esc(r.name)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.bin}</svg></button>` : ''}</span>`);
+  return `<div class="head"><h1>Rooms</h1><div class="act">${btn('Add room', 'addroom', 'go', 'plus')}</div></div>
+  ${part('Date and time', card(row(tile('today'), w.day ? day(w.day) : 'Today', w.day ? 'For this one day. It returns to Today afterwards.' : 'Or one set date for a special event. It returns to Today afterwards.', btn('Change', 'setday')) + row(tile('clock'), `${hm(w.from)} till ${hm(w.till)}`, 'The same for every room, every day, until you change it.', btn('Change', 'settime'))))}
+  ${part('Rooms phones can choose', card(S.rooms.map(one).join('')))}
+  ${S.otherRooms.length ? part('Used before, not on the list', card(S.otherRooms.map((r, i) => row(emo('🚪'), esc(r.name), used(r) + '. Its attendance is kept.', `<button class="btn sm" data-other="${i}">Add to list</button>`)).join(''))) : ''}`;
+};
+function roomBox(was, name, mark) {
+  const d = dialog(`<h3>${was ? 'Edit room' : 'Add room'}</h3><label class="f">Name<input class="in" name="n" maxlength="31" required autocomplete="off" value="${esc(name)}"></label><div class="f">Icon<div class="emos">${icons.map((e) => `<button type="button" data-emo="${e}" aria-pressed="${e === mark}">${e}</button>`).join('')}</div></div><label class="f">Or type any emoji<input class="in" name="i" maxlength="16" required autocomplete="off" value="${esc(mark)}"></label>${was ? '<p class="sub">A new name also shows on past sheets.</p>' : ''}<div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
+    const f = d.querySelector('form'); run(() => api('/a/room', { was, name: f.n.value, icon: f.i.value }), 'Saved');
+  });
+  const pick = () => d.querySelectorAll('[data-emo]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.emo === d.querySelector('[name=i]').value));
+  d.querySelectorAll('[data-emo]').forEach((b) => b.onclick = () => { d.querySelector('[name=i]').value = b.dataset.emo; pick(); });
+  d.querySelector('[name=i]').oninput = pick;
+}
+acts.addroom = () => roomBox('', '', icons[0]);
+const when_ = (more) => run(() => api('/a/when', { ...S.when, ...more }), 'Saved');
+acts.setday = () => dialog(`<h3>Date</h3><p class="sub">Phones can start counting on this day only.</p><label class="f">Date<input class="in" type="date" name="d" min="${today()}" value="${S.when.day || today()}" required></label><div class="end">${S.when.day ? '<button class="btn left" value="today" formnovalidate id="always">Back to Today</button>' : ''}<button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => when_({ day: d.querySelector('form').d.value }));
+document.addEventListener('click', (e) => { if (e.target.id === 'always') { e.preventDefault(); $('#dlg').close(); when_({ day: '' }); } });
+const clockValue = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const minutes = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+acts.settime = () => dialog(`<h3>Time</h3><p class="sub">Every room counts in this time frame. An end of 00:00 means midnight.</p><label class="f">From<input class="in" type="time" name="a" value="${clockValue(S.when.from)}" required></label><label class="f">Till<input class="in" type="time" name="b" value="${clockValue(S.when.till)}" required></label><div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
+  const f = d.querySelector('form'); when_({ from: minutes(f.a.value), till: minutes(f.b.value) || 1440 });
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.room) { const r = S.rooms[+d.room]; roomBox(r.name, r.name, r.icon); }
+  else if (d.other) roomBox('', S.otherRooms[+d.other].name, '🚪');
+  else if (d.unroom) { const r = S.rooms[+d.unroom]; ask('Delete ' + esc(r.name) + '?', 'Phones can no longer choose it. Its past attendance stays, and the Excel file still has a page for it in the months it was used.', 'Delete room', () => run(() => api('/a/room/delete', { name: r.name }), 'Room deleted'), true); }
+});
 const activity = () => part('Activity', card(S.log.length ? S.log.slice(0, 8).map((l) => `<div class="row" style="min-height:46px"><span>${esc(l.text)}</span><span class="sub" style="flex:none">${short(l.at)}, ${time(l.at)}</span></div>`).join('') : '<div class="empty">Nothing yet.</div>'));
 views.care = () => {
   const c = counts || {};

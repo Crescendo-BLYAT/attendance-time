@@ -26,6 +26,7 @@ const n = (c, one, many) => c + ' ' + (c === 1 ? one : many || one + 's');
 
 const icon = {
   today: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.3c2.2.8 3.5 2.9 3.5 5.7"/>',
+  rooms: '<path d="M5 21V4h14v17M3 21h18M14.5 12.5h.01"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', bin: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
   phones: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', sheets: '<path d="M4 4h16v16H4zM4 9.5h16M4 15h16M10 4v16"/>',
   care: '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
   pc: '<rect x="5" y="5.5" width="14" height="9.5" rx="1.5"/><path d="M2.5 18.5h19"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
@@ -68,13 +69,13 @@ function meant(list, text) {
 }
 const face = (p) => unknown(p) ? '<span class="tile face hot" aria-hidden="true">?</span>' : `<span class="tile face" aria-hidden="true">${esc(p.name.split(' ').filter(Boolean).filter((w, i, l) => !i || i === l.length - 1).map((w) => [...w][0].toUpperCase()).join(''))}</span>`;
 const photoBtn = (p) => p.hasPhoto ? `<button class="ph" data-photo="${p.id}" aria-label="Photo of ${esc(p.name)}" title="Photo">${cam}</button>` : '';
-const tabs = [['today', 'Today'], ['people', 'People'], ['phones', 'Devices'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
+const tabs = [['today', 'Today'], ['rooms', 'Rooms'], ['people', 'People'], ['phones', 'Devices'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
 const by = (s) => S.people.filter((p) => p.status === s);
 const today = () => iso(new Date(S.now));
 const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.getMinutes(), l = S.sessions.filter((x) => x.date === today()); return l.find((x) => !x.closed && x.start <= m && x.end > m) || l[0]; };
 
 // A helper's device has no backups, settings or pairing of its own.
-const serverOnly = ['phones', 'care', 'settings'];
+const serverOnly = ['rooms', 'phones', 'care', 'settings'];
 const open = () => tabs.filter(([k]) => !S.helper || !serverOnly.includes(k));
 
 function drawNav() {

@@ -332,11 +332,6 @@ func (c *Client) Handler() http.Handler {
 			fail(w, 400, errors.New("the request could not be read"))
 			return
 		}
-		// The sheet is saved here, on the helper's own machine.
-		if r.Method == "POST" && r.URL.Path == "/a/export" {
-			c.export(w, r, l, data)
-			return
-		}
 		path := r.URL.Path
 		if r.URL.RawQuery != "" {
 			path += "?" + r.URL.RawQuery
@@ -375,30 +370,6 @@ func (c *Client) Handler() http.Handler {
 		}
 		m.ServeHTTP(w, r)
 	})
-}
-
-func (c *Client) export(w http.ResponseWriter, r *http.Request, l *link, data []byte) {
-	var q struct{ Month string }
-	if json.Unmarshal(data, &q) != nil {
-		fail(w, 400, errors.New("the request could not be read"))
-		return
-	}
-	if _, err := time.Parse("2006-01", q.Month); err != nil {
-		fail(w, 400, errors.New("choose a month"))
-		return
-	}
-	res, err := c.send(r.Context(), l, "GET", "/a/sheet?month="+q.Month, nil)
-	if err != nil {
-		fail(w, 502, errors.New("cannot reach "+l.ServerName))
-		return
-	}
-	defer res.Body.Close()
-	file, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
-	if err != nil || res.StatusCode != 200 {
-		fail(w, 502, errors.New("the sheet could not be fetched"))
-		return
-	}
-	saveDownload(w, c.sys, q.Month, file)
 }
 
 // ownPage is what shows without a server: the page to connect from.

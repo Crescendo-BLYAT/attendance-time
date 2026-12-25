@@ -44,7 +44,7 @@ func who(r *http.Request) actor {
 // helperMay lists everything a helper may call. All else stays on the server.
 var helperMay = map[string]bool{
 	"GET /a/state": true, "GET /a/photo": true, "GET /a/duplicates": true, "GET /a/marks": true, "GET /a/reviews": true,
-	"GET /a/alike": true, "GET /a/review/photo": true, "GET /a/sheet": true, "GET /a/month": true, "GET /a/extra": true,
+	"GET /a/alike": true, "GET /a/review/photo": true, "GET /a/month": true, "GET /a/extra": true,
 	"POST /a/lock": true, "POST /a/move": true, "POST /a/person": true, "POST /a/person/remove": true, "POST /a/merge": true,
 	"POST /a/mark": true, "POST /a/session/close": true, "POST /a/session/delete": true, "POST /a/initial/end": true,
 	"POST /a/review": true, "POST /a/roll": true,

@@ -115,7 +115,7 @@ func TestNewPageStartOverAndMerge(t *testing.T) {
 	}
 	s.SetStatus([]string{b.ID}, "regular")
 	f, _ = s.Workbook(time.Now().Format("2006-01"))
-	if v, _ := f.GetCellValue("Regular", "B4"); v != "Budi" {
+	if v, _ := f.GetCellValue("Global", "B4"); v != "Budi" {
 		t.Fatal("Budi should have moved to page 1, got", v)
 	}
 	// Merge: Budi was counted, Aisha keeps one mark for the day.

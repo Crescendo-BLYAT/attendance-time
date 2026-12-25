@@ -26,9 +26,10 @@ Both apps follow the light or dark setting of the device. The people shown are m
 1. **PC:** run `AttendanceTime-Setup-1.9.3.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
-4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first; swipe the time wheels or tap a number.
+4. **Rooms:** on the PC choose **Rooms** to add your rooms and set the time. See [Rooms, date and time](#rooms-date-and-time).
+5. **Count:** tap **Start counting**. If the phone is in another room, tap the **Session** card first and choose it.
 
-Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person**, **Server** and **Export to Excel** are there too.
+Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person** and **Server** are there too.
 
 Nobody has to pose. People are added while you count, once they face the camera for a moment. **Add a person** takes one photo from the front. To name a whole group at once, see [Add everyone from one photo](#add-everyone-from-one-photo).
 
@@ -72,7 +73,7 @@ Good to know:
 - Keep the tablet plugged in. The server goes on with the screen off or another app open, and a small notification shows that it runs. **Settings**, **Stop** ends it.
 - After a restart the server starts by itself once the tablet has been unlocked. Some makers, Samsung among them, also have their own list of apps that are put to sleep. Leave Attendance Server off that list.
 - If the tablet has a PIN or fingerprint, the app asks for it before it shows names and photos. The server runs while the app is locked.
-- **Save as Excel** puts the file in Downloads and offers to share it. The second backup folder can be a USB drive or memory card.
+- Under **Sheets**, **Save as Excel** puts the file in Downloads and offers to share it. The second backup folder can be a USB drive or memory card.
 
 **Moving from the PC:** on the PC choose **Maintenance**, **Back up now**, then **Open folder**, and copy the newest `.attbak` file to the tablet. Note the **Recovery code**. On the tablet choose **Maintenance**, **Choose backup**, and type the code. Then unpair each phone under **Server** and pair it with the tablet. Counts not sent yet are lost when a phone is unpaired, so let phones send them to the PC first.
 
@@ -87,11 +88,25 @@ One PC or tablet is the server and keeps the list. Other PCs and tablets on the 
    **On another tablet:** install `AttendanceTabletClient-1.9.3.apk` and open **Attendance Client**. It only connects; it cannot be a server.
 3. Type your name and the code. If the server is not found, type its address too.
 
-A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and saving the Excel file to their own device. Changes show on every screen within a few seconds. **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
+A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen within a few seconds. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
 
 **One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
 
 A PC that keeps people, sessions or paired phones stays a server, also after an update. The tablet client runs only while you use it: it has no notification and does not start with the tablet. To stop helping, choose **Disconnect**. To stop someone else helping, choose **Remove** under **Devices** on the server.
+
+## Rooms, date and time
+
+The server decides where and when a count happens. Phones only choose which room they are in.
+
+On the PC or tablet, open **Rooms**:
+
+- **Add room** gives it a name and an emoji, which the phones show. A new server starts with **Main room**, and there is always at least one room.
+- **Time** is the same for every room, every day, until you change it.
+- **Date** is today, unless you set one later day for a special event. After that day it is today again.
+- A new name for a room also shows on past sheets. Deleting a room keeps its attendance.
+- Room names used before there was a list are under **Used before, not on the list**.
+
+A phone that cannot reach the server goes on with the rooms and time it last got. If the room was deleted or the time changed meanwhile, its count keeps what it was made with. Update the phones together with the server: an older phone app still picks its own date, time and room.
 
 ## How counting works
 
@@ -173,7 +188,14 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 ## The Excel file
 
-One file per month, saved from the phone or the server. The PC window and the tablet also show the month on screen under **Sheets**. The phone shows the last four days with their count before you save or share it. Page 1 is Regular and page 2 is New. Each page has an ID column, a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+One file per month, saved on the server only, under **Sheets**. The same pages show there on screen.
+
+- **Global** has the Regular people, and **New** the New ones.
+- Then comes one page per room, with the people from both who were first seen there.
+- Each day is decided by itself. Someone first seen in the Balcony on Monday and in the Main room on Tuesday is on both pages, with that day marked on each.
+- Someone marked present by hand is on **Global** or **New** only, until a camera sees them.
+
+Each page has an ID column, a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
 
 ## Looking after the database
 

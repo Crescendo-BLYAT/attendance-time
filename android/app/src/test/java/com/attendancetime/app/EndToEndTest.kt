@@ -161,9 +161,11 @@ class EndToEndTest {
         until("sent after the server is back") { a.state.value.waiting == 0 && a.state.value.people.any { it.name == away } }
         until("other phone too") { b.state.value.people.size == 8 }
 
-        val month = a.month(today.toString().take(7))
+        val month = JSONObject(pc("/a/month?month=" + today.toString().take(7)))
         assertEquals(6, month.getJSONArray("regular").length()); assertEquals(2, month.getJSONArray("new").length())
-        File("/tmp/e2e.xlsx").writeBytes(a.sheet(today.toString().take(7)))
+        // Both phones counted in the same session, and everyone is on the page of the room that saw them first.
+        val rooms = month.getJSONArray("rooms").map { getString("name") to getJSONArray("rows").length() }.toMap()
+        assertEquals("$rooms", 8, rooms.getValue("Main room"))
 
         // Someone says the last Unknown is Miguel. Both entries become one on every phone, and the camera knows that face as Miguel from then on.
         val miguel = a.state.value.people.first { it.name == "Miguel Aquino" }.id

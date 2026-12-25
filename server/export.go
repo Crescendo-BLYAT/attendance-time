@@ -3,8 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/xuri/excelize/v2"
@@ -18,17 +20,30 @@ type sheetRow struct {
 
 func (r *sheetRow) has(d int) bool { return slices.Contains(r.Days, d) }
 
-// month gathers who was present on which day, split into the two pages.
-func (s *Store) month(month string) (map[string][]*sheetRow, time.Time, error) {
+type roomPage struct {
+	Name string      `json:"name"`
+	Rows []*sheetRow `json:"rows"`
+}
+
+// sheets is a month as it is written out: everyone by status, then one page per
+// room with those first seen there on each day.
+type sheets struct {
+	regular, fresh []*sheetRow
+	rooms          []roomPage
+}
+
+// month gathers who was present on which day.
+func (s *Store) month(month string) (sheets, time.Time, error) {
+	var out sheets
 	t, err := time.Parse("2006-01", month)
 	if err != nil {
-		return nil, t, errors.New("the month is not valid")
+		return out, t, errors.New("the month is not valid")
 	}
-	pages := map[string][]*sheetRow{}
 	byID := map[string]*sheetRow{}
+	order := []string{} // by name
 	rows, err := s.db.Query(`SELECT id,name,status,IFNULL((SELECT MIN(n) FROM numbers WHERE person_id=p.id AND old=0),0) FROM people p WHERE deleted=0 OR EXISTS(SELECT 1 FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.person_id=p.id AND x.present=1 AND s.deleted=0 AND s.date LIKE ?) ORDER BY name COLLATE NOCASE`, month+"-%")
 	if err != nil {
-		return nil, t, err
+		return out, t, err
 	}
 	for rows.Next() {
 		var id, status string
@@ -37,33 +52,125 @@ func (s *Store) month(month string) (map[string][]*sheetRow, time.Time, error) {
 		rows.Scan(&id, &r.Name, &status, &n)
 		r.ID = showNumber(n)
 		byID[id] = r
-		pages[status] = append(pages[status], r)
-	}
-	rows.Close()
-	rows, err = s.db.Query(`SELECT DISTINCT x.person_id,s.date FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.present=1 AND s.deleted=0 AND s.date LIKE ? ORDER BY s.date`, month+"-%")
-	if err != nil {
-		return nil, t, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, date string
-		rows.Scan(&id, &date)
-		if d, err := time.Parse("2006-01-02", date); err == nil && byID[id] != nil {
-			byID[id].Days = append(byID[id].Days, d.Day())
+		order = append(order, id)
+		if status == "new" {
+			out.fresh = append(out.fresh, r)
+		} else {
+			out.regular = append(out.regular, r)
 		}
 	}
-	return pages, t, rows.Err()
+	rows.Close()
+	// The first room that saw someone on a day gets that day. A mark made by hand has no room.
+	rows, err = s.db.Query(`SELECT x.person_id,s.date,x.room FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.present=1 AND s.deleted=0 AND s.date LIKE ? ORDER BY s.date,x.room='',x.seen_at`, month+"-%")
+	if err != nil {
+		return out, t, err
+	}
+	defer rows.Close()
+	there := map[string]map[string][]int{} // room, person, days
+	spelled := map[string]string{}
+	last := ""
+	seen := map[string]bool{}
+	for rows.Next() {
+		var id, date, room string
+		rows.Scan(&id, &date, &room)
+		d, err := time.Parse("2006-01-02", date)
+		if err != nil || byID[id] == nil {
+			continue
+		}
+		if date != last {
+			last, seen = date, map[string]bool{}
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		byID[id].Days = append(byID[id].Days, d.Day())
+		if room == "" {
+			continue
+		}
+		k := strings.ToLower(room)
+		if there[k] == nil {
+			there[k], spelled[k] = map[string][]int{}, room
+		}
+		there[k][id] = append(there[k][id], d.Day())
+	}
+	if err := rows.Err(); err != nil {
+		return out, t, err
+	}
+	rows.Close()
+	listed, _, err := s.Rooms()
+	if err != nil {
+		return out, t, err
+	}
+	names := []string{}
+	for _, r := range listed {
+		names = append(names, r.Name)
+		delete(spelled, strings.ToLower(r.Name))
+	}
+	// Rooms since deleted, or typed on a phone before there was a list.
+	gone := slices.Collect(maps.Values(spelled))
+	slices.Sort(gone)
+	for _, name := range append(names, gone...) {
+		p := roomPage{Name: name, Rows: []*sheetRow{}}
+		for _, id := range order {
+			if days := there[strings.ToLower(name)][id]; days != nil {
+				p.Rows = append(p.Rows, &sheetRow{ID: byID[id].ID, Name: byID[id].Name, Days: days})
+			}
+		}
+		out.rooms = append(out.rooms, p)
+	}
+	return out, t, nil
 }
 
-// Workbook builds the month's file: page 1 "Regular", page 2 "New".
+// pageName makes a room's name fit for an Excel page that is not in used yet.
+func pageName(name string, used map[string]bool) string {
+	clean := strings.Trim(strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`[]:*?/\`, r) {
+			return '-'
+		}
+		return r
+	}, name), "' ")
+	if clean == "" {
+		clean = "Room"
+	}
+	for i := 1; ; i++ {
+		n, end := []rune(clean), ""
+		if i > 1 {
+			end = fmt.Sprintf(" (%d)", i)
+		}
+		if room := 31 - len(end); len(n) > room {
+			n = n[:room]
+		}
+		p := strings.TrimRight(string(n), "' ") + end
+		if !used[strings.ToLower(p)] {
+			used[strings.ToLower(p)] = true
+			return p
+		}
+	}
+}
+
+// Workbook builds the month's file: "Global" for Regular people, "New", then a page per room.
 func (s *Store) Workbook(month string) (*excelize.File, error) {
-	pages, t, err := s.month(month)
+	m, t, err := s.month(month)
 	if err != nil {
 		return nil, err
 	}
 	f := excelize.NewFile()
-	f.SetSheetName("Sheet1", "Regular")
+	f.SetSheetName("Sheet1", "Global")
 	f.NewSheet("New")
+	type page struct {
+		sheet string
+		list  []*sheetRow
+	}
+	all := []page{{"Global", m.regular}, {"New", m.fresh}}
+	used := map[string]bool{"global": true, "new": true, "history": true}
+	for _, r := range m.rooms {
+		name := pageName(r.Name, used)
+		if _, err := f.NewSheet(name); err != nil {
+			return nil, err
+		}
+		all = append(all, page{name, r.Rows})
+	}
 	line := []excelize.Border{}
 	for _, side := range []string{"left", "right", "top", "bottom"} {
 		line = append(line, excelize.Border{Type: side, Color: "D9D9DE", Style: 1})
@@ -86,8 +193,8 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 	hName, hDay, name, dot, total := style(true, false, true, ""), style(true, true, true, ""), style(false, false, false, ""), style(false, true, false, ""), style(true, true, true, "0;;")
 	days := t.AddDate(0, 1, -1).Day()
 	cell := func(c, r int) string { x, _ := excelize.CoordinatesToCellName(c, r); return x }
-	for sheet, status := range map[string]string{"Regular": "regular", "New": "new"} {
-		list := pages[status]
+	for _, p := range all {
+		sheet, list := p.sheet, p.list
 		n := max(len(list), 1)
 		last := 2 + n
 		f.SetCellValue(sheet, "A1", t.Format("January 2006"))
@@ -137,18 +244,14 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 
 // hMonth is the month's sheet as data, for a phone or tablet to show.
 func (s *Server) hMonth(w http.ResponseWriter, r *http.Request) {
-	pages, _, err := s.st.month(r.URL.Query().Get("month"))
+	m, _, err := s.st.month(r.URL.Query().Get("month"))
 	if err != nil {
 		fail(w, 400, err)
 		return
 	}
-	out := map[string][]sheetRow{"regular": {}, "new": {}}
-	for k, l := range pages {
-		for _, x := range l {
-			out[k] = append(out[k], *x)
-		}
-	}
-	reply(w, 200, out)
+	list := func(l []*sheetRow) []*sheetRow { return append([]*sheetRow{}, l...) }
+	rooms := append([]roomPage{}, m.rooms...)
+	reply(w, 200, map[string]any{"regular": list(m.regular), "new": list(m.fresh), "rooms": rooms})
 }
 
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {

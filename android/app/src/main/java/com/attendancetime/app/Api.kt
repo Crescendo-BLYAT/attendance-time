@@ -42,6 +42,10 @@ data class Session(val id: String, val date: String, val start: Int, val end: In
     /** Begun without the PC, which has not heard of it yet. */
     val local get() = id.startsWith(Repo.LOCAL)
 }
+/** A room the server offers, with the emoji it chose for it. */
+data class Room(val name: String, val icon: String)
+/** What the server set for counting: its rooms, a date (empty for today) and a time frame. */
+data class Plan(val rooms: List<Room> = emptyList(), val day: String = "", val from: Int = 480, val till: Int = 600)
 data class Mark(val person: String, val present: Boolean, val at: Long, val device: String, val manual: Boolean)
 data class Link(val host: String, val port: Int, val print: String, val token: String, val phone: String, val server: String)
 
@@ -157,6 +161,12 @@ fun JSONObject.person() = Person(getString("id"), getString("name"), optString("
     optJSONArray("faces")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } } ?: emptyList(), optBoolean("hasPhoto"),
     optLong("num"), optJSONArray("was")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList())
 fun JSONObject.session() = Session(getString("id"), getString("date"), getInt("start"), getInt("end"), optString("room"), optBoolean("closed"), optInt("count"))
+fun Plan.json() = JSONObject().put("rooms", JSONArray().also { a -> rooms.forEach { a.put(JSONObject().put("name", it.name).put("icon", it.icon)) } }).put("when", JSONObject().put("day", day).put("from", from).put("till", till))
+/** Reads "rooms" and "when" as the server sends them. Null from a server that has neither. */
+fun JSONObject.plan(): Plan? {
+    val w = optJSONObject("when") ?: return null
+    return Plan(optJSONArray("rooms")?.map { Room(getString("name"), optString("icon")) } ?: emptyList(), w.optString("day"), w.getInt("from"), w.getInt("till"))
+}
 fun JSONObject.mark() = Mark(getString("person"), getBoolean("present"), getLong("at"), optString("device"), optBoolean("manual"))
 fun JSONArray.floats() = FloatArray(length()) { getDouble(it).toFloat() }
 fun FloatArray.json() = JSONArray().also { a -> forEach { a.put(it.toDouble()) } }
