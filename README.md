@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Attendance Time logo" width="512" height="512">
+</p>
+
 # Attendance Time
 
 Counts who is in the room with a phone's back camera and face recognition. Several phones can count at once in the same building. A Windows PC on the same network keeps the shared list, so nobody is counted twice.
@@ -6,6 +10,7 @@ Counts who is in the room with a phone's back camera and face recognition. Sever
 | --- | --- |
 | `android/` | The phone app (Kotlin, Jetpack Compose, Android 10 and up, light and dark) |
 | `server/` | Attendance Server for Windows 10 and 11 (Go, SQLite) |
+| Apple version | An iPhone app is planned. It is not available yet |
 
 ## Set up
 
