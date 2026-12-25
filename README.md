@@ -94,13 +94,14 @@ GitHub builds and publishes releases by itself when a version tag is pushed.
 
 1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
 2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
-3. Commit, then push the tag:
+3. Commit and push to `main`.
+4. On the [new release page](https://github.com/Crescendo-BLYAT/attendance-time/releases/new), type the tag `v1.0.2`, choose **Create new tag**, and press **Publish release**. Leave the title and notes empty. Or push the tag with git:
 
 ```sh
 git tag v1.0.2 && git push origin v1.0.2
 ```
 
-The release gets that changelog section as its notes, with the signed APK and `AttendanceServer.exe` attached. It stops without publishing if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
+The release gets that changelog section as its notes, with the signed APK and `AttendanceServer.exe` attached once the build finishes. Nothing is attached if the tag, app version and changelog do not match, a test fails, or the APK was signed with the wrong key.
 
 To try a build without publishing, open **Actions**, then **Release**, then **Run workflow**.
 

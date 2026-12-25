@@ -147,5 +147,11 @@ jobs:
       - name: Create the release
         run: |
           scripts/release-notes.sh "$VERSION" > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Attendance Time $VERSION" --notes-file notes.md \
-            "files/AttendanceTime-$VERSION.apk" files/AttendanceServer.exe
+          # The release already exists when the tag was made on the GitHub Releases page.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber "files/AttendanceTime-$VERSION.apk" files/AttendanceServer.exe
+            gh release edit "$GITHUB_REF_NAME" --title "Attendance Time $VERSION" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Attendance Time $VERSION" --notes-file notes.md \
+              "files/AttendanceTime-$VERSION.apk" files/AttendanceServer.exe
+          fi
