@@ -4,6 +4,9 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Fixed: making the Windows window small no longer squeezes text or cuts off buttons. Un-maximising gives a roomy window that fits your screen's scaling, it cannot be dragged smaller than its pages can show, and the pages rearrange to fit.
+- The tablet apps fit small, narrow and freely resized windows, such as on Samsung DeX and in split screen.
+
 ## 1.9.3 - 2026-12-26
 
 - Windows now shows **Crescendo_BLYAT** as the publisher, for both the server and the client, and the app's size under **Installed apps**.

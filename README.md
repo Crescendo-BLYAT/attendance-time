@@ -36,6 +36,8 @@ Going back on the home page asks for a second time before the app closes. The sa
 
 The files are not signed by a known publisher. Windows may show a SmartScreen notice (choose **More info**, then **Run anyway**), and Android asks you to allow installs from the app you opened the APK with.
 
+The window opens maximised. Un-maximised or snapped to a side it stays usable: its pages rearrange to fit.
+
 Closing the PC window leaves the server running in the tray. Use **Quit** in the tray menu to stop it.
 
 ## Installing on Windows
@@ -57,7 +59,7 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing. Run
 
 ## A tablet as the server
 
-A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
+A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom. It also fits resized windows, such as on Samsung DeX and in split screen.
 
 1. **Install** `AttendanceTabletServer-1.9.3.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.

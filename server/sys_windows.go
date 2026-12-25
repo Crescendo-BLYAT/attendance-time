@@ -51,6 +51,10 @@ var (
 	sendMessage  = user32.NewProc("SendMessageW")
 	foreground   = user32.NewProc("SetForegroundWindow")
 	setWndProc   = user32.NewProc("SetWindowLongPtrW")
+	setWindowPos = user32.NewProc("SetWindowPos")
+	windowDpi    = user32.NewProc("GetDpiForWindow")
+	fromWindow   = user32.NewProc("MonitorFromWindow")
+	monitorInfo  = user32.NewProc("GetMonitorInfoW")
 	callWndProc  = user32.NewProc("CallWindowProcW")
 	shell32      = windows.NewLazySystemDLL("shell32.dll")
 	shellExecute = shell32.NewProc("ShellExecuteW")
@@ -159,6 +163,51 @@ func hwnd() uintptr {
 	return h
 }
 
+// screenOf gives the scaling of the screen the window is on and its room beside
+// the taskbar.
+func screenOf(h uintptr) (dpi int, work windows.Rect, ok bool) {
+	dpi = 96
+	if windowDpi.Find() == nil {
+		if d, _, _ := windowDpi.Call(h); d != 0 {
+			dpi = int(d)
+		}
+	}
+	info := struct {
+		size          uint32
+		monitor, work windows.Rect
+		flags         uint32
+	}{}
+	info.size = uint32(unsafe.Sizeof(info))
+	m, _, _ := fromWindow.Call(h, 2) // MONITOR_DEFAULTTONEAREST
+	r, _, _ := monitorInfo.Call(m, uintptr(unsafe.Pointer(&info)))
+	return dpi, info.work, r != 0
+}
+
+// minMaxInfo is MINMAXINFO, what Windows asks about a window's sizes.
+type minMaxInfo struct{ reserved, maxSize, maxPosition, minTrack, maxTrack struct{ x, y int32 } }
+
+// limitSize answers WM_GETMINMAXINFO, so the window cannot be made too small for
+// its pages on whichever screen it is on.
+func limitSize(h uintptr, info *minMaxInfo) {
+	if dpi, work, ok := screenOf(h); ok {
+		w, ht, _, _ := windowSizes(dpi, int(work.Right-work.Left), int(work.Bottom-work.Top))
+		info.minTrack.x, info.minTrack.y = int32(w), int32(ht)
+	}
+}
+
+// restoreSize sets what the window goes back to when it is un-maximised, in the
+// middle of the screen. Call it before maximising.
+func restoreSize(h uintptr) {
+	dpi, work, ok := screenOf(h)
+	if !ok {
+		return
+	}
+	workW, workH := int(work.Right-work.Left), int(work.Bottom-work.Top)
+	_, _, w, ht := windowSizes(dpi, workW, workH)
+	x, y := int(work.Left)+(workW-w)/2, int(work.Top)+(workH-ht)/2
+	setWindowPos.Call(h, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(ht), 0x0014) // SWP_NOZORDER | SWP_NOACTIVATE
+}
+
 // bringUp opens the window maximised from the tray. A window that is already
 // open keeps its size, and a minimised one goes back to the size it had.
 func bringUp(h uintptr) {
@@ -254,11 +303,15 @@ func runWindow(page, profile string, hidden bool) {
 		// Old PCs without the WebView2 part of Edge use the default browser.
 		show = func() { exec.Command("rundll32", "url.dll,FileProtocolHandler", page).Start() }
 	} else {
-		w.SetSize(900, 600, webview2.HintMin)
 		h := uintptr(w.Window())
 		var old uintptr
 		closing := false
 		cb := syscall.NewCallback(func(hw, msg, wp, lp uintptr) uintptr {
+			if msg == 0x0024 { // WM_GETMINMAXINFO
+				r, _, _ := callWndProc.Call(old, hw, msg, wp, lp)
+				limitSize(hw, *(**minMaxInfo)(unsafe.Pointer(&lp)))
+				return r
+			}
 			if msg == 0x0010 && !closing { // WM_CLOSE
 				showWindow.Call(hw, 0)
 				if !stays.Load() {
@@ -290,6 +343,7 @@ func runWindow(page, profile string, hidden bool) {
 			return nil
 		})
 		w.Navigate(page)
+		restoreSize(h)
 		if hidden {
 			showWindow.Call(h, 0)
 		} else {

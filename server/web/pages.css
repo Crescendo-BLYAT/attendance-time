@@ -112,3 +112,35 @@ button:disabled,.in:disabled,select:disabled{opacity:.45;cursor:default}
 .support a{display:flex;align-items:center;justify-content:center;height:48px;padding:10px;background:#fff;border:1px solid #d5dbe4;border-radius:18px}
 .support img{max-width:100%;max-height:100%;min-height:0}
 @media(max-height:760px){.support-card{margin-top:-6px}.support-card .row{display:none}.support{padding-top:14px}}
+
+/* Any window size: what does not fit beside something goes under it, so nothing is cut off or squeezed. */
+.row,.note,.hero{flex-wrap:wrap}
+label.row{flex-wrap:nowrap}
+.row>.tile+div,.note>.tile+div,.hero>.tile+div{flex:1 1 180px;min-width:0}
+.row>.act,.row>.btn,.row>.st,.note>.btn,.hero>.btn{margin-left:auto}
+.row .act,.head .act{flex:0 1 auto;flex-wrap:wrap}
+.row>select{max-width:100%;margin-left:auto}
+/* A list or table keeps a usable height in a low window; the page scrolls instead. */
+.sheet{min-height:220px}
+.plist{min-height:200px}
+
+/* The PC window made small, or snapped to a side. */
+@media(max-width:860px){
+  html[data-machine=pc]{--space:12px}
+  html[data-machine=pc] .split.today,html[data-machine=pc] .split.people,html[data-machine=pc] .split.phones,html[data-machine=pc] .two{grid-template-columns:minmax(0,1fr)}
+  html[data-machine=pc] .plist{max-height:340px}
+  html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:172px}
+  html[data-machine=pc] nav .logo{height:150px;object-fit:contain}
+  html[data-machine=pc] main{padding-left:0}
+}
+@media(max-width:620px){
+  .who2{grid-template-columns:minmax(0,1fr)}.who2 .f:first-child{grid-column:auto}
+  .pad>div:first-child{flex-wrap:wrap}
+  .sheet tr>:first-child{width:80px;min-width:80px;max-width:80px;padding-left:12px}
+  .sheet tr>:nth-child(2){left:80px;min-width:112px;max-width:128px;padding-left:8px}
+}
+@media(max-height:560px){
+  html[data-machine=pc] nav .logo{display:none}
+  html[data-machine=pc] nav button{height:34px}
+  html[data-machine=pc] nav button svg{width:28px;height:28px;padding:5px}
+}
