@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-25
+
 Update the PC first, then the phones. Phones stay paired.
 
 ### Phone app

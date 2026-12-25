@@ -22,7 +22,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.0.1.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.1.0.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
