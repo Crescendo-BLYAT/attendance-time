@@ -23,14 +23,14 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.3.0.exe`. When Windows asks about the network, allow **private networks**.
+1. **PC:** open the `AttendanceServer` file, for example `AttendanceServer-1.4.0.exe`. When Windows asks about the network, allow **private networks**.
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Phones**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Count:** tap **Start counting**. To count another date, time or room, tap **Change** on the **Session** card first.
 
 Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person**, **Server** and **Export to Excel** are there too.
 
-Nobody has to pose. People are added while you count, once they face the camera for a moment. **Add a person** takes one photo from the front.
+Nobody has to pose. People are added while you count, once they face the camera for a moment. **Add a person** takes one photo from the front. To name a whole group at once, see [Add everyone from one photo](#add-everyone-from-one-photo).
 
 Going back on the home page asks for a second time before the app closes. The same goes for leaving a count.
 
@@ -65,9 +65,34 @@ Use one server at a time. A PC and a tablet do not share their lists with each o
 - When an Unknown is someone already registered, join them by hand: open the Unknown on the phone and tap **Already registered?**, or choose **Merge** under **People** on the PC. Pick the person from the photos, the most alike come first. Their attendance is joined and the app learns that look, so it knows them better next time. If you are not sure, leave it: they stay Unknown until you decide. Joining needs the PC and cannot be undone.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
 - A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
-- A face the phone cannot settle on is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
+- A face the phone cannot settle on, or that was gone too quickly, is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
 - Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.
+
+### A phone on a stand by the door
+
+People can walk past without stopping or looking at the phone.
+
+- Point it at people as they walk towards it, a little beside their path and at face height. From the side it misses many.
+- It works best for people who are already registered. Someone new has to be close and facing the camera for about a second, so add people first.
+- Someone who passes too fast to be recognised is not counted, but their photo waits under **People**, **Review** on the PC when the camera saw their face clearly once. Look there after a busy count.
+- Someone the camera never saw clearly, such as behind another person, is still missed. Check the list when it matters.
+
+This was measured in a simulation with public photos, not yet with a phone at a real door.
+
+## Add everyone from one photo
+
+On the PC, open **People** and choose **Add from a photo**. Pick a photo of the room with everyone facing the camera. Every face it finds gets a frame.
+
+- Choose a face, or **Name them** to go through all of them, and type the name. If they are already registered, pick them from the photos instead, and the app learns that look too.
+- A face that looks like someone registered shows their name with a question mark. Nothing is saved until you confirm it.
+- Named it wrong? Choose the face again to take the name off.
+- Faces you leave out are not saved. If a phone sees them later, they are added as Unknown as usual.
+- A dashed frame means the face is too small to recognise. Take a closer photo, or several of smaller groups.
+- This registers people. It does not count them as present.
+- The faces are found on the PC itself. The photo is not kept, only a small picture and the face data of the people you name.
+
+JPG and PNG work. HEIC photos have to be saved as JPG first.
 
 ## Roll call
 
@@ -187,7 +212,10 @@ The signing key is kept in four repository secrets: `SIGNING_KEY_BASE64`, `SIGNI
 | --- | --- | --- |
 | `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
+| `ort.mjs`, `ort.wasm.gz` | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the first two models in the Windows app | MIT |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
+
+`server/web/faces` has its own copy of the first two models. They must stay the same as the phone's, and a test checks that.
 
 All apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 

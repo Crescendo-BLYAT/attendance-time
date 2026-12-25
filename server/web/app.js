@@ -50,7 +50,7 @@ const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.get
 function drawNav() {
   const fresh = by('new').length + S.reviews;
   $('#nav').innerHTML = '<img class="logo" src="logo.jpg" alt="Attendance Time">' + tabs.map(([k, t]) =>
-    `<button data-go="${k}" ${view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
+    `<button data-go="${k}" ${view === k || view === 'group' && k === 'people' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
     `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`;
 }
 
@@ -78,12 +78,12 @@ const views = {
     if (page === 'review') return `<div class="head"><h1>People</h1></div><div class="head">${seg}</div>
     <p class="sub" style="padding:0 4px;margin-top:-8px">Faces a phone was not sure about. They are not counted until you decide, and stay here until then.</p>
     ${reviews.length ? `<div class="faces">${reviews.map((x) => { const m = S.people.find((p) => p.id === x.maybe); return `<div class="card look"><img data-face="${x.id}" alt="Face to review"><div><b>${m ? 'Looks like ' + esc(m.name) : 'Nobody similar'}</b><p class="sub">${m && x.counted ? 'Already counted that day. ' : ''}${short(x.at)}, ${time(x.at)}${x.device ? ', ' + esc(x.device) : ''}</p></div><div class="act">${m ? `<button class="btn sm go" data-is="${m.id}" data-review="${x.id}">Yes, count</button>` : ''}<button class="btn sm" data-who="${x.id}">${m ? 'Someone else' : 'Who is it?'}</button><button class="btn sm warn" data-drop-review="${x.id}">Remove</button></div></div>`; }).join('')}</div>` : '<div class="card empty">No faces to review.</div>'}`;
-    return `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}"><button class="btn" data-do="dups">${pic('find')}Find duplicates</button></div></div>
+    return `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}"><button class="btn" data-do="dups">${pic('find')}Find duplicates</button><button class="btn go" data-do="group">${pic('people')}Add from a photo</button></div></div>
     <div class="head">${seg}
     <button class="btn go" data-do="move" ${picked.size ? '' : 'disabled'}>Move ${picked.size || ''} to ${to}</button></div>
     <p class="sub" style="padding:0 4px;margin-top:-8px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them.' : 'On page 1 of the sheet.'}</p>
     <div class="card">${l.length ? `<table><thead><tr><th><input type="checkbox" id="all" aria-label="Choose everyone" ${l.every((p) => picked.has(p.id)) ? 'checked' : ''}></th><th>Name</th><th>Birthday</th><th>Gender</th><th>Added</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><input type="checkbox" data-pick="${p.id}" aria-label="Choose ${esc(p.name)}" ${picked.has(p.id) ? 'checked' : ''}></td><td><span class="who">${face(p)}<button class="t ${unknown(p) ? 'bad' : ''}" data-edit="${p.id}" title="Edit">${esc(p.name)}</button>${photoBtn(p)}</span></td><td>${p.birthday ? short(new Date(p.birthday + 'T00:00').getTime()) : '<span class="sub">Not set</span>'}</td><td>${{ male: 'Male', female: 'Female' }[p.gender] || '<span class="sub">Not set</span>'}</td><td class="sub">${short(p.createdAt)}, ${esc(p.createdBy)}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${p.id}">Edit</button> ${unknown(p) ? `<button class="btn sm" data-merge="${p.id}">Merge</button> ` : ''}<button class="btn sm" data-one="${p.id}">Move to ${to}</button></td></tr>`).join('')}</tbody></table>`
-      : `<div class="empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Register people on a paired phone.'}</div>`}</div>`;
+      : `<div class="empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Choose Add from a photo to name everyone in a photo of the room, or start counting on a paired phone.'}</div>`}</div>`;
   },
   phones() {
     return `<div class="head"><h1>Phones</h1><button class="btn go" data-do="pair">${pic('plus')}Pair a phone</button></div>

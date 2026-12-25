@@ -48,11 +48,11 @@ views.people = () => {
   picked = new Set([...picked].filter((id) => all.some((p) => p.id === id)));
   if (!l.some((p) => p.id === sel)) sel = l.length ? l[0].id : '';
   const p = person(sel), tab = (k, t, c) => `<button data-page="${k}" aria-pressed="${page === k}">${t} ${c}</button>`;
-  let h = `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}">${btn('Find duplicates', 'dups', '', 'find')}</div></div>`;
+  let h = `<div class="head"><h1>People</h1><div class="act"><input class="in search" id="find" type="search" placeholder="Search" aria-label="Search people" value="${esc(find)}">${btn('Find duplicates', 'dups', '', 'find')}${btn('Add from a photo', 'group', 'go', 'people')}</div></div>`;
   h += `<div class="split people"><div class="col"><div class="seg full">${tab('regular', 'Regular', by('regular').length)}${tab('new', 'New', by('new').length)}${tab('review', 'Review', S.reviews)}</div>`;
   if (picked.size) h += btn(`Move ${picked.size} to ${to}`, 'move', 'go', 'move');
   h += l.length ? card(l.map((x) => `<div class="${x.id === sel ? 'on' : ''}"><button data-sel="${x.id}" aria-pressed="${x.id === sel}">${face(x)}<span><b>${esc(x.name)}</b><span class="sub">Added ${when(x.createdAt)}</span></span></button><input type="checkbox" data-pick="${x.id}" aria-label="Choose ${esc(x.name)}" ${picked.has(x.id) ? 'checked' : ''}></div>`).join(''), 'plist')
-    : `<div class="card empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Start counting on a paired phone.'}</div>`;
+    : `<div class="card empty">${find ? 'Nobody matches that search.' : page === 'new' ? 'No new people. Anyone new after the initial scan shows up here.' : 'Nobody yet. Choose Add from a photo to name everyone in a photo of the room, or start counting on a paired phone.'}</div>`;
   h += `<p class="sub" style="padding:0 6px">${page === 'new' ? 'Seen after the initial scan. They stay on page 2 of the sheet until you move them to Regular.' : 'On page 1 of the sheet.'}</p></div>`;
   if (p) h += card(`<div style="display:flex;gap:22px;align-items:center"><div class="pic ${unknown(p) && !p.hasPhoto ? 'hot' : ''}" id="dpic">${p.hasPhoto ? `<img id="dphoto" alt="Photo of ${esc(p.name)}">` : unknown(p) ? '?' : esc(face(p).replace(/<[^>]*>/g, ''))}</div><div class="col" style="gap:12px;align-items:flex-start"><div><div class="title">${esc(p.name)}</div><p class="sub">First seen ${when(p.createdAt)}${p.createdBy ? '<br>by ' + esc(p.createdBy) : ''}</p></div><button class="btn sm" data-one="${p.id}">${pic('move')}Move to ${to}</button></div></div>${unknown(p) ? `<button class="btn" style="width:100%;margin-top:20px" data-merge="${p.id}">Already registered? Pick from photos</button>` : ''}
   <form id="details"><div class="who2"><label class="f">Name<input class="in" name="n" maxlength="80" required autocomplete="off" value="${unknown(p) ? '' : esc(p.name)}" placeholder="${unknown(p) ? 'Who is this?' : ''}"></label><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender, a guess from the photo<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label></div>
@@ -198,6 +198,7 @@ window.appEvent = (name, data) => { if (events[name]) events[name](data || {}); 
 window.appBack = () => {
   if ($('#dlg').open) { $('#dlg').close(); return true; }
   if (view === 'today' && !shown) return false;
+  if (view === 'group') { acts.groupdone(); return true; }
   leave(() => go('today')); return true;
 };
 
@@ -209,7 +210,8 @@ document.addEventListener('click', (e) => {
   else if (d.go) { stop(); if (b.closest('dialog')) { e.preventDefault(); $('#dlg').close(); } leave(() => go(d.go)); }
   else if (d.sel) { stop(); leave(() => { sel = d.sel; draw(true); }); }
   else if (d.page && dirty) { stop(); leave(() => { page = d.page; picked.clear(); page === 'review' ? load(true) : draw(true); }); }
-  else if (d.merge) dirty = false;
+  else if (d.merge) { stop(); leave(() => same(d.merge)); }
+  else if (d.do === 'group' && dirty) { stop(); leave(acts.group); }
   else if (d.sheet) { stop(); sheetPage = d.sheet; draw(true); }
   else if (d.month) setTimeout(getSheet);
 }, true);
@@ -219,7 +221,7 @@ const drawSide = drawNav, drawPage = draw, loadAll = load, loadExtra = loadX;
 drawNav = () => {
   drawSide();
   const fresh = by('new').length + S.reviews, one = (k, t, on, more = '') => `<button ${k === 'more' ? 'data-menu="1"' : `data-go="${k}"`} ${on ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${more}</button>`;
-  $('#dock').innerHTML = main4.map((k) => one(k, tabs.find((t) => t[0] === k)[1], view === k, k === 'people' && fresh ? `<span class="n">${fresh}</span>` : '')).join('') + one('more', 'More', !main4.includes(view));
+  $('#dock').innerHTML = main4.map((k) => one(k, tabs.find((t) => t[0] === k)[1], view === k || view === 'group' && k === 'people', k === 'people' && fresh ? `<span class="n">${fresh}</span>` : '')).join('') + one('more', 'More', view !== 'group' && !main4.includes(view));
 };
 draw = (force) => {
   if (!S) return;

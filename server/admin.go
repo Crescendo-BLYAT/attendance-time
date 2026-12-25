@@ -82,7 +82,7 @@ func (a *Admin) Handler() http.Handler {
 			b, _ := web.ReadFile("web/" + name)
 			w.Header().Set("Content-Type", typ)
 			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 			w.Write(b)
 		}
 	}
@@ -113,6 +113,7 @@ func (a *Admin) Handler() http.Handler {
 		reply(w, 200, map[string]bool{"ok": true})
 	}
 	a.adminExtra(do)
+	a.adminGroup(m, page, do)
 	do("GET /a/state", a.state)
 	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
 		ips := lanIPs()

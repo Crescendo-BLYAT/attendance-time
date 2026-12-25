@@ -247,6 +247,26 @@ class EndToEndTest {
         a.stop()
     }
 
+    /** Too fast for a name: a person decides on the PC. Two looks far apart in the picture are still two looks. */
+    @Test fun walkingPastTooFast() {
+        fun at(x: Int): Frame {
+            val b = Bitmap.createBitmap(960, 1280, Bitmap.Config.ARGB_8888)
+            Canvas(b).apply { drawColor(Color.rgb(120, 130, 140)) }.drawBitmap(BitmapFactory.decodeFile(shots[0][0].path), null, Rect(x, 300, x + 280, 580), null)
+            return b.frame()
+        }
+        val left = at(20); val right = at(620); val gone = Bitmap.createBitmap(960, 1280, Bitmap.Config.ARGB_8888).frame()
+        val ann = Person("a", "Ann", "", "", "regular", listOf(faces.describe(left, faces.find(left).single())))
+        fun walk(people: List<Person>, vararg f: Frame): Tracker.Seen {
+            val t = Tracker(faces); var now = 0L
+            val all = (f.toList() + List(5) { gone }).map { t.update(it, faces.find(it), Matcher(people), now).also { now += 500 } } + t.update(gone, emptyList(), Matcher(people), now + 6000)
+            assertTrue("nothing is reported twice", t.rest().isEmpty())
+            return Tracker.Seen(all.flatMap { it.known }, all.flatMap { it.fresh }, all.flatMap { it.unclear })
+        }
+        walk(listOf(ann), left).let { assertEquals("one look is not a name", 0, it.known.size); assertEquals(1, it.unclear.size) }
+        walk(listOf(ann), left, right).let { assertEquals(listOf(ann), it.known); assertEquals("counted, so nothing to review", 0, it.unclear.size) }
+        walk(emptyList(), left, right).let { assertEquals("one person, one question", 1, it.unclear.size); assertEquals(0, it.fresh.size) }
+    }
+
     @Test fun oneFrontPhotoIsEnough() {
         fun big(f: File) = Bitmap.createScaledBitmap(BitmapFactory.decodeFile(f.path), 720, 720, true).frame()
         val c = Capture(faces)

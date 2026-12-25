@@ -13,8 +13,22 @@ Phones and the PC work as before and stay paired.
 - New: **Attendance Server for Android tablets**. A tablet can now be the server in place of the PC, with the same pages laid out for a large touch screen, light and dark, flat or upright.
 - It goes on with the screen off and starts again with the tablet.
 - The month's sheet can be read on the screen, saved as Excel and shared.
+- **Add from a photo** works on the tablet too, with a photo from its gallery or files.
 - A backup from the PC brings everyone and their attendance over.
 - The app can be locked with the tablet's fingerprint or PIN.
+## 1.4.0 - 2026-12-25
+
+Update the PC first, then the phones. Phones stay paired. This also brings everything listed under 1.3.0, which was published without its files.
+
+### Phone app
+
+- People who walk past too quickly to be recognised are no longer missed silently. Their photo waits in **Review** on the PC, so you can say who it was.
+- Someone registered who walks fast is counted more often. Two matching looks count even when they moved far between the pictures.
+
+### Windows server
+
+- New: **Add from a photo** under People. Upload one photo of the room and say who each face is, or pick someone already registered. The phones know them from then on. The photo stays on the PC and is not kept.
+- The program file is larger, about 60 MB, because it now finds faces itself.
 
 ## 1.3.0 - 2026-12-25
 
