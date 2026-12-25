@@ -60,18 +60,19 @@ dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--qui
 .names .ph{width:36px}
 /* A photo of the room never grows past the window. */
 .group{width:fit-content;max-width:100%;margin:0 auto}
-.group img{width:auto;max-width:100%;max-height:calc(100vh - 230px)}
+.group img{width:auto;max-width:100%;max-height:calc(100vh - 182px - 2 * var(--space, 24px))}
 
 /* The PC window: clear space around everything, so nothing sits against the edges. */
-html[data-machine=pc] .app{gap:12px;padding:24px 32px;max-width:1860px;margin:0 auto}
+/* One size for all four sides. */
+html[data-machine=pc]{--space:min(60px,3.2vw)}
+html[data-machine=pc] .app{gap:12px;padding:var(--space)}
 html[data-machine=pc] nav{padding:0;width:236px}
 html[data-machine=pc] nav .logo{margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
 html[data-machine=pc] main{padding:0 0 0 12px}
 html[data-machine=pc] .head{padding-top:2px}
-html[data-machine=pc] .plist{max-height:calc(100vh - 270px)}
-html[data-machine=pc] .sheet{max-height:calc(100vh - 130px)}
+html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
+html[data-machine=pc] .sheet{max-height:calc(100vh - 82px - 2 * var(--space))}
 @media(max-width:1250px){
-  html[data-machine=pc] .app{padding:18px 20px}
   html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:200px}
   html[data-machine=pc] nav .logo{height:190px}
   html[data-machine=pc] .split.today{grid-template-columns:minmax(0,1fr) 250px}
@@ -85,8 +86,7 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 130px)}
   html[data-machine=pc] .plist{max-height:340px}
 }
 @media(max-height:740px){html[data-machine=pc] nav .logo{height:150px;object-fit:contain}}
-@media(max-height:640px){
-  html[data-machine=pc] .app{padding-top:14px;padding-bottom:14px}
+@media(max-height:760px){
   html[data-machine=pc] nav{gap:2px}
   html[data-machine=pc] nav .logo{height:104px;margin-bottom:6px}
   html[data-machine=pc] nav button{height:40px}
