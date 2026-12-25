@@ -45,7 +45,7 @@ VIAddVersionKey "FileDescription" "Attendance Time Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "Crescendo_BLYAT"
-VIAddVersionKey "LegalCopyright" "Copyright © 2026 Crescendo_BLYAT, GPL-3.0-or-later"
+VIAddVersionKey "LegalCopyright" "Copyright ${U+00A9} 2026 Crescendo_BLYAT, GPL-3.0-or-later"
 
 !define MUI_ICON "..${S}build${S}icon.ico"
 !define MUI_UNICON "..${S}build${S}icon.ico"
