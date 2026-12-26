@@ -4,14 +4,13 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.12.1 - 2026-12-26
+
+**Please update.** 1.12.1 replaces 1.12.0, which was out for less than an hour. The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.1 over your current app.
+
 - Tablets held sideways: the sign above the menu is large again, as on the PC. The menu buttons sit a little closer to make room.
 - A helper PC or tablet shows the server's name beside the green dot, without "Connected to". If the server cannot be reached, the dot turns into a ring and "Not connected" shows.
 - Long server and helper names stay on one line and end in "…".
-
-## 1.12.0 - 2026-12-26
-
-**Please update.** The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.0 over your current app.
-
 - Fixed: saving a person's name, birthday or gender in the PC and tablet window failed with "the request could not be read" (since 1.7.0).
 - Lists of people (phone, PC and tablet) show each person's photo. Initials stay for anyone without one.
 - Typing a name for an Unknown (phone, PC and tablet) now lists the registered people who match, with their photos, the most alike face first. Pick one, confirm, and the two are joined.
