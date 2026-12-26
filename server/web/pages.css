@@ -71,7 +71,9 @@ html[data-machine=pc] .app{gap:12px;padding:var(--space)}
 html[data-machine=pc] nav{padding:0;width:236px}
 /* The whole sign always shows: it shrinks to leave room for the menu, and is never cropped. */
 html[data-machine=pc] nav .logo{height:clamp(104px,calc(100vh - 592px - 2 * var(--space)),236px);object-fit:contain;margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
-html[data-machine=pc] main{padding:0 0 0 12px}
+/* The page scrolls, so it cuts at its edges: 4px inside them leaves room for the ring around a focused button. */
+html[data-machine=pc] main{margin:-4px -4px -4px 0;padding:4px 4px 4px 12px}
+html[data-machine=pc] nav button:focus-visible{outline-offset:-2px}
 html[data-machine=pc] .head{padding-top:2px}
 html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
 html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
@@ -135,7 +137,7 @@ label.row{flex-wrap:nowrap}
   html[data-machine=pc] .plist{max-height:340px}
   html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:172px}
   html[data-machine=pc] nav .logo{max-height:150px}
-  html[data-machine=pc] main{padding-left:0}
+  html[data-machine=pc] main{margin-left:-4px;padding-left:4px}
 }
 @media(max-width:620px){
   .who2{grid-template-columns:minmax(0,1fr)}.who2 .namebox{grid-column:auto}

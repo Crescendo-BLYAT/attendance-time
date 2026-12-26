@@ -127,6 +127,11 @@ async function run(fn, ok) { try { const r = await fn(); if (ok) toast(typeof ok
 function dialog(html, onOk) {
   const d = $('#dlg'); d.innerHTML = '<form method="dialog">' + html + '</form>'; d.returnValue = '';
   d.onclose = () => { if (d.returnValue === 'ok' && onOk) onOk(d); };
+  // Enter in a box saves. Left to the browser it presses the first button, which is Cancel.
+  d.firstChild.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.target.tagName !== 'INPUT') return;
+    e.preventDefault(); d.querySelector('button[value=ok]')?.click();
+  });
   d.showModal(); return d;
 }
 const ask = (t, sub, ok, fn, warn) => dialog(`<h3>${t}</h3><p class="sub">${sub}</p><div class="end"><button class="btn" value="">Cancel</button><button class="btn ${warn ? 'warn' : 'go'}" value="ok">${ok}</button></div>`, fn);

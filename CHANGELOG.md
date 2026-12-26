@@ -5,6 +5,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 ## Unreleased
 
 - Tablet and Windows: the version number is at the bottom left, under the computer's name.
+- Fixed: pressing **Enter** in a popup (for example **Add room**) closed it without saving (PC, tablet and helpers).
+- Fixed: on the PC, the ring around a selected button, such as **Add room**, was cut off at the top.
 
 ## 1.13.0 - 2026-12-26
 
