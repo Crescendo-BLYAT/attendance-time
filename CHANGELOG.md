@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Fixed: **Add from a photo** left every new person's gender at **Not set** (PC and tablet). The box for naming a face now fills in a guess from the photo, which you can change. People you already added keep what they have.
+
 ## 1.13.1 - 2026-12-26
 
 **Please update.** 1.13.1 replaces all earlier downloads, which have been taken down. Install it over your current app.

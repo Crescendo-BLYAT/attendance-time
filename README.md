@@ -136,6 +136,7 @@ On the PC or tablet, open **People** and choose **Add from a photo**. Pick a pho
 - With several photos, go through them with **Previous** and **Next**. Someone you have named is suggested when they show up in another photo.
 
 - Choose a face, or **Name them** to go through all of them, and type the name. If they are already registered, pick them from the photos instead, and the app learns that look too.
+- The gender of someone new is filled in as a guess from the photo, as on the phone. Check it, or choose **Not set**. Someone already registered keeps their own details.
 - A face that looks like someone registered shows their name with a question mark. Nothing is saved until you confirm it.
 - Named it wrong? Choose the face again to take the name off.
 - Faces you leave out are not saved. If a phone sees them later, they are added as Unknown as usual.
@@ -318,10 +319,10 @@ The PayPal, Ko-fi and Reddit logos belong to their owners. They only mark links 
 | --- | --- | --- |
 | `detect.onnx` | [YuNet, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), input size made flexible | MIT |
 | `recognize.onnx` | [SFace, OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) | Apache 2.0 |
-| `ort.mjs`, `ort.wasm.gz` | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the first two models in the server app | MIT |
+| `ort.mjs`, `ort.wasm.gz` | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, runs the models in the server app | MIT |
 | `gender.onnx` | [FairFace](https://github.com/joojs/fairface), cut down to gender only and made smaller | CC BY 4.0 |
 
-`server/web/faces` has its own copy of the first two models. They must stay the same as the phone's, and a test checks that.
+`server/web/faces` has its own copy of the three models. They must stay the same as the phone's, and a test checks that.
 
 All apps use the [Inter](https://github.com/rsms/inter) font, under the [SIL Open Font License](android/app/src/main/assets/Inter-OFL.txt).
 

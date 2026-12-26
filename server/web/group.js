@@ -111,8 +111,10 @@ async function nameFace(i) {
   let r; try { r = await api('/a/group/closest', { face: f.vec }); } catch (e) { return toast(e.message); }
   if (g !== G) return;
   const people = r.order.map((x) => S.people.find((p) => p.id === x)).filter(Boolean), sure = S.people.find((p) => p.id === r.sure), url = URL.createObjectURL(f.photo);
+  const gender = f.gender ?? (f.male >= 0.5 ? 'male' : 'female'), option = (v, t) => `<option value="${v}" ${gender === v ? 'selected' : ''}>${t}</option>`;
   const d = dialog(`<img class="photo sm" src="${url}" alt="Face from the photo"><h3 class="mid">Who is this?</h3>${sure ? `<button type="button" class="btn go wide" data-known="${sure.id}">This is ${esc(called(sure))}</button>` : ''}
     <label class="f">Name<input class="in" name="n" maxlength="80" autocomplete="off" ${sure ? '' : 'autofocus'}></label>
+    <label class="f">Gender, a guess from the photo<select name="g">${option('', 'Not set')}${option('male', 'Male')}${option('female', 'Female')}</select></label>
     ${people.length ? `<p class="sub" style="margin:0">Already registered? Pick them, most alike first.</p><div class="pickers">${people.map((p) => `<button type="button" data-known="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}${idLine(p)}</span></button>`).join('')}</div>` : ''}
     <div class="end"><button type="button" class="btn left" id="gclose">Close</button><button type="button" class="btn" id="gskip">Skip</button><button class="btn go" value="ok">Save</button></div>`);
   const form = d.querySelector('form'), words = () => form.n.value.trim().replace(/\s+/g, ' ');
@@ -120,10 +122,12 @@ async function nameFace(i) {
   d.querySelectorAll('[data-lazy]').forEach((x) => see.observe(x));
   const shut = () => { d.onclose = null; see.disconnect(); URL.revokeObjectURL(url); if (d.open) d.close(); };
   d.onclose = shut;
+  form.g.onchange = () => { f.gender = form.g.value; }; // kept when the face is skipped and opened again
 
+  // Only someone new takes the gender from here; someone already registered keeps their own.
   const save = async (data) => {
     try {
-      const x = await api('/a/group/face', { face: f.vec, photo: await base64(f.photo), ...data });
+      const x = await api('/a/group/face', { face: f.vec, photo: await base64(f.photo), gender: form.g.value, ...data });
       f.person = x.person; f.added = x.added; f.face = x.face;
     } catch (e) {
       const p = e.code && S.people.find((y) => y.id === e.code);

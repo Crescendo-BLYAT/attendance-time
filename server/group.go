@@ -99,7 +99,8 @@ func (s *Store) ForgetFace(person string, face int64) error {
 
 func (a *Admin) adminGroup(m *http.ServeMux, page func(name, typ string) http.HandlerFunc, do func(string, func(http.ResponseWriter, *http.Request))) {
 	for name, typ := range map[string]string{"group.js": "text/javascript; charset=utf-8", "faces/worker.js": "text/javascript; charset=utf-8", "faces/ort.mjs": "text/javascript; charset=utf-8",
-		"faces/detect.onnx": "application/octet-stream", "faces/recognize.onnx": "application/octet-stream"} {
+		"faces/detect.onnx": "application/octet-stream", "faces/recognize.onnx": "application/octet-stream",
+		"faces/gender.onnx": "application/octet-stream"} {
 		m.HandleFunc("GET /"+name, page(name, typ))
 	}
 	wasm := page("faces/ort.wasm.gz", "application/wasm")
@@ -125,6 +126,7 @@ func (a *Admin) adminGroup(m *http.ServeMux, page func(name, typ string) http.Ha
 			Face         []float32
 			Photo        []byte
 			Person, Name string
+			Gender       string
 			Force        bool
 		}
 		if !body(w, r, &q) {
@@ -139,7 +141,7 @@ func (a *Admin) adminGroup(m *http.ServeMux, page func(name, typ string) http.Ha
 			reply(w, 200, map[string]any{"person": q.Person, "face": face})
 			return
 		}
-		p, err := a.st.AddPerson(Person{Name: q.Name, Faces: [][]float32{q.Face}, Photo: q.Photo, CreatedBy: "group photo"}, q.Force)
+		p, err := a.st.AddPerson(Person{Name: q.Name, Gender: q.Gender, Faces: [][]float32{q.Face}, Photo: q.Photo, CreatedBy: "group photo"}, q.Force)
 		var dup DuplicateError
 		if errors.As(err, &dup) {
 			reply(w, 409, map[string]string{"error": err.Error(), "code": dup.ID})

@@ -67,7 +67,7 @@ func TestGroupPhoto(t *testing.T) {
 
 // People registered from a photo are only recognised by the phones when both use the same models.
 func TestGroupModels(t *testing.T) {
-	for _, n := range []string{"detect.onnx", "recognize.onnx"} {
+	for _, n := range []string{"detect.onnx", "recognize.onnx", "gender.onnx"} {
 		here, err := web.ReadFile("web/faces/" + n)
 		if err != nil {
 			t.Fatal(err)
@@ -81,7 +81,7 @@ func TestGroupModels(t *testing.T) {
 		}
 	}
 	h := (&Admin{Server: &Server{}, token: "t"}).Handler()
-	for path, typ := range map[string]string{"/group.js": "text/javascript", "/faces/worker.js": "text/javascript", "/faces/ort.mjs": "text/javascript", "/faces/ort.wasm": "application/wasm", "/faces/detect.onnx": "application/octet-stream"} {
+	for path, typ := range map[string]string{"/group.js": "text/javascript", "/faces/worker.js": "text/javascript", "/faces/ort.mjs": "text/javascript", "/faces/ort.wasm": "application/wasm", "/faces/detect.onnx": "application/octet-stream", "/faces/gender.onnx": "application/octet-stream"} {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Host = "127.0.0.1:1"
 		w := httptest.NewRecorder()

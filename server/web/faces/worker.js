@@ -5,10 +5,12 @@ import * as ort from './ort.mjs';
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = { wasm: new URL('ort.wasm', import.meta.url).href };
 
+// How the gender model wants its colours, as on the phone.
+const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const REF = [38.2946, 51.6963, 73.5318, 51.5014, 56.0252, 71.7366, 41.5493, 92.3655, 70.7299, 92.2041];
 const TILE = 1280, LAP = 256, LIMIT = 0.7;
 let nets;
-const open = () => nets ||= Promise.all(['detect', 'recognize'].map((n) => ort.InferenceSession.create(new URL(n + '.onnx', import.meta.url).href))).catch((e) => { nets = null; throw e; });
+const open = () => nets ||= Promise.all(['detect', 'recognize', 'gender'].map((n) => ort.InferenceSession.create(new URL(n + '.onnx', import.meta.url).href))).catch((e) => { nets = null; throw e; });
 
 function overlap(a, b) {
   const x = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)), y = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -84,6 +86,14 @@ async function describe(net, img, f) {
   return Array.from(v, (x) => x / len);
 }
 
+/** Chance that the face is male, 0 to 1. Only a suggestion for the form. */
+async function male(net, img, f) {
+  const N = 224, side = Math.max(f.w, f.h) * 1.2, { data } = cut(img, N / side, (f.x + f.w / 2 - side / 2) * N / side, (f.y + f.h / 2 - side / 2) * N / side, N, N);
+  const input = new Float32Array(3 * N * N);
+  for (let i = 0; i < N * N; i++) for (let c = 0; c < 3; c++) input[c * N * N + i] = (data[i * 4 + c] / 255 - MEAN[c]) / STD[c];
+  return Object.values(await net.run({ input: new ort.Tensor('float32', input, [1, 3, N, N]) }))[0].data[0];
+}
+
 /** A small square picture of the head and shoulders, as on the phone. */
 async function photo(img, f) {
   const side = Math.min(img.width, img.height, Math.max(f.w, f.h) * 1.9), n = Math.max(96, Math.min(480, Math.floor(side)));
@@ -95,10 +105,10 @@ async function photo(img, f) {
 
 onmessage = async ({ data: { id, img } }) => {
   try {
-    const [detect, recognize] = await open(), found = await find(detect, img), faces = [];
+    const [detect, recognize, gender] = await open(), found = await find(detect, img), faces = [];
     for (const f of found) {
       postMessage({ id, done: faces.length, of: found.length });
-      faces.push({ x: f.x / img.width, y: f.y / img.height, w: f.w / img.width, h: f.h / img.height, px: f.w, vec: await describe(recognize, img, f), photo: await photo(img, f) });
+      faces.push({ x: f.x / img.width, y: f.y / img.height, w: f.w / img.width, h: f.h / img.height, px: f.w, vec: await describe(recognize, img, f), male: await male(gender, img, f), photo: await photo(img, f) });
     }
     postMessage({ id, faces });
   } catch (e) { postMessage({ id, error: String(e && e.message || e) }); } finally { img.close(); }
