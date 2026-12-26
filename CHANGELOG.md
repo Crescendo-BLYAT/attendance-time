@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Phone: the sign on the home page fades softly into the page below it, without a dark band.
+
 ## 1.12.1 - 2026-12-26
 
 **Please update.** 1.12.1 replaces 1.12.0, which was out for less than an hour. The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.1 over your current app.

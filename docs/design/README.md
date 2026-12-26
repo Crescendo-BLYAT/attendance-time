@@ -12,7 +12,7 @@ This folder stands on its own. Copy the whole of `docs/design/` into another app
 
 ![Desktop, tablet and phone layouts with the update warning](example-window.jpg)
 
-The people and computers in the pictures are made up.
+The people and computers in the pictures are made up. The first picture still has an older, shorter fade; see "example-fade.jpg" below for the current one.
 
 ## Rules that matter most
 
@@ -80,7 +80,11 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 
 ### Phone
 
-- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade starts under the word TIME and its glow.
+- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade is long and soft: it starts just under the middle drawing, passes over TIME and reaches the page colour at the bottom edge of the square. TIME stays readable but partly washed out. No black band and no visible line, in light or dark.
+
+  ![The soft fade in light and dark](example-fade.jpg)
+
+  In Attendance Time the fade starts at 72% of the square and eases in and out: opacity is `1 - t²(3 - 2t)`, with `t` going from 0 at the start to 1 at the bottom edge.
 - On scrolling, the sign sinks and fades, and a title bar pins with a centred title: `Name [small icon] Name`. Status bar icons turn from light to dark in the light theme.
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.

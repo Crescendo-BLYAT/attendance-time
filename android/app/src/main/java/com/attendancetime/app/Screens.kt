@@ -182,6 +182,9 @@ private fun Notice(text: String?, done: () -> Unit) { if (text != null) Ask("Att
 
 // ---- home ----
 
+/** Slow at both ends, so neither the start nor the end of the fade shows as a line. */
+private val SoftFade = Array(9) { val t = it / 8f; t to Color.Black.copy(alpha = 1 - t * t * (3 - 2 * t)) }
+
 @Composable
 fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     val scroll = rememberScrollState()
@@ -219,9 +222,9 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
             val width = maxWidth
             // Tall status bars push the logo down so its name stays clear of them.
             val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
-            val hero = width * 1.09f + drop
+            val hero = width + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
-                Box(Modifier.fillMaxWidth().height(hero - 8.dp)) {
+                Box(Modifier.fillMaxWidth().height(hero)) {
                     // The logo sinks and fades as the page scrolls up over it.
                     Box(Modifier.fillMaxWidth().requiredHeight(hero).align(Alignment.TopCenter).graphicsLayer {
                         val p = gone()
@@ -229,10 +232,10 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                         compositingStrategy = CompositingStrategy.Offscreen
                     }.drawWithContent {
                         drawContent()
-                        // The fade starts under TIME and its glow, so none of the sign is washed out.
-                        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), (drop - 8.dp + width * 0.985f).toPx(), size.height), blendMode = BlendMode.DstIn)
+                        // One long, soft fade: it starts just under the clock, passes over TIME and ends at the page colour.
+                        drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + width * 0.72f).toPx(), endY = size.height), blendMode = BlendMode.DstIn)
                     }.clipToBounds().background(Color.Black)) {
-                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop - 8.dp).size(width * 1.092f), contentScale = ContentScale.Crop)
+                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop).size(width), contentScale = ContentScale.Crop)
                     }
                 }
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
