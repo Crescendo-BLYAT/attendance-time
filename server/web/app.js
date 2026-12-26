@@ -67,7 +67,8 @@ function meant(list, text) {
   const one = list.filter((x) => `${x.name} (${pid(x.num)})`.toLowerCase() === t || /^at-?\d+$/.test(t) && finds(x, t));
   return one.length ? one : list.filter((x) => x.name.toLowerCase() === t);
 }
-const face = (p) => unknown(p) ? '<span class="tile face hot" aria-hidden="true">?</span>' : `<span class="tile face" aria-hidden="true">${esc(p.name.split(' ').filter(Boolean).filter((w, i, l) => !i || i === l.length - 1).map((w) => [...w][0].toUpperCase()).join(''))}</span>`;
+/** Someone in a list: their saved photo, or their initials when there is none. */
+const face = (p) => `<span class="tile face${unknown(p) ? ' hot' : ''}" aria-hidden="true"${p.hasPhoto ? ` data-ph="${p.id}"` : ''}>${unknown(p) ? '?' : esc(p.name.split(' ').filter(Boolean).filter((w, i, l) => !i || i === l.length - 1).map((w) => [...w][0].toUpperCase()).join(''))}</span>`;
 const photoBtn = (p) => p.hasPhoto ? `<button class="ph" data-photo="${p.id}" aria-label="Photo of ${esc(p.name)}" title="Photo">${cam}</button>` : '';
 const tabs = [['today', 'Today'], ['rooms', 'Rooms'], ['people', 'People'], ['phones', 'Devices'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
 const by = (s) => S.people.filter((p) => p.status === s);
@@ -278,6 +279,33 @@ function confirmSame(id, review, p) {
   });
 }
 
+// ---- photos in lists ----
+
+// Each photo is fetched once, and only when its row comes near the screen, so long lists stay quick.
+const thumbs = new Map(); // id -> the picture's address, or '' while it is on the way
+function showThumb(el, url) {
+  if (el.querySelector('img')) return;
+  const i = document.createElement('img'); i.alt = ''; i.src = url; el.append(i);
+}
+const nearby = new IntersectionObserver((l) => l.forEach(async (x) => {
+  if (!x.isIntersecting) return;
+  const el = x.target, id = el.dataset.ph;
+  nearby.unobserve(el);
+  if (thumbs.has(id)) { if (thumbs.get(id)) showThumb(el, thumbs.get(id)); else setTimeout(() => nearby.observe(el), 300); return; }
+  thumbs.set(id, '');
+  try {
+    const r = await fetch('/a/photo?id=' + id, { headers: { 'X-Token': token } });
+    if (!r.ok) throw 0;
+    thumbs.set(id, URL.createObjectURL(await r.blob()));
+    document.querySelectorAll(`[data-ph="${id}"]`).forEach((e) => showThumb(e, thumbs.get(id)));
+  } catch (e) { thumbs.delete(id); } // the initials stay
+}), { rootMargin: '200px' });
+// Pages are redrawn as text, so new rows are noticed here. A photo already fetched goes in before anything is painted.
+new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => {
+  if (n.nodeType !== 1) return;
+  [...(n.matches('[data-ph]') ? [n] : []), ...n.querySelectorAll('[data-ph]')].forEach((el) => thumbs.get(el.dataset.ph) ? showThumb(el, thumbs.get(el.dataset.ph)) : nearby.observe(el));
+}))).observe(document.documentElement, { childList: true, subtree: true });
+
 // ---- names suggested under the field while it is typed in ----
 
 const SUGGESTED = 5;
@@ -312,8 +340,7 @@ function suggest(input) {
     let b = s.rows.get(p.id);
     if (!b) {
       b = document.createElement('button'); b.type = 'button';
-      b.innerHTML = `<span class="pp">${face(p)}${p.hasPhoto ? '<img alt="">' : ''}</span><span><span class="nm"></span><small class="pid">${[pid(p.num), p.birthday && 'born ' + day(p.birthday).replace(/^\D+, /, '')].filter(Boolean).join(' · ')}</small></span>`;
-      if (p.hasPhoto) putPhoto(b.querySelector('img'), p.id);
+      b.innerHTML = `${face(p)}<span><span class="nm"></span><small class="pid">${[pid(p.num), p.birthday && 'born ' + day(p.birthday).replace(/^\D+, /, '')].filter(Boolean).join(' · ')}</small></span>`;
       b.onclick = () => {
         const d = $('#dlg'), x = editor(p.id);
         if (x) return toast(x + ' is editing this person');

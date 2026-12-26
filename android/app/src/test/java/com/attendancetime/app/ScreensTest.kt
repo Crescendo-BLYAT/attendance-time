@@ -152,7 +152,8 @@ class ScreensTest(private val dark: Boolean) {
                 Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.HSVToColor(floatArrayOf(i * 70f, 0.5f, 0.8f))) }.compress(Bitmap.CompressFormat.JPEG, 90, o)
             }.toByteArray())
         }.toMap()
-        open("edit:u", repo().apply { fill(state.value.copy(people = people), photos) })
+        val made = repo().apply { fill(state.value.copy(people = people, marks = emptyMap()), photos) }
+        open("edit:u", made)
         ui.onNode(hasContentDescription("Name")).performScrollTo().performTextInput("mara")
         ui.onNodeWithText("Mara Maclang").assertExists(); ui.onNodeWithText("Tanaka Mara").assertExists()
         ui.onNodeWithText("Reina Tanaka").assertDoesNotExist()
@@ -160,6 +161,19 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("Mara Anthea").performScrollTo().performClick()
         ui.onNodeWithText("Is this Mara Anthea?").assertExists(); Thread.sleep(600); shot("suggest-ask", true)
         ui.onNodeWithText("No").performClick(); ui.onNodeWithText("Is this Mara Anthea?").assertDoesNotExist()
+    }
+
+    @Test fun photosInPeople() {
+        fun p(id: String, name: String, n: Long, pic: Boolean = true) = Person(id, name, "", "female", "regular", emptyList(), pic, num = n)
+        val people = listOf(p("a", "Mara Anthea", 2), p("m", "Mara Maclang", 1), p("n", "No Photo", 6, false), p("r", "Reina Tanaka", 3), p("t", "Tanaka Mara", 4), p("u", "Unknown-K7-01", 5))
+        val photos = people.filter { it.hasPhoto }.mapIndexed { i, x ->
+            x.id to (System.getenv("ATT_DRAWN")?.let { File(it, "${x.name}.jpg") }?.takeIf { it.exists() }?.readBytes() ?: java.io.ByteArrayOutputStream().also { o ->
+                Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.HSVToColor(floatArrayOf(i * 70f, 0.5f, 0.8f))) }.compress(Bitmap.CompressFormat.JPEG, 90, o)
+            }.toByteArray())
+        }.toMap()
+        open("people", repo().apply { fill(state.value.copy(people = people), photos) })
+        Thread.sleep(800); shot("people-photos")
+        ui.onNodeWithText("NP").assertExists(); ui.onNodeWithText("MA").assertDoesNotExist()
     }
 
     @Test fun mostAlikeFirst() {

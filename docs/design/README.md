@@ -71,6 +71,7 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 - **Line icons:** 24 grid, stroke about 1.9, round caps and joins.
 - **Switches:** 54 by 30, green when on.
 - **Suggestions while typing:** a rounded list (20 radius, hairline edge) right under the field, five at most. Each row has the photo (rounded square, 44 to 48; initials without one), the name with the typed part in accent text, and a caption that tells namesakes apart. It floats over the page on desktop and pushes content down on phones and in dialogs.
+- **People in lists:** their photo as a rounded square (36 on desktop, 42 on phones), initials until it loads or without one, an orange edge for unknown people. Load only rows near the screen.
 - **Adding to a list:** a dashed `+ Add another …` card at the end. Never empty placeholder rows.
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.

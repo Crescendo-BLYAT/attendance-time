@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import android.util.LruCache
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -670,7 +671,7 @@ fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
                 itemsIndexed(order, { _, p -> p.id }) { i, p ->
                     Rows(i, order.size) {
                         Row(Modifier.fillMaxWidth().clickable { nav.go("edit:${p.id}") }.defaultMinSize(minHeight = 62.dp).padding(start = 14.dp, end = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
-                            Initials(p)
+                            Thumb(repo, p)
                             Named(p.name, p.pid.ifEmpty { "ID after sync" }, Modifier.weight(1f))
                             Row { PersonButtons(p, nav) { photo = it } }
                         }
@@ -894,6 +895,23 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
 fun alike(p: Person, people: List<Person>): List<Person> =
     people.filter { !it.unknown && it.id != p.id }.map { o -> o to (p.faces.maxOfOrNull { a -> o.faces.maxOfOrNull { Faces.same(a, it) } ?: -1f } ?: -1f) }
         .sortedWith(compareBy({ -it.second }, { it.first.name.lowercase() })).map { it.first }
+
+/** Small pictures already made, so a list does not decode them again while it scrolls. */
+private val thumbs = LruCache<String, ImageBitmap>(300)
+
+/** Someone in a list: their saved photo, or their initials until it is here or when there is none. */
+@Composable
+fun Thumb(repo: Repo, p: Person) {
+    var pic by remember(p.id) { mutableStateOf(thumbs[p.id]) }
+    LaunchedEffect(p.id, p.hasPhoto) {
+        if (pic == null && p.hasPhoto) pic = try {
+            val bytes = repo.photo(p.id)
+            withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 3 })?.asImageBitmap() }?.also { thumbs.put(p.id, it) }
+        } catch (e: IOException) { null }
+    }
+    val shape = RoundedCornerShape(13.dp)
+    pic?.let { Image(it, null, Modifier.size(42.dp).clip(shape).then(if (p.unknown) Modifier.border(2.dp, Orange, shape) else Modifier), contentScale = ContentScale.Crop) } ?: Initials(p)
+}
 
 /** Someone's photo in a rounded square, or their initials without one. */
 @Composable
