@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.11.0 - 2026-12-26
+
 - A warning on **Today** (PC and tablets) and above **Session** (phone) when a newer version is out, with a button to the Releases page. Each app asks GitHub when it opens and then once a day. Nothing about your list is sent.
 
 ## 1.10.0 - 2026-12-26
