@@ -3,7 +3,7 @@ const token = location.hash.slice(1) || sessionStorage.t; sessionStorage.t = tok
 const machine = document.documentElement.dataset.machine === 'tablet' ? 'tablet' : 'PC';
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', reviews = [], lastDraw = '';
+let S = null, view = 'today', page = 'new', picked = new Set(), find = '', marks = [], shown = '', busy = false, plan = { oldMonths: 0, empty: true, leftovers: true, phones: false, log: true }, counts = null, dups = null, month = '', reviews = [], lastDraw = '', lost = false; // lost: a helper cannot reach its server
 
 async function api(path, data) {
   const r = await fetch(path, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Token': token }, body: data === undefined ? undefined : JSON.stringify(data) });
@@ -83,8 +83,8 @@ function drawNav() {
   const fresh = by('new').length + S.reviews;
   $('#nav').innerHTML = '<img class="logo" src="wall.jpg" alt="Attendance Time">' + open().map(([k, t]) =>
     `<button data-go="${k}" ${view === k || view === 'group' && k === 'people' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${k === 'people' && fresh ? `<span class="n" title="New people and faces to review">${fresh}</span>` : ''}</button>`).join('') +
-    (S.helper ? `<div class="foot"><b>${dot('on')} Connected to ${esc(S.name)}</b><br>You are ${esc(S.helper)}<br><button class="btn sm" data-do="disconnect" style="margin-top:10px">Disconnect</button></div>`
-      : `<div class="foot"><b>${esc(S.name)}</b><br>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</div>`);
+    (S.helper ? `<div class="foot"><b title="${esc(S.name)}"><span class="dot ${lost ? 'lost' : 'on'}" role="img" aria-label="${lost ? 'Not connected to' : 'Connected to'}"></span><span>${esc(S.name)}</span></b><span title="${esc(S.helper)}">${lost ? 'Not connected' : 'You are ' + esc(S.helper)}</span><button class="btn sm" data-do="disconnect">Disconnect</button></div>`
+      : `<div class="foot"><b title="${esc(S.name)}"><span>${esc(S.name)}</span></b><span>${S.ips.length ? 'Running at ' + esc(S.ips[0]) : 'Not on a network'}</span></div>`);
 }
 
 const views = {}; // pages.js fills this in
@@ -105,6 +105,7 @@ async function load(force) {
   if (busy) return; busy = true;
   try {
     S = await api('/a/state');
+    lost = false;
     const s = shown && S.sessions.find((x) => x.id === shown) || current();
     marks = view === 'today' && s ? await api('/a/marks?session=' + s.id) : [];
     if (view === 'people' && page === 'review') reviews = await api('/a/reviews');
@@ -112,6 +113,7 @@ async function load(force) {
   } catch (e) {
     if (e.status === 401) return location.reload(); // no longer a helper: back to the connect page
     toast(e.message === 'Failed to fetch' ? 'The server has stopped' : e.message);
+    if (S && S.helper && (e.status === 502 || e.message === 'Failed to fetch')) { lost = true; drawNav(); }
   } finally { busy = false; }
   draw(force);
 }

@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Tablets held sideways: the sign above the menu is large again, as on the PC. The menu buttons sit a little closer to make room.
+- A helper PC or tablet shows the server's name beside the green dot, without "Connected to". If the server cannot be reached, the dot turns into a ring and "Not connected" shows.
+- Long server and helper names stay on one line and end in "…".
+
 ## 1.12.0 - 2026-12-26
 
 **Please update.** The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.0 over your current app.

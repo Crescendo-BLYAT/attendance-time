@@ -3,12 +3,21 @@
 body{overflow:hidden}
 .app{height:100%}
 nav{overscroll-behavior:contain}
-/* The whole round wall in a rounded tile, as large as the menu under it leaves room for. */
+/* The whole round wall in a rounded tile, as large as on the PC. */
 html[data-machine=tablet] nav .logo{width:100%;height:clamp(80px,calc(100vh - 580px),236px);margin:10px 0 8px;object-fit:contain;background:#000;border-radius:24px;-webkit-mask-image:none;mask-image:none}
 main{overscroll-behavior:contain}
 #bar,#dock{display:none}
 @media(orientation:landscape) and (max-width:1100px){nav,nav .logo{width:204px}nav .logo{height:200px}.split.people{grid-template-columns:300px minmax(0,1fr)}.split.today{grid-template-columns:minmax(0,1fr) 260px}.split.phones{grid-template-columns:minmax(0,1fr) 330px}.pic{width:150px;height:150px}}
 @media(max-height:740px){nav .logo{height:170px;object-fit:contain;background:#000}nav button{height:46px}}
+
+/* A tablet held sideways is low: the menu closes up so the sign can stay large. */
+@media(orientation:landscape) and (max-height:840px){
+  #nav{gap:2px}
+  #nav button{height:44px}
+  html[data-machine=tablet] #nav .logo{height:clamp(80px,calc(100vh - 500px),208px)}
+  /* A helper has a shorter menu. */
+  html[data-machine=tablet] #nav:has([data-do=disconnect]) .logo{height:clamp(80px,calc(100vh - 420px),208px)}
+}
 
 /* Held upright: the neon wall on top as on the phone, folding into a small title, and the menu below. */
 @media(orientation:portrait){
