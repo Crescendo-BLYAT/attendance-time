@@ -54,6 +54,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,18 +123,21 @@ import kotlinx.coroutines.withContext
 
 // ---- moving between pages ----
 
-class Nav(val pages: SnapshotStateList<String>) {
+/** [left] is told about each page that is closed for good, so it starts fresh next time. */
+class Nav(val pages: SnapshotStateList<String>, private val left: (String) -> Unit) {
     fun go(p: String) { if (pages.last() != p) pages += p }
-    fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
-    fun swap(p: String) { pages[pages.lastIndex] = p }
-    fun home() { while (pages.size > 1) pages.removeAt(pages.lastIndex) }
+    fun back() { if (pages.size > 1) left(pages.removeAt(pages.lastIndex)) }
+    fun swap(p: String) { left(pages[pages.lastIndex]); pages[pages.lastIndex] = p }
+    fun home() { while (pages.size > 1) back() }
 }
 
 @Composable
 fun Root(repo: Repo, faces: Faces, start: String = "home") {
     val s by repo.state.collectAsStateWithLifecycle()
     val x by repo.extra.state.collectAsStateWithLifecycle()
-    val nav = Nav(rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(start) })
+    // A page that another one covers keeps what it remembers, above all how far it was scrolled.
+    val kept = rememberSaveableStateHolder()
+    val nav = Nav(rememberSaveable(saver = listSaver({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf(start) }, kept::removeState)
     val page = nav.pages.last()
     BackHandler(nav.pages.size > 1) { nav.back() }
     val exit = rememberTwice()
@@ -141,19 +145,21 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     if (s.link == null || page != "home") LightBars(s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L))
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
     Box(Modifier.fillMaxSize().background(C.bg)) {
-        when {
-            !s.loaded -> {}
-            s.link == null -> PairPage(repo, null)
-            page == "scan" -> ScanPage(repo, faces, s, nav)
-            page == "result" -> ResultPage(repo, s, nav)
-            page == "roll" -> RollPage(repo, faces, s, nav)
-            page == "moments" -> MomentsPage(repo, s, nav)
-            page == "people" -> PeoplePage(repo, s, nav)
-            page == "add" -> AddPage(repo, faces, nav)
-            page == "server" -> ServerPage(repo, s, nav)
-            page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
-            page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
-            else -> HomePage(repo, s, nav)
+        kept.SaveableStateProvider(if (s.link == null) "pair" else page) {
+            when {
+                !s.loaded -> {}
+                s.link == null -> PairPage(repo, null)
+                page == "scan" -> ScanPage(repo, faces, s, nav)
+                page == "result" -> ResultPage(repo, s, nav)
+                page == "roll" -> RollPage(repo, faces, s, nav)
+                page == "moments" -> MomentsPage(repo, s, nav)
+                page == "people" -> PeoplePage(repo, s, nav)
+                page == "add" -> AddPage(repo, faces, nav)
+                page == "server" -> ServerPage(repo, s, nav)
+                page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
+                page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
+                else -> HomePage(repo, s, nav)
+            }
         }
         Hint("Go back again to exit", exit, Alignment.BottomCenter)
     }
@@ -310,7 +316,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                         SupportCard { url -> try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { note = "No app here can open $url" } }
                     }
                     val mine = remember { version(context) }
-                    T("Made by Crescendo" + if (mine != null) " \u00B7 v$mine" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
+                    T("Made by Crescendo_BLYAT" + if (mine != null) " \u00B7 v$mine" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
                 }
             }
         }

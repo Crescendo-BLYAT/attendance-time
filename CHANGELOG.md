@@ -6,6 +6,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 - **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.
 - Fixed: on tablets, **Add from a photo** showed a broken picture in place of the chosen photo.
+- Going back from another page finds the page where you left it (phone, tablet and Windows), for example the phone's home page after People, or the People page after adding from a photo.
+- The bottom of the phone's home page reads "Made by Crescendo_BLYAT".
 - Rooms have our own drawn icons in place of emoji (phone, PC and tablet). Typing any emoji still works. Rooms you already have switch to the matching drawing by themselves.
 - Phone: the sign on the home page fades softly into the page below it, without a dark band.
 - Phone: the room is chosen from a list that opens under Session, in place of the panel from the bottom of the screen.

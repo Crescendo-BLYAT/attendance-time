@@ -10,6 +10,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -106,6 +108,18 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("Front desk PC").assertExists()
         ui.onNodeWithText("Made by Crescendo", substring = true).performScrollTo(); shot("home-support")
         listOf("Ko-fi", "PayPal", "Reddit").forEach { ui.onNode(hasContentDescription(it)).assertExists() }
+    }
+
+    @Test fun backFindsThePageWhereItWasLeft() {
+        open("home")
+        val card = ui.onNodeWithText("Front desk PC").performScrollTo()
+        fun top() = ui.onNodeWithText("Front desk PC").getUnclippedBoundsInRoot().top
+        val was = top()
+        card.performClick()
+        ui.onNodeWithText("Unpair this phone").assertExists()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithText("Front desk PC").assertIsDisplayed()
+        assertTrue("the page moved from $was to ${top()}", top() == was)
     }
 
     @Test fun backTwiceToExit() {

@@ -402,7 +402,7 @@ function removePerson(p) { hold([p.id], () => ask('Remove ' + cut(called(p)) + '
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.go) { view = d.go; shown = ''; counts = null; $('#main').scrollTop = 0; load(true); }
+  if (d.go) { view = d.go; shown = ''; counts = null; load(true); }
   else if (d.do) acts[d.do]();
   else if (d.page) { page = d.page; picked.clear(); page === 'review' ? load(true) : draw(true); }
   else if (d.one) move([d.one]);
@@ -412,7 +412,7 @@ document.addEventListener('click', (e) => {
   else if (d.edit) edit(d.edit);
   else if (d.merge) same(d.merge);
   else if (d.photo) photo(d.photo);
-  else if (d.session) { shown = d.session; $('#main').scrollTop = 0; load(true); }
+  else if (d.session) { shown = d.session; load(true); }
   else if (d.mark) { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/mark', { session: s.id, person: d.mark, present: b.getAttribute('aria-pressed') !== 'true' })); }
   else if (d.unpair) { const x = S.devices.find((y) => y.id === d.unpair); ask('Unpair ' + cut(x.name) + '?', 'It stops counting and has to be paired again.', 'Unpair', () => run(() => api('/a/unpair', { id: d.unpair }), 'Unpaired'), true); }
   else if (d.restore) ask('Restore this backup?', 'Everything goes back to how it was then. Today’s data is backed up first and phones stay paired.', 'Restore', () => restore(d.restore), true);

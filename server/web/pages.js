@@ -248,7 +248,8 @@ document.addEventListener('change', (e) => {
   else if (t.dataset.app === 'debug') settings({ debug: t.checked }, t.checked ? 'Debug logging is on' : 'Debug logging is off');
   else if (t.dataset.app === 'autostart') settings({ autostart: t.checked }, t.checked ? 'Starts with Windows' : 'Does not start with Windows');
 });
-function go(v) { if (pairing && v !== 'phones') acts.unpairing(); if (helping && v !== 'phones') acts.unhelping(); view = v; shown = ''; counts = null; dirty = false; $('#main').scrollTop = 0; load(true); if (mine()) loadX(true); }
+// Tapping the tab that is already open goes back to its top.
+function go(v) { if (v === view && !shown) $('#main').scrollTop = 0; if (pairing && v !== 'phones') acts.unpairing(); if (helping && v !== 'phones') acts.unhelping(); view = v; shown = ''; counts = null; dirty = false; load(true); if (mine()) loadX(true); }
 // Comes before the handler in app.js, which would leave the page at once.
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, stop = () => { e.stopImmediatePropagation(); };
@@ -264,14 +265,22 @@ document.addEventListener('click', (e) => {
 }, true);
 
 const drawSide = drawNav, drawPage = draw, loadAll = load, loadExtra = loadX;
+// Each page keeps the place it was left at. One opened from it (an older session, adding from a
+// photo) starts at the top, and going back from that finds the page as it was.
+const boxes = ['#main', '.plist', '.sheet'], kept = {};
+let drawn = '';
 draw = (force) => {
   if (!S) return;
   if (dirty && view === 'people') return drawNav(); // someone is typing details
-  const keep = ['.plist', '.sheet'].map((q) => { const e = $(q); return e ? [e.scrollTop, e.scrollLeft] : [0, 0]; });
+  const key = shown ? view + ':' + shown : view;
+  const now = boxes.map((q) => { const e = $(q); return e ? [e.scrollTop, e.scrollLeft] : [0, 0]; });
+  if (drawn) kept[drawn] = now;
   const before = $('#main').firstChild;
   drawPage(force);
   if ($('#main').firstChild === before) return;
-  ['.plist', '.sheet'].forEach((q, i) => { const e = $(q); if (e) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
+  const to = key === drawn ? now : (!shown && view !== 'group' && kept[key]) || [];
+  drawn = key;
+  boxes.forEach((q, i) => { const e = $(q); if (e) [e.scrollTop, e.scrollLeft] = to[i] || [0, 0]; });
   if ($('#dphoto')) putPhoto($('#dphoto'), sel);
   countdown();
 };

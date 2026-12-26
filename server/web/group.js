@@ -14,8 +14,8 @@ function open1(i) {
   if (!s.text && !s.error) guess(s).then(() => draw(true)); // names given on other photos count now
 }
 
-acts.group = () => { G = G || { list: [], at: 0 }; view = 'group'; $('#main').scrollTop = 0; load(true); };
-acts.groupdone = () => { dropPhotos(); G = null; view = 'people'; page = S.initial ? 'regular' : 'new'; load(true); };
+acts.group = () => { G = G || { list: [], at: 0 }; view = 'group'; load(true); };
+acts.groupdone = () => { dropPhotos(); G = null; view = 'people'; load(true); };
 acts.grouppick = () => $('#gfile').click();
 acts.groupnext = () => nextFace(-1);
 acts.groupback = () => open1(G.at - 1);
