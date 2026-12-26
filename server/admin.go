@@ -110,6 +110,7 @@ func (a *Admin) pages() *http.ServeMux {
 	m.HandleFunc("GET /app.css", page("app.css", "text/css; charset=utf-8"))
 	m.HandleFunc("GET /app.js", page("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /extra.js", page("extra.js", "text/javascript; charset=utf-8"))
+	m.HandleFunc("GET /roomart.js", page("roomart.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /logo.jpg", page("logo.jpg", "image/jpeg"))
 	m.HandleFunc("GET /wall.jpg", page("wall.jpg", "image/jpeg"))
 	m.HandleFunc("GET /inter.woff2", page("inter.woff2", "font/woff2"))

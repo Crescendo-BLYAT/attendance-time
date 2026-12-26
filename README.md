@@ -98,7 +98,7 @@ The server decides where and when a count happens. Phones only choose which room
 
 On the PC or tablet, open **Rooms**:
 
-- **Add room** gives it a name and an emoji, which the phones show. A new server starts with **Main room**, and there is always at least one room.
+- **Add room** gives it a name and an icon, which the phones show. Pick one of the drawn icons, or type any emoji: one without a drawing shows as the emoji itself. A new server starts with **Main room**, and there is always at least one room.
 - **Time** is the same for every room, every day, until you change it.
 - **Date** is today, unless you set one later day for a special event. After that day it is today again.
 - A new name for a room also shows on past sheets. Deleting a room keeps its attendance.

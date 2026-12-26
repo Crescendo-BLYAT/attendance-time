@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sport. Written by tools/room-icons.js, do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M6 24a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M24 6v36M6 24h36M11.500 11c8 6 8 20 0 26M36.500 11c-8 6-8 20 0 26" android:strokeColor="#FFFFFF" android:strokeWidth="7.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M6 24a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z" android:fillColor="#FF9A1F" android:strokeColor="#0B2A3C" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M24 6v36M6 24h36M11.500 11c8 6 8 20 0 26M36.500 11c-8 6-8 20 0 26" android:strokeColor="#0B2A3C" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

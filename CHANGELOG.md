@@ -4,6 +4,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Rooms have our own drawn icons in place of emoji (phone, PC and tablet). Typing any emoji still works. Rooms you already have switch to the matching drawing by themselves.
 - Phone: the sign on the home page fades softly into the page below it, without a dark band.
 
 ## 1.12.1 - 2026-12-26

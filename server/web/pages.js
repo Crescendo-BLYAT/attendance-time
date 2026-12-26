@@ -173,8 +173,7 @@ views.sheets = () => {
 };
 
 // ---- rooms, and when phones count. Only the server has this page. ----
-const icons = ['☕', '🌿', '🎵', '📚', '🎨', '🏀', '🙏', '💻', '🍳', '🧒', '🎭', '🚪'];
-const emo = (e) => `<span class="tile emo" aria-hidden="true">${esc(e)}</span>`;
+const emo = (e) => `<span class="tile emo" aria-hidden="true">${RoomArt.svg(e, 34) || esc(e)}</span>`;
 views.rooms = () => {
   const w = S.when, used = (r) => r.used ? 'Counted in ' + n(r.used, 'session') : 'Not used yet';
   const one = (r, i) => row(emo(r.icon), esc(r.name), used(r), `<span class="act"><button class="ph" data-room="${i}" aria-label="Edit ${esc(r.name)}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.pen}</svg></button>${S.rooms.length > 1 ? `<button class="ph del" data-unroom="${i}" aria-label="Delete ${esc(r.name)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.bin}</svg></button>` : ''}</span>`);
@@ -184,14 +183,14 @@ views.rooms = () => {
   ${S.otherRooms.length ? part('Used before, not on the list', card(S.otherRooms.map((r, i) => row(emo('🚪'), esc(r.name), used(r) + '. Its attendance is kept.', `<button class="btn sm" data-other="${i}">Add to list</button>`)).join(''))) : ''}`;
 };
 function roomBox(was, name, mark) {
-  const d = dialog(`<h3>${was ? 'Edit room' : 'Add room'}</h3><label class="f">Name<input class="in" name="n" maxlength="31" required autocomplete="off" value="${esc(name)}"></label><div class="f">Icon<div class="emos">${icons.map((e) => `<button type="button" data-emo="${e}" aria-pressed="${e === mark}">${e}</button>`).join('')}</div></div><label class="f">Or type any emoji<input class="in" name="i" maxlength="16" required autocomplete="off" value="${esc(mark)}"></label>${was ? '<p class="sub">A new name also shows on past sheets.</p>' : ''}<div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
+  const d = dialog(`<h3>${was ? 'Edit room' : 'Add room'}</h3><label class="f">Name<input class="in" name="n" maxlength="31" required autocomplete="off" value="${esc(name)}"></label><div class="f">Icon<div class="emos">${RoomArt.ICONS.map(([, label, e]) => `<button type="button" data-emo="${e}" title="${label}" aria-label="${label}" aria-pressed="${RoomArt.find(e) === RoomArt.find(mark)}">${RoomArt.svg(e, 36)}</button>`).join('')}</div></div><label class="f">Or type any emoji<input class="in" name="i" maxlength="16" required autocomplete="off" value="${esc(mark)}"></label>${was ? '<p class="sub">A new name also shows on past sheets.</p>' : ''}<div class="end"><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
     const f = d.querySelector('form'); run(() => api('/a/room', { was, name: f.n.value, icon: f.i.value }), 'Saved');
   });
-  const pick = () => d.querySelectorAll('[data-emo]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.emo === d.querySelector('[name=i]').value));
+  const pick = () => d.querySelectorAll('[data-emo]').forEach((b) => b.setAttribute('aria-pressed', RoomArt.find(b.dataset.emo) === RoomArt.find(d.querySelector('[name=i]').value)));
   d.querySelectorAll('[data-emo]').forEach((b) => b.onclick = () => { d.querySelector('[name=i]').value = b.dataset.emo; pick(); });
   d.querySelector('[name=i]').oninput = pick;
 }
-acts.addroom = () => roomBox('', '', icons[0]);
+acts.addroom = () => roomBox('', '', '☕');
 const when_ = (more) => run(() => api('/a/when', { ...S.when, ...more }), 'Saved');
 acts.setday = () => dialog(`<h3>Date</h3><p class="sub">Phones can start counting on this day only.</p><label class="f">Date<input class="in" type="date" name="d" min="${today()}" value="${S.when.day || today()}" required></label><div class="end">${S.when.day ? '<button class="btn left" value="today" formnovalidate id="always">Back to Today</button>' : ''}<button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => when_({ day: d.querySelector('form').d.value }));
 document.addEventListener('click', (e) => { if (e.target.id === 'always') { e.preventDefault(); $('#dlg').close(); when_({ day: '' }); } });

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Special. Written by tools/room-icons.js, do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M24 5l5.500 12 13 1.500-9.800 9 2.800 13L24 34l-11.500 6.500 2.800-13-9.800-9 13-1.500z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M18.4 24a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M26.4 24a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M21 28.500q3 2.500 6 0" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M24 5l5.500 12 13 1.500-9.800 9 2.800 13L24 34l-11.500 6.500 2.800-13-9.800-9 13-1.500z" android:fillColor="#FFD21F" android:strokeColor="#0B2A3C" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M18.4 24a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z" android:fillColor="#0B2A3C" />
+        <path android:pathData="M26.4 24a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z" android:fillColor="#0B2A3C" />
+        <path android:pathData="M21 28.500q3 2.500 6 0" android:strokeColor="#0B2A3C" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

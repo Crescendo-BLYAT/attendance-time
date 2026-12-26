@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Languages. Written by tools/room-icons.js, do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M6 24a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M13 11c5-1 10 1 9 6s-7 3-7 8c-2 4-7 0-9-3 0-5 3-9 7-11zM29 25c5-3 11-1 11 2-2 6-5 10-10 12-3-3 1-6-1-8s-2-5 0-6z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M6 24a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z" android:fillColor="#1BCBF2" android:strokeColor="#0B2A3C" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M13 11c5-1 10 1 9 6s-7 3-7 8c-2 4-7 0-9-3 0-5 3-9 7-11zM29 25c5-3 11-1 11 2-2 6-5 10-10 12-3-3 1-6-1-8s-2-5 0-6z" android:fillColor="#3DDC97" android:strokeColor="#0B2A3C" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

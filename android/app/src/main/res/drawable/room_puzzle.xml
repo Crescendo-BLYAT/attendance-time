@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Games. Written by tools/room-icons.js, do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M8 14h11c-2-9 12-9 10 0h11v11c9-2 9 12 0 10v8H29c2-8-12-8-10 0H8V32c8 2 8-12 0-10z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M8 14h11c-2-9 12-9 10 0h11v11c9-2 9 12 0 10v8H29c2-8-12-8-10 0H8V32c8 2 8-12 0-10z" android:fillColor="#8B6CF0" android:strokeColor="#0B2A3C" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

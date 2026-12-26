@@ -148,11 +148,13 @@ label.row{flex-wrap:nowrap}
   html[data-machine=pc] nav button svg{width:28px;height:28px;padding:5px}
 }
 
-/* Rooms: an emoji in place of a drawing. */
+/* Rooms: our drawing, or the typed emoji where there is none. */
 .tile.emo{background:var(--tint);font-size:25px;font-weight:400;font-family:"Segoe UI Emoji","Noto Color Emoji",sans-serif;line-height:1}
 .ph.del{color:var(--bad)}
-.emos{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.emos button{height:48px;border:0;border-radius:14px;background:var(--chip);font-size:24px;line-height:1;padding:0}
+.emos{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.emos button{height:48px;border:0;border-radius:14px;background:var(--chip);display:grid;place-items:center;padding:0}
+dialog:has(.emos){width:480px}
+@media(max-height:700px) and (min-width:720px){dialog:has(.emos){width:680px}.emos{grid-template-columns:repeat(11,1fr);gap:6px}.emos button{height:44px}}
 .emos button[aria-pressed=true]{background:var(--soft2);box-shadow:0 0 0 2px #2a72ff}
 .seg.pages{display:inline-flex;flex-wrap:wrap;max-width:100%}
 

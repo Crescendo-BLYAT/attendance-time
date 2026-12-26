@@ -358,10 +358,15 @@ private fun WarnSign() {
     }
 }
 
-/** A room's emoji, where other cards have a drawing. */
+/** A room's drawing, or its emoji where we have not drawn one. */
 @Composable
 private fun RoomTile(icon: String) = Box(Modifier.size(50.dp).clip(RoundedCornerShape(15.dp)).background(C.tint), Alignment.Center) {
-    if (icon.isEmpty()) Draw(Glyph.Calendar, 28.dp, C.onTint) else T(icon, size = 25.sp, lines = 1)
+    val art = RoomArt[icon.replace("\uFE0F", "")]
+    when {
+        art != null -> Image(painterResource(art), null, Modifier.size(34.dp))
+        icon.isEmpty() -> Draw(Glyph.Calendar, 28.dp, C.onTint)
+        else -> T(icon, size = 25.sp, lines = 1)
+    }
 }
 
 /** The rooms the server offers, rising from the bottom. */
