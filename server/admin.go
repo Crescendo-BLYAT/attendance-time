@@ -186,7 +186,7 @@ func (a *Admin) pages() *http.ServeMux {
 	do("POST /a/person", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Person
-			Was *Person // what the sender saw before typing
+			Was *Person `json:"was"` // what the sender saw before typing; tagged so it wins over Person.Was
 		}
 		if !body(w, r, &q) {
 			return

@@ -143,6 +143,25 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("No").performClick(); ui.onNodeWithText("Is this Grace Tan?").assertDoesNotExist()
     }
 
+    @Test fun namesSuggested() {
+        fun p(id: String, name: String, born: String, n: Long) = Person(id, name, born, "female", "regular", listOf(floatArrayOf(1f, 0f)), true, num = n)
+        val people = listOf(p("a", "Mara Anthea", "2001-07-19", 2), p("m", "Mara Maclang", "1998-03-03", 1), p("r", "Reina Tanaka", "", 3), p("t", "Tanaka Mara", "1995-11-08", 4), p("u", "Unknown-K7-01", "", 5))
+        // ATT_DRAWN is a folder of drawn faces named after these people, for pictures of the page.
+        val photos = people.mapIndexed { i, x ->
+            x.id to (System.getenv("ATT_DRAWN")?.let { File(it, "${x.name}.jpg") }?.takeIf { it.exists() }?.readBytes() ?: java.io.ByteArrayOutputStream().also { o ->
+                Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.HSVToColor(floatArrayOf(i * 70f, 0.5f, 0.8f))) }.compress(Bitmap.CompressFormat.JPEG, 90, o)
+            }.toByteArray())
+        }.toMap()
+        open("edit:u", repo().apply { fill(state.value.copy(people = people), photos) })
+        ui.onNode(hasContentDescription("Name")).performScrollTo().performTextInput("mara")
+        ui.onNodeWithText("Mara Maclang").assertExists(); ui.onNodeWithText("Tanaka Mara").assertExists()
+        ui.onNodeWithText("Reina Tanaka").assertDoesNotExist()
+        Thread.sleep(600); shot("suggest")
+        ui.onNodeWithText("Mara Anthea").performScrollTo().performClick()
+        ui.onNodeWithText("Is this Mara Anthea?").assertExists(); Thread.sleep(600); shot("suggest-ask", true)
+        ui.onNodeWithText("No").performClick(); ui.onNodeWithText("Is this Mara Anthea?").assertDoesNotExist()
+    }
+
     @Test fun mostAlikeFirst() {
         fun p(id: String, name: String, vararg v: Float) = Person(id, name, "", "", "regular", listOf(v), false)
         val u = p("u", "Unknown-3", 1f, 0f)

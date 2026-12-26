@@ -224,7 +224,7 @@ function restore(name, code) {
 }
 function who(id) {
   const names = S.people;
-  dialog(`<img class="photo sm" id="pimg" alt="Face to review"><h3>Who is this?</h3><button type="button" class="btn wide" id="known1">Pick from photos</button><p class="sub">Or type a name. Left empty, they are added as Unknown.</p><label class="f">Name<input class="in" name="n" maxlength="80" list="known" autocomplete="off"></label><datalist id="known">${names.map((x) => `<option value="${esc(called(x))}">`).join('')}</datalist><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save and count</button></div>`, (d) => {
+  dialog(`<img class="photo sm" id="pimg" alt="Face to review"><h3>Who is this?</h3><button type="button" class="btn wide" id="known1">Pick from photos</button><p class="sub">Or type a name. Left empty, they are added as Unknown.</p><div class="namebox"><label class="f">Name<input class="in" name="n" maxlength="80" autocomplete="off" data-suggest="${id}" data-review="1"></label></div><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save and count</button></div>`, (d) => {
     const name = d.querySelector('form').n.value.trim().replace(/\s+/g, ' '), all = meant(names, name), same = all[0];
     if (all.length > 1) return setTimeout(() => pick(id, true, name));
     run(() => api('/a/review', { id, person: same ? same.id : '', name }), same ? 'Counted as ' + called(same) : 'Added and counted');
@@ -265,15 +265,77 @@ async function pick(id, review, typed = '') {
     see.disconnect();
     const p = people.find((x) => x.id === b.dataset.same);
     d.onclose = null; d.close();
-    hold(review ? [p.id] : [id, p.id], () => { dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(called(p))}?</h3><p class="sub">${review ? `They are counted as ${esc(called(p))}` : `${esc(who)} and their attendance move to ${esc(called(p))}`}, and the app learns this look. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
-      () => run(() => review ? api('/a/review', { id, person: p.id }) : api('/a/merge', { keep: p.id, drop: id }), review ? 'Counted as ' + called(p) : 'Joined with ' + called(p)));
-    putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id); });
+    confirmSame(id, review, p);
   });
 }
+/** Shows both faces and asks, because joining cannot be undone. */
+function confirmSame(id, review, p) {
+  const who = review ? 'this face' : called(S.people.find((x) => x.id === id)), from = review ? '/a/review/photo' : '/a/photo';
+  hold(review ? [p.id] : [id, p.id], () => {
+    dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(called(p))}?</h3><p class="sub">${review ? `They are counted as ${esc(called(p))}` : `${esc(who)} and their attendance move to ${esc(called(p))}`}, and the app learns this look. ${esc(called(p))} keeps their own name, birthday, gender and ID. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
+      () => { dirty = false; run(() => review ? api('/a/review', { id, person: p.id }) : api('/a/merge', { keep: p.id, drop: id }), review ? 'Counted as ' + called(p) : 'Joined with ' + called(p)); });
+    putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id);
+  });
+}
+
+// ---- names suggested under the field while it is typed in ----
+
+const SUGGESTED = 5;
+/** Lists the registered people whose name or ID holds what was typed, the most alike face first. */
+function suggest(input) {
+  let s = input.suggest;
+  if (!s) {
+    const id = input.dataset.suggest, box = document.createElement('div');
+    box.className = 'sugg'; box.hidden = true;
+    input.closest('.namebox').append(box);
+    box.onmousedown = (e) => e.preventDefault(); // the field keeps the focus, so the list stays
+    s = input.suggest = { box, rows: new Map(), order: [], at: -1 };
+    api('/a/alike?id=' + id).then((o) => { s.order = o; suggest(input); }).catch(() => {});
+    input.addEventListener('blur', () => { box.hidden = true; });
+    input.addEventListener('focus', () => suggest(input));
+    input.addEventListener('keydown', (e) => {
+      const l = [...box.querySelectorAll('button')];
+      if (box.hidden || !l.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') s.at = (Math.max(s.at, e.key === 'ArrowDown' ? -1 : 0) + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length;
+      else if (e.key === 'Enter' && s.at >= 0) l[s.at].click();
+      else if (e.key === 'Escape') box.hidden = true;
+      else return;
+      e.preventDefault();
+      l.forEach((b, i) => b.classList.toggle('on', i === s.at));
+    });
+  }
+  const id = input.dataset.suggest, q = input.value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const rank = new Map(s.order.map((x, i) => [x, i]));
+  const all = q ? S.people.filter((p) => p.id !== id && !unknown(p) && finds(p, q)).sort((a, b) => (rank.has(a.id) ? rank.get(a.id) : Infinity) - (rank.has(b.id) ? rank.get(b.id) : Infinity) || a.name.localeCompare(b.name)) : [];
+  s.at = -1; s.box.hidden = !all.length || document.activeElement !== input;
+  s.box.replaceChildren(...all.slice(0, SUGGESTED).map((p) => {
+    let b = s.rows.get(p.id);
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = `<span class="pp">${face(p)}${p.hasPhoto ? '<img alt="">' : ''}</span><span><span class="nm"></span><small class="pid">${[pid(p.num), p.birthday && 'born ' + day(p.birthday).replace(/^\D+, /, '')].filter(Boolean).join(' · ')}</small></span>`;
+      if (p.hasPhoto) putPhoto(b.querySelector('img'), p.id);
+      b.onclick = () => {
+        const d = $('#dlg'), x = editor(p.id);
+        if (x) return toast(x + ' is editing this person');
+        if (d.open) { d.onclose = null; d.close(); }
+        s.box.hidden = true; input.blur();
+        confirmSame(id, !!input.dataset.review, p);
+      };
+      s.rows.set(p.id, b);
+    }
+    const i = p.name.toLowerCase().indexOf(q);
+    b.querySelector('.nm').innerHTML = i < 0 ? esc(p.name) : esc(p.name.slice(0, i)) + '<mark>' + esc(p.name.slice(i, i + q.length)) + '</mark>' + esc(p.name.slice(i + q.length));
+    b.classList.remove('on');
+    return b;
+  }));
+  if (all.length > SUGGESTED) s.box.insertAdjacentHTML('beforeend', `<p class="sub">${all.length - SUGGESTED} more. Keep typing.</p>`);
+}
+document.addEventListener('input', (e) => { if (e.target.dataset.suggest) suggest(e.target); });
+
 function edit(id) { hold([id], () => editBox(id)); }
 function editBox(id) {
   const p = S.people.find((x) => x.id === id), was = seen(p), others = S.people.filter((x) => x.id !== id && !unknown(x));
-  const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3>${unknown(p) && others.length ? '<button type="button" class="btn wide" id="known1">Already registered? Pick from photos</button>' : ''}<label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" list="known" autocomplete="off"></label><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
+  const d = dialog(`${p.hasPhoto ? '<img class="photo sm" id="pimg" alt="Photo of this person">' : ''}<h3>${unknown(p) ? 'Who is this?' : 'Edit person'}</h3>${unknown(p) && others.length ? '<button type="button" class="btn wide" id="known1">Already registered? Pick from photos</button>' : ''}<div class="namebox"><label class="f">Name<input class="in" name="n" maxlength="80" required value="${unknown(p) ? '' : esc(p.name)}" placeholder="${esc(p.name)}" ${unknown(p) ? `data-suggest="${id}"` : 'list="known"'} autocomplete="off"></label></div><datalist id="known">${others.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist><label class="f">Birthday<input class="in" type="date" name="b" value="${esc(p.birthday)}"></label><label class="f">Gender<select name="g"><option value="">Not set</option><option value="male" ${p.gender === 'male' ? 'selected' : ''}>Male</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>Female</option></select></label>
   <div class="end"><button type="button" class="btn warn left" id="rm">Remove</button><button class="btn" value="" formnovalidate>Cancel</button><button class="btn go" value="ok">Save</button></div>`, (d) => {
     const f = d.querySelector('form'); saveDetails(id, f.n.value, f.b.value, f.g.value, was);
   });

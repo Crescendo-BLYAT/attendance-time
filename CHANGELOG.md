@@ -4,6 +4,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Typing a name for an Unknown (phone, PC and tablet) now lists the registered people who match, with their photos, the most alike face first. Pick one, confirm, and the two are joined.
 - A warning on **Today** (PC and tablets) and above **Session** (phone) when a newer version is out, with a button to the Releases page. Each app asks GitHub when it opens and then once a day. Nothing about your list is sent.
 
 ## 1.10.0 - 2026-12-26

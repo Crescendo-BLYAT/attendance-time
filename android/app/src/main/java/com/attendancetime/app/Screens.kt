@@ -1,5 +1,12 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.material3.Text
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -745,10 +752,11 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
 // ---- details ----
 
 @Composable
-private fun Details(name: String, setName: (String) -> Unit, birthday: String, setBirthday: (String) -> Unit, gender: String, note: String?, setGender: (String) -> Unit, hint: String = "Type a name") {
+private fun Details(name: String, setName: (String) -> Unit, birthday: String, setBirthday: (String) -> Unit, gender: String, note: String?, setGender: (String) -> Unit, hint: String = "Type a name", under: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     Card {
         Field("Name", name, hint, KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { setName(it.take(80)) }
+        under()
         Line()
         Item("Birthday", Modifier.clickable {
             val d = runCatching { LocalDate.parse(birthday) }.getOrDefault(LocalDate.of(2000, 1, 1))
@@ -773,6 +781,8 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
     var note by remember { mutableStateOf<String?>(null) }
     var same by remember { mutableStateOf<List<Person>?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf<Person?>(null) }
+    val order = remember(s.people, p.id) { alike(p, s.people) }
     val (pic, text) = photoOf(repo, p)
     fun save(asIs: Boolean) {
         busy = true
@@ -785,7 +795,9 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
             T(if (p.num == 0L) "ID after sync" else p.pid + if (p.was.isEmpty()) "" else ", also had " + p.was.joinToString { showNumber(it) }, Modifier.padding(bottom = 4.dp), 14.sp, C.sub, align = TextAlign.Center)
             Row(Modifier.padding(top = 2.dp, bottom = 20.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Dot(if (p.status == "new") Orange else Green); T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", size = 14.sp, color = C.sub) }
             if (p.unknown && s.people.any { !it.unknown }) Card(Modifier.padding(bottom = 14.dp)) { Feature(Glyph.People, "Already registered?", "Pick who it is from the photos", Modifier.clickable { nav.go("same:${p.id}") }) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) } }
-            Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name)
+            Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name) {
+                if (p.unknown && name.isNotBlank()) Suggestions(repo, order.filter { it.finds(name) }, name.trim()) { pick = it }
+            }
         }
         TitleBar(if (p.unknown) p.name else "Edit person", nav::back)
         Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
@@ -804,7 +816,58 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
             }
         }
     }
+    pick?.let { o -> SameAsk(repo, s, p, o, { pick = null }) { pick = null; busy = true; scope.launch { try { repo.merge(o.id, p.id); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } } } }
     Notice(note) { note = null }
+}
+
+/** The registered people whose name or ID holds what was typed, with their photos. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Suggestions(repo: Repo, list: List<Person>, typed: String, pick: (Person) -> Unit) {
+    if (list.isEmpty()) return
+    // The keyboard is up while this shows, so the page moves to keep the names in sight.
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(list.map { it.id }) { view.bringIntoView() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(view).padding(horizontal = 10.dp).padding(bottom = 10.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, C.line, RoundedCornerShape(20.dp)).padding(6.dp)) {
+        list.take(SUGGESTED).forEach { o ->
+            key(o.id) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { pick(o) }.semantics(mergeDescendants = true) {}.padding(7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Portrait(repo, o, Modifier.size(48.dp), 14.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(marked(o.name, typed, C.blue), color = C.text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+                        val born = runCatching { "born " + LocalDate.parse(o.birthday).short() }.getOrNull()
+                        T(listOfNotNull(o.pid.ifEmpty { null }, born).joinToString(" · "), size = 13.sp, color = C.sub)
+                    }
+                }
+            }
+        }
+        if (list.size > SUGGESTED) T("${list.size - SUGGESTED} more. Keep typing.", Modifier.padding(7.dp), 13.sp, C.sub)
+    }
+}
+
+private const val SUGGESTED = 5
+
+/** [name] with the typed part picked out. */
+private fun marked(name: String, typed: String, color: Color) = buildAnnotatedString {
+    append(name)
+    val i = name.indexOf(typed, ignoreCase = true)
+    if (i >= 0) addStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold), i, i + typed.length)
+}
+
+/** Shows both faces and asks, because joining cannot be undone. */
+@Composable
+private fun SameAsk(repo: Repo, s: AppState, p: Person, o: Person, no: () -> Unit, yes: () -> Unit) {
+    Dialog(no) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2); T(x.pid, size = 12.sp, color = C.sub) } }
+            }
+            T("Is this ${s.called(o)}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
+            T("${p.name} and their attendance move to ${s.called(o)}, and the app learns this look. ${s.called(o)} keeps their own name, birthday, gender and ID. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
+            Pill("Yes, same person", Modifier.fillMaxWidth(), onClick = yes)
+            Pill("No", Modifier.fillMaxWidth(), main = false, onClick = no)
+        }
+    }
 }
 
 /** Everyone registered, most alike first, to say who an Unknown person is. */
@@ -840,19 +903,9 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
         TitleBar(p.name, nav::back)
     }
     pick?.let { o ->
-        Dialog({ pick = null }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp), Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                    listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2); T(x.pid, size = 12.sp, color = C.sub) } }
-                }
-                T("Is this ${s.called(o)}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
-                T("${p.name} and their attendance move to ${s.called(o)}, and the app learns this look. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
-                Pill("Yes, same person", Modifier.fillMaxWidth()) {
-                    pick = null; busy = true
-                    scope.launch { try { repo.merge(o.id, p.id); nav.back(); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } }
-                }
-                Pill("No", Modifier.fillMaxWidth(), main = false) { pick = null }
-            }
+        SameAsk(repo, s, p, o, { pick = null }) {
+            pick = null; busy = true
+            scope.launch { try { repo.merge(o.id, p.id); nav.back(); nav.back() } catch (e: IOException) { note = why(e) } finally { busy = false } }
         }
     }
     Notice(note) { note = null }
@@ -865,9 +918,9 @@ fun alike(p: Person, people: List<Person>): List<Person> =
 
 /** Someone's photo in a rounded square, or their initials without one. */
 @Composable
-private fun Portrait(repo: Repo, p: Person, modifier: Modifier) {
+private fun Portrait(repo: Repo, p: Person, modifier: Modifier, corner: Dp = 22.dp) {
     val (pic, _) = photoOf(repo, p)
-    Box(modifier.clip(RoundedCornerShape(22.dp)).background(C.chip).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(22.dp)) else Modifier), Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(corner)).background(C.chip).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(corner)) else Modifier), Alignment.Center) {
         if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Initials(p)
     }
 }
