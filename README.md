@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceTime-Setup-1.11.0.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceTime-Setup-1.10.0.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Rooms:** on the PC choose **Rooms** to add your rooms and set the time. See [Rooms, date and time](#rooms-date-and-time).
@@ -64,7 +64,7 @@ The single file `AttendanceServer-x.y.z.exe` still works without installing. Run
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTabletServer-1.11.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTabletServer-1.10.0.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Devices**, **Pair a phone**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
@@ -85,7 +85,7 @@ One PC or tablet is the server and keeps the list. Other PCs and tablets on the 
 
 1. **On the server:** open **Devices**, and under **Add a helper** choose **Show the code**.
 2. **On the other PC:** run the setup file and choose **Client**.
-   **On another tablet:** install `AttendanceTabletClient-1.11.0.apk` and open **Attendance Client**. It only connects; it cannot be a server.
+   **On another tablet:** install `AttendanceTabletClient-1.10.0.apk` and open **Attendance Client**. It only connects; it cannot be a server.
 3. Type your name and the code. If the server is not found, type its address too.
 
 A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen within a few seconds. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
@@ -276,7 +276,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "Attenda
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceTime-Setup-1.11.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
+It writes `AttendanceTime-Setup-1.10.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
 
 Tests:
 
