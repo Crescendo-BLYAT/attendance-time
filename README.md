@@ -58,8 +58,6 @@ The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Ser
 
 The single file `AttendanceServer-x.y.z.exe` still works without installing. Run like that, a PC with nothing on it asks on first start instead.
 
-**Samsung DeX and split screen:** the phone app and both tablet apps can be resized freely, and a count goes on while you do. The camera is still the phone's own back camera.
-
 ## A tablet as the server
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
