@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.13.0 - 2026-12-26
+
 - **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.
 - Fixed: on tablets, **Add from a photo** showed a broken picture in place of the chosen photo.
 - Going back from another page finds the page where you left it (phone, tablet and Windows), for example the phone's home page after People, or the People page after adding from a photo.
