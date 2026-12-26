@@ -141,6 +141,28 @@ Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam ora
 
 Ready-made: [Attendance Time sticker](sticker-attendance.svg), [TailPrint Time sticker](sticker-tailprint.svg).
 
+## Drawn icons
+
+Where a person picks or recognises a thing by its picture (such as a room), use our own drawings, not the system's emoji. The line icons on gradient tiles stay as they are for menus, buttons and settings.
+
+![The drawn icons in light and dark](icons.png)
+
+The SVG files are in [icons/](icons/). Copy them as they are.
+
+| Part | Rule |
+| --- | --- |
+| Grid | 48, with 2 more on every side for the white edge (`viewBox="-2 -2 52 52"`) |
+| Outline | `#0B2A3C`, 2.4 wide, round caps and joins. Small inner details 1.8 to 2.2 |
+| White edge | the whole drawing once more underneath, in white, each stroke 5 wider |
+| Fill | flat, no gradients or shadows: cyan `#1BCBF2`, red `#FF2F48`, orange `#FF9A1F`, yellow `#FFD21F`, green `#3DDC97`, teal `#12A58C`, blue `#2E78FF`, pink `#FF5478`, violet `#8B6CF0`. Grey, brown and skin tones only where the object needs them |
+| Shapes | one object, or two at most, chunky and filling most of the grid. A few large details, nothing thinner than the outline |
+| Light and dark | the same file in both. It sits on a tile in the chip colour; the white edge keeps it clear on dark |
+| Size | drawn 34 to 36 on a tile of 46 to 50. Never under 28 |
+
+**Stay neutral.** No religious symbols or places of worship (no cross, mosque or praying hands), and nothing else that takes a side.
+
+Where people may also type an emoji, keep that: store the emoji, show our drawing when there is one and the emoji itself when there is not.
+
 ## Update warning
 
 Shown on the first page when a newer release is out. It is the same pastel red in light and dark, so it is not missed.
