@@ -197,7 +197,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        if (code == PICK) { picking?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); picking = null; return }
+        if (code == PICK) {
+            // Several files come back as clip data, which parseResult does not read.
+            val many = data?.clipData?.takeIf { result == RESULT_OK }?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } }
+            picking?.onReceiveValue(many ?: WebChromeClient.FileChooserParams.parseResult(result, data)); picking = null; return
+        }
         val u = data?.data ?: return
         if (result != RESULT_OK) return
         thread {
@@ -267,7 +271,8 @@ class MainActivity : Activity() {
             // A file field on a page, such as for a photo.
             override fun onShowFileChooser(v: WebView, back: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 picking?.onReceiveValue(null); picking = back
-                go(PICK, p.createIntent()); return true
+                // createIntent leaves this out, and the picker would only let one file be chosen.
+                go(PICK, p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)); return true
             }
         }
         val type = resources.getFont(R.font.inter)

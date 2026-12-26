@@ -62,6 +62,7 @@ dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--qui
 /* A photo of the room never grows past the window. */
 .group{width:fit-content;max-width:100%;margin:0 auto}
 .group img{width:auto;max-width:100%;max-height:calc(100vh - 182px - 2 * var(--space, 24px))}
+.turn ~ .group img{max-height:calc(100vh - 240px - 2 * var(--space, 24px))}
 
 /* The PC window: clear space around everything, so nothing sits against the edges. */
 /* One size for all four sides. */

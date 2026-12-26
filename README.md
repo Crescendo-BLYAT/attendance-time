@@ -131,7 +131,9 @@ This was measured in a simulation with public photos, not yet with a phone at a 
 
 ## Add everyone from one photo
 
-On the PC or tablet, open **People** and choose **Add from a photo**. Pick a photo of the room with everyone facing the camera. Every face it finds gets a frame.
+On the PC or tablet, open **People** and choose **Add from a photo**. Pick a photo of the room with everyone facing the camera, or several at once. Every face it finds gets a frame.
+
+- With several photos, go through them with **Previous** and **Next**. Someone you have named is suggested when they show up in another photo.
 
 - Choose a face, or **Name them** to go through all of them, and type the name. If they are already registered, pick them from the photos instead, and the app learns that look too.
 - A face that looks like someone registered shows their name with a question mark. Nothing is saved until you confirm it.
@@ -139,7 +141,7 @@ On the PC or tablet, open **People** and choose **Add from a photo**. Pick a pho
 - Faces you leave out are not saved. If a phone sees them later, they are added as Unknown as usual.
 - A dashed frame means the face is too small to recognise. Take a closer photo, or several of smaller groups.
 - This registers people. It does not count them as present.
-- The faces are found on the PC itself. The photo is not kept, only a small picture and the face data of the people you name.
+- The faces are found on the PC itself. The photos are not kept, only a small picture and the face data of the people you name.
 
 JPG and PNG work. HEIC photos have to be saved as JPG first.
 

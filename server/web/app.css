@@ -188,6 +188,7 @@ dialog .sugg{position:static;margin:-6px 0 14px;box-shadow:none}
 .pair{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
 .pair .photo{flex:1;min-width:0;max-width:190px;height:auto;aspect-ratio:1;margin:0}
 #ps{width:100%}
+.turn{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:14px}
 .group{position:relative;border-radius:24px;overflow:hidden;box-shadow:var(--shadow)}
 .group img{display:block;width:100%}
 .group button{position:absolute;padding:0;border:2.5px solid #ff8a3c;border-radius:22%;background:transparent;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
