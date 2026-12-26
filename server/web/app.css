@@ -177,7 +177,11 @@ dialog .sugg{position:static;margin:-6px 0 14px;box-shadow:none}
 .sugg[hidden]{display:none}
 .sugg button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border:0;border-radius:14px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .sugg button:hover,.sugg button.on{background:var(--soft)}
-.sugg button>span:last-child{min-width:0;overflow-wrap:anywhere}
+.sugg button>span:last-child{min-width:0}
+.sugg .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Typed names never wrap or push the layout: one line, then "…". */
+.cut{display:inline-block;max-width:min(100%,30ch);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.row .line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sugg .tile.face{width:44px;height:44px;border-radius:14px}
 .sugg .nm{display:block;font-weight:600}.sugg mark{background:none;color:var(--blue);font-weight:700}
 .sugg p.sub{margin:0;padding:6px 8px 2px}

@@ -6,6 +6,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 - Rooms have our own drawn icons in place of emoji (phone, PC and tablet). Typing any emoji still works. Rooms you already have switch to the matching drawing by themselves.
 - Phone: the sign on the home page fades softly into the page below it, without a dark band.
+- Phone: the room is chosen from a list that opens under Session, in place of the panel from the bottom of the screen.
+- Long names of rooms, people, phones and computers stay on one line and end in "…" (phone, tablet and Windows). The full name stays where you edit it and in the Excel file.
 
 ## 1.12.1 - 2026-12-26
 

@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -99,6 +100,9 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 fun T(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, color: Color = C.text, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null, lines: Int = Int.MAX_VALUE) =
     Text(text, modifier, color = color, fontSize = size, lineHeight = size * 1.35f, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
+/** A typed name inside a sentence, cut where it would take over the sentence. On its own line, use `lines = 1`. */
+fun short(name: String, max: Int = 30) = if (name.length <= max) name else name.take(max - 1).trimEnd() + "\u2026"
+
 /** Heading above a card, with room for a count or a small button at its end. */
 @Composable
 fun Head(text: String, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) = Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp).padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -109,8 +113,8 @@ fun Head(text: String, modifier: Modifier = Modifier, end: @Composable () -> Uni
 val CardShape = RoundedCornerShape(24.dp)
 
 @Composable
-fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().shadow(if (C.dark) 0.dp else 5.dp, CardShape, ambientColor = Color(0x66282C5A), spotColor = Color(0x66282C5A)).clip(CardShape).background(C.card).border(1.dp, C.edge, CardShape), content = content)
+fun Card(modifier: Modifier = Modifier, shape: Shape = CardShape, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().shadow(if (C.dark) 0.dp else 5.dp, shape, ambientColor = Color(0x66282C5A), spotColor = Color(0x66282C5A)).clip(shape).background(C.card).border(1.dp, C.edge, shape), content = content)
 
 /** One row of a card that is too long to draw in one piece. */
 @Composable
@@ -146,11 +150,11 @@ fun Dot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(col
 
 /** A tile, a bold title and up to two lines under it. */
 @Composable
-fun Feature(glyph: Glyph, title: String, sub: String, modifier: Modifier = Modifier, more: String? = null, dot: Color? = null, fill: Brush = BlueFill, end: @Composable RowScope.() -> Unit = {}) =
+fun Feature(glyph: Glyph, title: String, sub: String, modifier: Modifier = Modifier, more: String? = null, dot: Color? = null, fill: Brush = BlueFill, titleLines: Int = Int.MAX_VALUE, end: @Composable RowScope.() -> Unit = {}) =
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Tile(glyph, fill)
         Column(Modifier.weight(1f)) {
-            T(title, size = 17.sp, weight = FontWeight.SemiBold)
+            T(title, size = 17.sp, weight = FontWeight.SemiBold, lines = titleLines)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { if (dot != null) Dot(dot); T(sub, size = 14.sp, color = C.sub) }
             if (more != null) T(more, size = 13.sp, color = C.sub)
         }

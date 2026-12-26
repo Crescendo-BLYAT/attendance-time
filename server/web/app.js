@@ -51,7 +51,9 @@ function sharedName(p) {
 }
 const idLine = (p) => p.num ? `<small class="pid">${pid(p.num)}</small>` : '';
 /** The name as page content, with the number under it when someone else has that name too. */
-const named = (p) => esc(p.name) + (sharedName(p) ? idLine(p) : '');
+/** A name someone typed, on one line and ending in "…" when it is too long. Pointing at it shows all of it. */
+const cut = (s) => `<span class="cut" title="${esc(s)}">${esc(s)}</span>`;
+const named = (p) => cut(p.name) + (sharedName(p) ? idLine(p) : '');
 /** The same in plain words, for titles and messages. */
 const called = (p) => p.name + (p.num && sharedName(p) ? ` (${pid(p.num)})` : '');
 /** Whether a search finds this person: by part of the name, or by their number, old ones too. */
@@ -163,7 +165,7 @@ document.addEventListener('focusout', () => setTimeout(keepLock, 300));
 setInterval(keepLock, 1000);
 
 const acts = {
-  disconnect() { ask('Disconnect from ' + esc(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
+  disconnect() { ask('Disconnect from ' + cut(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
   close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !s.closed })); },
   delsession() { const s = S.sessions.find((x) => x.id === shown) || current(); ask('Delete this session?', `${day(s.date)}, ${hm(s.start)} till ${hm(s.end)}. ${n(s.count, 'person', 'people')} will no longer be counted for it. This cannot be undone.`, 'Delete', () => { shown = ''; run(() => api('/a/session/delete', { id: s.id }), 'Session deleted'); }, true); },
   endinitial() { ask('End the initial scan?', 'From now on, new people go to the New page.', 'End it', () => run(() => api('/a/initial/end', {}), 'Initial scan ended')); },
@@ -171,7 +173,7 @@ const acts = {
   async dups() {
     let l; try { l = await api('/a/duplicates'); } catch (e) { return toast(e.message); }
     if (!l.length) return toast('No duplicates found');
-    dialog(`<h3>Possible duplicates</h3><p class="sub">These faces look alike. Merging keeps the first name and joins their attendance. It cannot be undone, so check first.</p>${l.slice(0, 20).map((p) => `<div class="opt" style="align-items:center;justify-content:space-between;cursor:default"><span><b>${esc(p.a.name)}</b> ${pid(p.a.num)} and <b>${esc(p.b.name)}</b> ${pid(p.b.num)}</span><button type="button" class="btn sm" data-keep="${p.a.id}" data-drop="${p.b.id}">Merge</button></div>`).join('')}<div class="end"><button class="btn" value="">Done</button></div>`);
+    dialog(`<h3>Possible duplicates</h3><p class="sub">These faces look alike. Merging keeps the first name and joins their attendance. It cannot be undone, so check first.</p>${l.slice(0, 20).map((p) => `<div class="opt" style="align-items:center;justify-content:space-between;cursor:default"><span><b>${cut(p.a.name)}</b> ${pid(p.a.num)} and <b>${cut(p.b.name)}</b> ${pid(p.b.num)}</span><button type="button" class="btn sm" data-keep="${p.a.id}" data-drop="${p.b.id}">Merge</button></div>`).join('')}<div class="end"><button class="btn" value="">Done</button></div>`);
   },
   async pair() {
     let p; try { p = await api('/a/pair', {}); } catch (e) { return toast(e.message); }
@@ -244,7 +246,7 @@ async function putPhoto(img, id, path = '/a/photo') {
 }
 function photo(id) {
   const p = S.people.find((x) => x.id === id);
-  const d = dialog(`<img class="photo" id="pimg" alt="Photo of ${esc(p.name)}"><h3 style="text-align:center">${esc(p.name)}</h3>${p.num ? `<p class="sub" style="text-align:center">${pid(p.num)}</p>` : ''}<p class="sub" style="text-align:center">Taken ${short(p.createdAt)}, ${time(p.createdAt)}, ${esc(p.createdBy)}</p><div class="end"><button class="btn" value="">Close</button><button type="button" class="btn go" id="ped">Edit details</button></div>`);
+  const d = dialog(`<img class="photo" id="pimg" alt="Photo of ${esc(p.name)}"><h3 style="text-align:center">${cut(p.name)}</h3>${p.num ? `<p class="sub" style="text-align:center">${pid(p.num)}</p>` : ''}<p class="sub" style="text-align:center">Taken ${short(p.createdAt)}, ${time(p.createdAt)}, ${cut(p.createdBy)}</p><div class="end"><button class="btn" value="">Close</button><button type="button" class="btn go" id="ped">Edit details</button></div>`);
   putPhoto($('#pimg'), id); $('#ped').onclick = () => { d.close(); edit(id); };
 }
 // Everyone registered, most alike first, to say who an Unknown person or a face to review is.
@@ -256,7 +258,7 @@ async function pick(id, review, typed = '') {
   let order; try { order = await api('/a/alike?id=' + id); } catch (e) { return toast(e.message); }
   const people = order.map((x) => S.people.find((p) => p.id === x)).filter(Boolean), who = review ? 'this face' : called(S.people.find((p) => p.id === id)), from = review ? '/a/review/photo' : '/a/photo';
   if (!people.length) return toast('Nobody is registered yet');
-  const d = dialog(`<img class="photo sm" id="pimg" alt="Photo of ${esc(who)}"><h3 class="mid">Who is this?</h3><p class="sub mid">Most alike first. Not sure? Cancel and nothing changes.</p><input class="in" id="ps" type="search" placeholder="Search" aria-label="Search registered people" autocomplete="off"><div class="pickers">${people.map((p) => `<button type="button" data-same="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${esc(p.name)}${idLine(p)}</span></button>`).join('')}</div><div class="end"><button class="btn" value="">Cancel</button></div>`);
+  const d = dialog(`<img class="photo sm" id="pimg" alt="Photo of ${esc(who)}"><h3 class="mid">Who is this?</h3><p class="sub mid">Most alike first. Not sure? Cancel and nothing changes.</p><input class="in" id="ps" type="search" placeholder="Search" aria-label="Search registered people" autocomplete="off"><div class="pickers">${people.map((p) => `<button type="button" data-same="${p.id}">${p.hasPhoto ? `<img alt="" data-lazy="${p.id}">` : face(p)}<span>${cut(p.name)}${idLine(p)}</span></button>`).join('')}</div><div class="end"><button class="btn" value="">Cancel</button></div>`);
   putPhoto($('#pimg'), id, from);
   d.querySelectorAll('[data-same]').forEach((b) => { const x = editor(b.dataset.same); if (x) { b.disabled = true; b.title = x + ' is editing this person'; } });
   const see = new IntersectionObserver((l) => l.forEach((x) => { if (x.isIntersecting) { see.unobserve(x.target); putPhoto(x.target, x.target.dataset.lazy); } }), { root: d.querySelector('.pickers'), rootMargin: '200px' });
@@ -275,7 +277,7 @@ async function pick(id, review, typed = '') {
 function confirmSame(id, review, p) {
   const who = review ? 'this face' : called(S.people.find((x) => x.id === id)), from = review ? '/a/review/photo' : '/a/photo';
   hold(review ? [p.id] : [id, p.id], () => {
-    dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${esc(called(p))}?</h3><p class="sub">${review ? `They are counted as ${esc(called(p))}` : `${esc(who)} and their attendance move to ${esc(called(p))}`}, and the app learns this look. ${esc(called(p))} keeps their own name, birthday, gender and ID. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
+    dialog(`<div class="pair"><img class="photo" id="pa" alt="Photo of ${esc(who)}">${p.hasPhoto ? `<img class="photo" id="pb" alt="Photo of ${esc(p.name)}">` : ''}</div><h3>Is this ${cut(called(p))}?</h3><p class="sub">${review ? `They are counted as ${cut(called(p))}` : `${cut(who)} and their attendance move to ${cut(called(p))}`}, and the app learns this look. ${cut(called(p))} keeps their own name, birthday, gender and ID. That cannot be undone.</p><div class="end"><button class="btn" value="">No</button><button class="btn go" value="ok">Yes, same person</button></div>`,
       () => { dirty = false; run(() => review ? api('/a/review', { id, person: p.id }) : api('/a/merge', { keep: p.id, drop: id }), review ? 'Counted as ' + called(p) : 'Joined with ' + called(p)); });
     putPhoto($('#pa'), id, from); if (p.hasPhoto) putPhoto($('#pb'), p.id);
   });
@@ -381,22 +383,22 @@ function saveDetails(id, name, birthday, gender, was) {
   const save = (d) => run(async () => {
     try { await api('/a/person', d); toast('Saved'); } catch (e) {
       if (e.code !== 'stale') throw e;
-      const t = e.body.now, line = (x) => esc(x.name) + (x.birthday ? ', born ' + day(x.birthday) : '') + (x.gender ? ', ' + x.gender : '');
-      hold([id], () => dialog(`<h3>${esc(e.body.by)} changed this person first</h3><p class="sub">Your change is not saved yet.</p><p><b>Now</b><br>${line(t)}</p><p><b>Yours</b><br>${line(d)}</p><div class="end"><button class="btn" value="">Keep theirs</button><button class="btn go" value="ok">Save mine instead</button></div>`, () => save({ ...d, was: t })));
+      const t = e.body.now, line = (x) => cut(x.name) + (x.birthday ? ', born ' + day(x.birthday) : '') + (x.gender ? ', ' + x.gender : '');
+      hold([id], () => dialog(`<h3>${cut(e.body.by)} changed this person first</h3><p class="sub">Your change is not saved yet.</p><p><b>Now</b><br>${line(t)}</p><p><b>Yours</b><br>${line(d)}</p><div class="end"><button class="btn" value="">Keep theirs</button><button class="btn go" value="ok">Save mine instead</button></div>`, () => save({ ...d, was: t })));
     }
   });
   if (!sames.length) return save(data);
   const same = sames[0], born = (x) => pid(x.num) + (x.birthday ? ', born ' + day(x.birthday) : '');
   hold([...sames.map((x) => x.id), id], () => {
     const which = sames.length > 1 ? `<label class="f">Which one<select name="w">${sames.map((x) => `<option value="${x.id}">${esc(born(x))}</option>`).join('')}</select></label>` : `<p class="sub">${esc(born(same))}</p>`;
-    const e = dialog(`<h3>${esc(same.name)} already exists</h3>${which}<p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, (d) => {
+    const e = dialog(`<h3>${cut(same.name)} already exists</h3>${which}<p class="sub">If this is the same person, both entries and their attendance are joined. That cannot be undone.</p><div class="end"><button class="btn" value="">Cancel</button><button type="button" class="btn" id="diff">Different person</button><button class="btn go" value="ok">Same person</button></div>`, (d) => {
       const w = d.querySelector('[name=w]');
       run(() => api('/a/merge', { keep: w ? w.value : same.id, drop: id }), 'Joined');
     });
     $('#diff').onclick = () => { e.close(); save(data); };
   });
 }
-function removePerson(p) { hold([p.id], () => ask('Remove ' + esc(called(p)) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id: p.id }), 'Removed'), true)); }
+function removePerson(p) { hold([p.id], () => ask('Remove ' + cut(called(p)) + '?', 'Their photo and face data are deleted right away. Days already counted keep the name.', 'Remove', () => run(() => api('/a/person/remove', { id: p.id }), 'Removed'), true)); }
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -412,7 +414,7 @@ document.addEventListener('click', (e) => {
   else if (d.photo) photo(d.photo);
   else if (d.session) { shown = d.session; $('#main').scrollTop = 0; load(true); }
   else if (d.mark) { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/mark', { session: s.id, person: d.mark, present: b.getAttribute('aria-pressed') !== 'true' })); }
-  else if (d.unpair) { const x = S.devices.find((y) => y.id === d.unpair); ask('Unpair ' + esc(x.name) + '?', 'It stops counting and has to be paired again.', 'Unpair', () => run(() => api('/a/unpair', { id: d.unpair }), 'Unpaired'), true); }
+  else if (d.unpair) { const x = S.devices.find((y) => y.id === d.unpair); ask('Unpair ' + cut(x.name) + '?', 'It stops counting and has to be paired again.', 'Unpair', () => run(() => api('/a/unpair', { id: d.unpair }), 'Unpaired'), true); }
   else if (d.restore) ask('Restore this backup?', 'Everything goes back to how it was then. Today’s data is backed up first and phones stay paired.', 'Restore', () => restore(d.restore), true);
   else if (d.month) { const [y, m] = month.split('-').map(Number); month = iso(new Date(y, m - 1 + +d.month, 1)).slice(0, 7); draw(true); }
   else if (d.keep) { $('#dlg').close(); run(() => api('/a/merge', { keep: d.keep, drop: d.drop }), 'Merged'); }

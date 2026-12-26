@@ -75,7 +75,7 @@ fun TodayCard(repo: Repo, s: AppState, nav: Nav) {
                 Line()
                 val b = x.moments.birthdays.filter { it.date == today }.mapNotNull { b -> s.people.firstOrNull { it.id == b.person } }
                 val say = listOfNotNull(
-                    if (b.isEmpty()) null else if (b.size == 1) "${b[0].name.substringBefore(' ')}'s birthday is today" else "${b.size} birthdays today",
+                    if (b.isEmpty()) null else if (b.size == 1) "${short(b[0].name.substringBefore(' '))}'s birthday is today" else "${b.size} birthdays today",
                     x.moments.away.size.takeIf { it > 0 }?.let { "$it missing lately" })
                 Feature(Glyph.Heart, "Moments", if (say.isEmpty()) "Birthdays and who has been missing" else say.joinToString(" \u00B7 "), Modifier.clickable { nav.go("moments") }, dot = if (say.isEmpty()) null else Orange) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
             }
@@ -163,7 +163,7 @@ private fun <E> LazyListScope.group(title: String, sub: String?, list: List<E>, 
 @Composable
 private fun Who(repo: Repo, p: Person, id: String, sub: String, end: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 66.dp).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
     Thumb(repo, p)
-    Column(Modifier.weight(1f)) { T(p.name, weight = FontWeight.SemiBold); if (id.isNotEmpty()) T(id, size = 13.sp, color = C.sub); T(sub, size = 14.sp, color = C.sub) }
+    Column(Modifier.weight(1f)) { T(p.name, weight = FontWeight.SemiBold, lines = 1); if (id.isNotEmpty()) T(id, size = 13.sp, color = C.sub); T(sub, size = 14.sp, color = C.sub, lines = 1) }
     end()
 }
 
@@ -211,7 +211,7 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (r.people[p.id]?.expected == true) Green else Cyan
                 drawRoundRect(c, Offset(left, top), Size(w, w), CornerRadius(min(w / 4, 16.dp.toPx())), Stroke(2.5.dp.toPx()))
                 if (p != null) {
-                    val t = pen.measure(listOf(p.name.substringBefore(' '), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
+                    val t = pen.measure(listOf(short(p.name.substringBefore(' ')), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
                     val tw = t.size.width + 18.dp.toPx(); val th = 23.dp.toPx(); val tx = left + w / 2 - tw / 2; val ty = top - th - 6.dp.toPx()
                     drawRoundRect(c, Offset(tx, ty), Size(tw, th), CornerRadius(th / 2)); drawText(t, topLeft = Offset(tx + 9.dp.toPx(), ty + (th - t.size.height) / 2))
                 }
@@ -221,7 +221,7 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             Small(Glyph.Back, "Back, the roll call goes on", Color.White, size = 24.dp) { nav.back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("Roll call", size = 18.sp, color = Color.White, weight = FontWeight.Bold)
-                T("Started at ${clock(r.started)}" + if (r.by.isNotEmpty() && r.by != s.link?.phone) " by ${r.by}" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
+                T("Started at ${clock(r.started)}" + if (r.by.isNotEmpty() && r.by != s.link?.phone) " by ${short(r.by)}" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {

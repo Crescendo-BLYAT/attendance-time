@@ -23,7 +23,7 @@ async function look() {
     $('#said').textContent = s.said; $('#said').hidden = !s.said;
     $('#serve').hidden = !s.canServe;
     if (!s.found.some((f) => f.host === chosen)) chosen = s.found.length ? s.found[0].host : null;
-    const html = s.found.length ? s.found.map((f) => `<button type="button" class="row" data-host="${esc(f.host)}" data-port="${f.port}" aria-pressed="${f.host === chosen}"><div><b>${esc(f.name)}</b><p class="sub">Found on this network, ${esc(f.host)}</p></div><span class="${f.host === chosen ? 'ok' : 'sub'}">${f.host === chosen ? 'Chosen' : 'Choose'}</span></button>`).join('')
+    const html = s.found.length ? s.found.map((f) => `<button type="button" class="row" data-host="${esc(f.host)}" data-port="${f.port}" aria-pressed="${f.host === chosen}"><div><b class="cut" title="${esc(f.name)}">${esc(f.name)}</b><p class="sub">Found on this network, ${esc(f.host)}</p></div><span class="${f.host === chosen ? 'ok' : 'sub'}">${f.host === chosen ? 'Chosen' : 'Choose'}</span></button>`).join('')
       : '<div class="empty">Looking for a server that is showing a code…</div>';
     if (html !== last) { last = html; $('#found').innerHTML = html; }
   } catch (e) { toast(e.message); } finally { busy = false; }

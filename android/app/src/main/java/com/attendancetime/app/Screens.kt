@@ -1,5 +1,10 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Rect
 import android.util.LruCache
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.buildAnnotatedString
@@ -87,6 +92,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -200,6 +206,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var picked by rememberSaveable { mutableStateOf(repo.room) }
     val room = remember(s.plan, picked) { repo.chosen(s.plan) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var chosen by remember { mutableIntStateOf(0) }
     var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -252,18 +259,19 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     val newer by repo.update.collectAsStateWithLifecycle()
                     newer?.let { v -> UpdateCard(v, version(context)) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) } catch (e: ActivityNotFoundException) { note = "No app here can open $RELEASES" } } }
                     Column {
-                        val choose = { choosing = true }
-                        Head("Session") { Chip("Choose room", label = "Choose the room", onClick = choose) }
-                        Card {
-                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Choose the room", onClick = choose).defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        val flip = { choosing = !choosing }
+                        Head("Session") { Chip(if (choosing) "Done" else "Change", if (choosing) Glyph.Check else Glyph.Edit, "Change the room", flip) }
+                        Card(shape = if (choosing) Narrowing(chosen) else RoundedCornerShape(24.dp)) {
+                            Row(Modifier.fillMaxWidth().onSizeChanged { chosen = it.height }.clickable(role = Role.Button, onClickLabel = "Change the room", onClick = flip).defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                                 RoomTile(room.icon)
                                 Column(Modifier.weight(1f)) {
-                                    T(room.name, size = 17.sp, weight = FontWeight.Bold)
+                                    T(room.name, size = 17.sp, weight = FontWeight.Bold, lines = 1)
                                     T(day.long(), size = 14.sp, color = C.sub)
                                     T("${hm(from)} till ${hm(till)}", size = 13.sp, color = C.sub)
                                 }
-                                Draw(Glyph.Next, 20.dp, C.sub, 2.1f)
+                                Draw(if (choosing) Glyph.Down else Glyph.Next, 20.dp, C.sub, 2.1f)
                             }
+                            if (choosing) RoomList(s.plan.rooms, room) { repo.room = it.name; picked = it.name; choosing = false }
                         }
                     }
                     TodayCard(repo, s, nav)
@@ -284,7 +292,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     Column {
                         Head("Server")
                         Card {
-                            Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", Modifier.clickable { nav.go("server") }, s.link?.host, if (s.online) Green else Orange) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
+                            Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", Modifier.clickable { nav.go("server") }, s.link?.host, if (s.online) Green else Orange, titleLines = 1) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) }
                         }
                     }
                     Column {
@@ -318,7 +326,6 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         }
     }
     Notice(note) { note = null }
-    if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name; choosing = false }
 }
 
 private fun version(context: android.content.Context): String? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
@@ -369,25 +376,40 @@ private fun RoomTile(icon: String) = Box(Modifier.size(50.dp).clip(RoundedCorner
     }
 }
 
-/** The rooms the server offers, rising from the bottom. */
+/**
+ * The outline of an open card: full width down to [at], then curving in on both sides to the
+ * narrower list under it, so the two are one shape.
+ */
+private data class Narrowing(private val at: Int) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val r = 24.dp.toPx(); val low = 20.dp.toPx(); val inset = 14.dp.toPx(); val curve = 18.dp.toPx()
+        val w = size.width; val h = size.height; val y = at.toFloat()
+        Outline.Generic(Path().apply {
+            arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+            arcTo(Rect(w - 2 * r, 0f, w, 2 * r), 270f, 90f, false)
+            lineTo(w, y - curve)
+            cubicTo(w, y, w - inset, y, w - inset, y + curve)
+            arcTo(Rect(w - inset - 2 * low, h - 2 * low, w - inset, h), 0f, 90f, false)
+            arcTo(Rect(inset, h - 2 * low, inset + 2 * low, h), 90f, 90f, false)
+            lineTo(inset, y + curve)
+            cubicTo(inset, y, 0f, y, 0f, y - curve)
+            close()
+        })
+    }
+}
+
+/** The server's rooms, opened under the Session card's top and a little narrower than it, so they read as its submenu. */
 @Composable
-private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: (Room) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = close), Alignment.BottomCenter) {
-        val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-        Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(shape).background(C.card).border(1.dp, C.edge, shape).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(top = 20.dp, bottom = 18.dp)) {
-            T("Which room is this phone in?", Modifier.padding(horizontal = 22.dp).semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
-            Column(Modifier.weight(1f, false).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
-                rooms.forEach { r ->
-                    Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 70.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                        RoomTile(r.icon)
-                        T(r.name, Modifier.weight(1f), 17.sp, weight = FontWeight.SemiBold)
-                        if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
-                    }
-                }
-            }
-            T(if (rooms.isEmpty()) "No rooms yet. They appear once the server is reached." else "The list, date and time come from the server.", Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp), 14.sp, C.sub)
+private fun RoomList(rooms: List<Room>, chosen: Room, pick: (Room) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(20.dp)).background(C.text.copy(alpha = 0.04f))) {
+    rooms.forEachIndexed { i, r ->
+        if (i > 0) Line()
+        Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 62.dp).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            RoomTile(r.icon)
+            T(r.name, Modifier.weight(1f), 16.sp, if (r == chosen) C.blue else C.text, FontWeight.SemiBold, lines = 1)
+            if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
         }
     }
+    if (rooms.isEmpty()) T("No rooms yet. They appear once the server is reached.", Modifier.padding(16.dp), 14.sp, C.sub)
 }
 
 /** The maker's donation links, on white chips so the logos read in light and dark. */
@@ -492,10 +514,10 @@ fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = PageTop, start = 18.dp, end = 18.dp, bottom = 130.dp), Arrangement.spacedBy(12.dp)) {
-            Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange) }
+            Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange, titleLines = 1) }
             Card {
                 Item("Address") { T(s.link?.host ?: "", size = 15.sp, color = C.sub) }; Line()
-                Item("This phone") { T(s.link?.phone ?: "", size = 15.sp, color = C.sub) }
+                Item("This phone") { T(s.link?.phone ?: "", Modifier.widthIn(max = 170.dp), 15.sp, C.sub, lines = 1) }
             }
             Card {
                 Toggle(Glyph.Edit, "Debug logging", "Only needed when looking for a problem", debug) { debug = it; repo.debug = it }
@@ -574,7 +596,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 val c = if (p == null) Color.White.copy(alpha = 0.55f) else if (p.unknown) Color(0xFFFFB347) else Cyan
                 drawRoundRect(c, Offset(x, y), Size(w, w), CornerRadius(min(w / 4, 16.dp.toPx())), Stroke(2.5.dp.toPx(), pathEffect = if (p?.unknown == true) PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())) else null))
                 if (p != null) {
-                    val t = pen.measure(if (p.unknown) p.name else listOf(p.name.substringBefore(' '), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
+                    val t = pen.measure(if (p.unknown) short(p.name) else listOf(short(p.name.substringBefore(' ')), s.tag(p)).filter { it.isNotEmpty() }.joinToString(" "), TextStyle(Color(0xFF14141C), 13.sp, FontWeight.SemiBold, fontFamily = Inter), maxLines = 1)
                     val tw = t.size.width + 18.dp.toPx(); val th = 23.dp.toPx()
                     val tx = (x + w / 2 - tw / 2).coerceIn(4.dp.toPx(), max(4.dp.toPx(), size.width - tw - 4.dp.toPx()))
                     drawRoundRect(c, Offset(tx, y - th - 6.dp.toPx()), Size(tw, th), CornerRadius(th / 2))
@@ -601,7 +623,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(C.line))
             val rows = recent.mapNotNull { repo.current(it) }.distinctBy { it.id }.take(2)
             if (rows.isEmpty()) Say(broken ?: if (before) "Counting has not started yet" else "Point the camera at the room", "")
-            rows.forEach { p -> val m = s.marks[p.id]; Say(s.called(p), if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${m.device}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
+            rows.forEach { p -> val m = s.marks[p.id]; Say(s.called(p), if (m == null) "" else if (!m.present) "Taken off by hand" else if (m.device.isNotEmpty() && m.device != s.link?.phone) "Skipped, counted by ${short(m.device)}" else "Counted at ${clock(m.at)}", dot = if (p.unknown) Orange else if (m?.present == true && (m.device.isEmpty() || m.device == s.link?.phone)) Green else C.off) }
             if (unclear > 0) Say(if (unclear == 1) "1 face not recognised" else "$unclear faces not recognised", "Move closer", dot = Orange)
             if (!s.online) Say("Not connected", if (s.waiting > 0) "${s.waiting} saved, sent later" else "Still counting", C.bad, Orange)
             val u = s.people.count { it.unknown && s.marks[it.id]?.present == true }
@@ -624,7 +646,7 @@ private fun Say(a: String, b: String, color: Color = C.sub, dot: Color? = null) 
 
 /** A name, with the person's number under it when there is one to show. */
 @Composable
-fun Named(name: String, id: String, modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE) = Column(modifier) {
+fun Named(name: String, id: String, modifier: Modifier = Modifier, lines: Int = 1) = Column(modifier) {
     T(name, weight = FontWeight.SemiBold, lines = lines)
     if (id.isNotEmpty()) T(id, size = 13.sp, color = C.sub)
 }
@@ -638,7 +660,7 @@ fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(C.chip), Alignment.Center) {
                 if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(note, Modifier.padding(20.dp), 15.sp, C.sub, align = TextAlign.Center)
             }
-            T(p.name, Modifier.padding(top = 14.dp), 20.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(p.name, Modifier.padding(top = 14.dp), 20.sp, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1)
             T(p.pid, Modifier.padding(bottom = 16.dp), 14.sp, C.sub)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Pill("Close", Modifier.weight(1f), main = false, onClick = close); Pill("Edit", Modifier.weight(1f), onClick = edit) }
         }
@@ -708,7 +730,7 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
                         Tile(Glyph.People, size = 58.dp)
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.Bottom) { T("$here", size = 44.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
-                            T("${hm(x.start)} till ${hm(x.end)}" + if (x.room.isNotEmpty()) ", ${x.room}" else "", size = 14.sp, color = C.sub)
+                            T("${hm(x.start)} till ${hm(x.end)}" + if (x.room.isNotEmpty()) ", ${x.room}" else "", size = 14.sp, color = C.sub, lines = 1)
                         }
                     }
                     LateRow(repo, s, nav, 16.dp)
@@ -777,7 +799,7 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(216.dp).clip(RoundedCornerShape(40.dp)).background(C.card).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(40.dp)) else Modifier), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
-            T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1)
             T(if (p.num == 0L) "ID after sync" else p.pid + if (p.was.isEmpty()) "" else ", also had " + p.was.joinToString { showNumber(it) }, Modifier.padding(bottom = 4.dp), 14.sp, C.sub, align = TextAlign.Center)
             Row(Modifier.padding(top = 2.dp, bottom = 20.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Dot(if (p.status == "new") Orange else Green); T(if (p.status == "new") "On the New page of the sheet" else "On the Regular page of the sheet", size = 14.sp, color = C.sub) }
             if (p.unknown && s.people.any { !it.unknown }) Card(Modifier.padding(bottom = 14.dp)) { Feature(Glyph.People, "Already registered?", "Pick who it is from the photos", Modifier.clickable { nav.go("same:${p.id}") }) { Draw(Glyph.Next, 20.dp, C.sub, 2.1f) } }
@@ -791,7 +813,7 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
     same?.let { others ->
         Dialog({ same = null }) {
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
-                T("${others[0].name} already exists", size = 20.sp, weight = FontWeight.Bold)
+                T("${short(others[0].name)} already exists", size = 20.sp, weight = FontWeight.Bold)
                 T("If this is the same person, both entries and their attendance are joined. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
                 others.forEach { o ->
                     val born = runCatching { ", born " + LocalDate.parse(o.birthday).short() }.getOrDefault("")
@@ -820,7 +842,7 @@ private fun Suggestions(repo: Repo, list: List<Person>, typed: String, pick: (Pe
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { pick(o) }.semantics(mergeDescendants = true) {}.padding(7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Portrait(repo, o, Modifier.size(48.dp), 14.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(marked(o.name, typed, C.blue), color = C.text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+                        Text(marked(o.name, typed, C.blue), color = C.text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val born = runCatching { "born " + LocalDate.parse(o.birthday).short() }.getOrNull()
                         T(listOfNotNull(o.pid.ifEmpty { null }, born).joinToString(" · "), size = 13.sp, color = C.sub)
                     }
@@ -846,10 +868,10 @@ private fun SameAsk(repo: Repo, s: AppState, p: Person, o: Person, no: () -> Uni
     Dialog(no) {
         Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 2); T(x.pid, size = 12.sp, color = C.sub) } }
+                listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 1); T(x.pid, size = 12.sp, color = C.sub) } }
             }
-            T("Is this ${s.called(o)}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
-            T("${p.name} and their attendance move to ${s.called(o)}, and the app learns this look. ${s.called(o)} keeps their own name, birthday, gender and ID. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
+            T("Is this ${short(s.called(o))}?", Modifier.padding(top = 4.dp), 20.sp, weight = FontWeight.Bold)
+            T("${short(p.name)} and their attendance move to ${short(s.called(o))}, and the app learns this look. ${short(s.called(o))} keeps their own name, birthday, gender and ID. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
             Pill("Yes, same person", Modifier.fillMaxWidth(), onClick = yes)
             Pill("No", Modifier.fillMaxWidth(), main = false, onClick = no)
         }
@@ -873,7 +895,7 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Portrait(repo, p, Modifier.size(132.dp))
                     T("Who is this?", Modifier.padding(top = 12.dp), 21.sp, weight = FontWeight.Bold)
-                    T("Not sure? Go back and they stay ${p.name}.", Modifier.padding(top = 2.dp, bottom = 16.dp), 14.sp, C.sub, align = TextAlign.Center)
+                    T("Not sure? Go back and they stay ${short(p.name)}.", Modifier.padding(top = 2.dp, bottom = 16.dp), 14.sp, C.sub, align = TextAlign.Center)
                     Card { Field("Search", find, "Name or ID", KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)) { find = it } }
                     T(if (list.isEmpty()) "Nobody by that name or ID" else "Most alike first", Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp), 14.sp, C.sub)
                 }
@@ -881,7 +903,7 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
             items(list, { it.id }) { o ->
                 Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable(enabled = !busy) { pick = o }.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                     Portrait(repo, o, Modifier.fillMaxWidth().aspectRatio(1f))
-                    T(o.name, Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp), 14.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 2)
+                    T(o.name, Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp), 14.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lines = 1)
                     T(o.pid, size = 12.sp, color = C.sub)
                 }
             }
@@ -999,7 +1021,7 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
         TitleBar("Add a person", nav::back)
         Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done && name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
-    dup?.let { Ask("Already registered?", "This face looks like $it.", "Add anyway", "Cancel", { dup = null }) { dup = null; save(true) } }
+    dup?.let { Ask("Already registered?", "This face looks like ${short(it)}.", "Add anyway", "Cancel", { dup = null }) { dup = null; save(true) } }
     Notice(note) { note = null }
 }
 

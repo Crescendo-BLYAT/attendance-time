@@ -63,6 +63,7 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 
 ## Shape and parts
 
+- **Typed names stay on one line.** Anything a person typed (names of rooms, people, phones, computers) never wraps or pushes the layout: it ends in "…". See [Long names](#long-names).
 - **Cards:** rounded, 28 radius on phones, 24 on desktop and tablet. A very soft shadow in light, none in dark.
 - **Section header:** bold, left aligned, with an optional tinted chip on the right (such as `+ Add`).
 - **Main button:** full width pill, 56 to 64 high, cyan to blue, white bold text with an icon.
@@ -75,6 +76,28 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 - **Adding to a list:** a dashed `+ Add another …` card at the end. Never empty placeholder rows.
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.
+
+## Submenu in a card
+
+Choosing from a short list (such as the room) opens inside the card that shows the current choice. It does not open a panel over the page.
+
+- The section header has a chip: "Change" with a pencil, "Done" with a tick while open. The chip and the card both open and close it. The card's arrow points right when closed and down when open.
+- The list is a little narrower than the card's top, so it reads as its submenu: 14 in from each side. The open card is **one shape**: full width around the current choice, then its outline curves in on both sides to meet the list, with no frame left around the list.
+  - Corners: 24 at the top, 20 at the bottom of the list.
+  - The curve on each side is one cubic S over 36 of height, centred on the line between the choice and the list (`y`): from `(w, y - 18)`, control points `(w, y)` and `(w - 14, y)`, to `(w - 14, y + 18)`, and mirrored on the left.
+  - The list is filled with the text colour at 4 % (the same rule in light and dark), with 20 corners at its top. The card's edge and shadow follow the whole shape.
+- Rows are at least 62 high, padded 12 at the sides and 7 above and below, with a divider between them. Icon tile, then the name (16, semibold) on one line.
+- The chosen row has its name in accent text and a 22 tick at the end. Choosing closes the list.
+- A long list makes the page longer. It does not scroll inside the card.
+
+## Long names
+
+Applies to all text a person typed, wherever it is shown. Text the app wrote itself may still wrap.
+
+- One line, ending in "…". On a line of its own, it takes the space there is (phone) or at most 30 characters' width, whichever is less (desktop and tablet: `max-width: min(100%, 30ch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis`).
+- Inside a sentence on a phone, cut after 29 characters and add "…", so the sentence stays readable.
+- On desktop, pointing at a cut name shows all of it.
+- The full text is kept: in the field where it is edited, in exports such as Excel, and in the data.
 
 ## Layout
 
