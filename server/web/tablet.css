@@ -32,29 +32,3 @@ main{overscroll-behavior:contain}
   .plist{max-height:none}.sheet{max-height:none}
   #toast{bottom:106px}
 }
-
-/* A small or narrow window, such as on Samsung DeX or in split screen. */
-@media(orientation:landscape) and (max-width:860px){
-  nav,nav .logo{width:176px}
-  nav .logo{height:150px;object-fit:contain;background:#000}
-  .split.today,.split.people,.split.phones,.two{grid-template-columns:minmax(0,1fr)}
-  .plist{max-height:340px}
-}
-@media(orientation:landscape) and (max-height:520px){
-  nav .logo{display:none}
-  nav{padding-top:8px}
-}
-@media(orientation:portrait) and (max-width:620px){
-  main{padding-left:14px;padding-right:14px}
-  main:before{margin:0 -14px}
-  .split.today .side,.split.people{grid-template-columns:minmax(0,1fr)}
-  .split.people .act{flex-direction:row}
-  .plist{max-height:340px}
-  #dock{padding-left:4px;padding-right:4px}
-  #dock button,#dock button[aria-current=page]{width:auto;flex:1;min-width:0}
-  #dock .n{right:4px}
-}
-/* Upright but low, the wall on top takes less of the window. */
-@media(orientation:portrait) and (max-height:700px){
-  main:before{height:260px}
-}

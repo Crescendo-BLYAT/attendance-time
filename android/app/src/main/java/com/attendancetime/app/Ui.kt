@@ -7,8 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -290,9 +288,6 @@ fun BoxScope.TitleBar(title: String, back: (() -> Unit)?) = Column(Modifier.alig
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 
-/** The widest a page gets, however wide the window. */
-val PageWidth = 600.dp
-
 /** Where a page starts under its title bar. */
 val PageTop = 72.dp
 
@@ -305,7 +300,7 @@ fun Field(label: String, value: String, hint: String = "", keyboard: KeyboardOpt
 
 @Composable
 fun Ask(title: String, text: String, yes: String, no: String?, onNo: () -> Unit, onYes: () -> Unit) = Dialog(onNo) {
-    Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp)) {
+    Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp)) {
         T(title, size = 20.sp, weight = FontWeight.Bold)
         T(text, Modifier.padding(top = 8.dp, bottom = 20.dp), 15.sp, C.sub)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
