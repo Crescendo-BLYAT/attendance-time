@@ -1,0 +1,160 @@
+# Time apps design guide
+
+The shared look of Crescendo's "Time" apps: a playful neon-night sign on top of a calm One UI style layout. Not "office-y".
+
+This folder stands on its own. Copy the whole of `docs/design/` into another app's repository and follow it there. It began as TailPrint Time's `docs/DESIGN.md` and adds what Attendance Time built on top.
+
+| Attendance Time | TailPrint Time |
+| --- | --- |
+| <img src="sign-attendance.jpg" width="300" alt="Attendance Time neon sign"> | <img src="sign-tailprint.jpg" width="300" alt="TailPrint Time neon sign"> |
+
+![Phone home page in light and dark, with the update warning](example-phone.jpg)
+
+![Desktop, tablet and phone layouts with the update warning](example-window.jpg)
+
+The people and computers in the pictures are made up.
+
+## Rules that matter most
+
+1. The whole neon sign always shows, with the round glow on the wall complete. Shrink it, never crop it.
+2. Light and dark both, following the device.
+3. Nothing cut off or squeezed in a small window. What does not fit beside something goes under it.
+4. No visible scroll bars in desktop windows.
+5. Show mockups and get a yes before building a change to the look.
+
+## Colour
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| page | `#F6F4FB` | `#000000` |
+| card | `#FFFFFF` | `#18181E` |
+| card edge | none | `#292930` |
+| text | `#181820` | `#F5F5FA` |
+| secondary text | `#5F606E` | `#9696A6` |
+| accent, for fills and icons | `#00A0E6` | `#3CBEFA` |
+| accent, for text and links | `#0A74B8` | `#3CBEFA` |
+| divider | `#E8E6F0` | `#2C2C36` |
+| chip and soft button | `#ECF0FC` | `#222634` |
+| dashed outline | `#BEC4D8` | `#464C60` |
+
+`#00A0E6` is too pale to read as small text on white, so text and links use `#0A74B8` in light.
+
+Gradients run from the top left to the bottom right (the main button runs left to right):
+
+| Use | From | To |
+| --- | --- | --- |
+| main button, icon tiles, progress bars | cyan `#19CDF5` | blue `#2E78FF` |
+| switches' tiles, unknown or attention | orange `#FF8E38` | pink `#FF5478` |
+| done, good | green `#3DDC97` | teal `#12A58C` |
+
+Status: online and switch on `#30D178`, error `#F25C6A`.
+
+## Type
+
+Inter (free, SIL Open Font License; ship the font file with the app), else the system sans.
+
+| Text | Size and weight |
+| --- | --- |
+| Page title | 20 to 22, bold. Desktop pages: 29, bold |
+| Section header | 17 to 20, semibold |
+| Card title | 17, semibold |
+| Body | 15 to 16 |
+| Caption | 12 to 14, secondary colour |
+
+## Shape and parts
+
+- **Cards:** rounded, 28 radius on phones, 24 on desktop and tablet. A very soft shadow in light, none in dark.
+- **Section header:** bold, left aligned, with an optional tinted chip on the right (such as `+ Add`).
+- **Main button:** full width pill, 56 to 64 high, cyan to blue, white bold text with an icon.
+- **Other buttons:** pills. Soft tint with accent text (small), quiet grey (second choice), warm tint with orange-brown text (delete).
+- **Icon tiles:** rounded squares of 46 to 52, corner about 30 % of the side, gradient with a white line icon.
+- **Line icons:** 24 grid, stroke about 1.9, round caps and joins.
+- **Switches:** 54 by 30, green when on.
+- **Adding to a list:** a dashed `+ Add another …` card at the end. Never empty placeholder rows.
+- **Touch targets:** at least 44, also where the button looks smaller.
+- **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.
+
+## Layout
+
+### Phone
+
+- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade starts under the word TIME and its glow.
+- On scrolling, the sign sinks and fades, and a title bar pins with a centred title: `Name [small icon] Name`. Status bar icons turn from light to dark in the light theme.
+- One short tagline under the sign, then the main button.
+- One column, at most 600 wide.
+
+### Desktop and tablet
+
+- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name or the version sits at the bottom.
+- Status pages lead with a big card.
+- On a tablet held upright, the sign goes on top as on a phone and the menu becomes a bottom dock.
+- Check narrow and low windows, down to 640 by 520 and 588 by 364.
+
+### Web
+
+Follow the phone layout: the sign in a square hero, at most 600 wide, a title bar that appears once the sign has scrolled away, and tabs at the bottom if the app has sections.
+
+## The neon sign
+
+A dark brick wall with a round light on it, fading to black at the edges. From top to bottom:
+
+1. The app's name in a white, joined-up script neon with a pale blue glow.
+2. A line drawing for what the app does (clock, printer), in cyan neon, with a coffee cup in it and amber steam.
+3. `TIME` in thin spaced capitals, red-orange neon that lights the wall around it.
+
+To draw neon tubes in SVG, stack the same paths four times with round caps, from back to front:
+
+| Layer | Stroke width | Opacity | Blur (on a 200 grid) | Colour |
+| --- | --- | --- | --- | --- |
+| wide glow | 3 × | 0.6 | 14 | tube colour |
+| near glow | 1.7 × | 0.7 | 4 | tube colour |
+| tube | 1.05 × | 1 | none | tube colour |
+| hot core | 0.42 × | 0.9 | none | white |
+
+Tube colours: cyan `#25C9FF`, amber `#FF9A3C`, green `#35E67F`, white `#EAF6FF`.
+
+## Icons
+
+| Where | What |
+| --- | --- |
+| Phone app icon, desktop sidebar | The whole sign: name, drawing and TIME, fully inside the icon shape. Android shows only the middle 288 of a 432 picture |
+| Program file, window, taskbar, tray | A flat sticker of the middle drawing with the red cup, dark outline so it reads on light bars |
+| Phone notification | The same drawing in one colour |
+| Collapsed title | A small version of the drawing |
+
+Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam orange `#FF9A1F`.
+
+Ready-made: [Attendance Time sticker](sticker-attendance.svg), [TailPrint Time sticker](sticker-tailprint.svg).
+
+## Update warning
+
+Shown on the first page when a newer release is out. It is the same pastel red in light and dark, so it is not missed.
+
+- Card: fill `#FFD3D6`, 2 px edge `#F59AA2`, title `#4A1015`, text `#6D262D`.
+- Button: `#B3262F` with white text, "Get the update".
+- Title "Version X is out", then "You have Y."
+- Sign: [warning-sign.svg](warning-sign.svg), a yellow rounded triangle with a brown outline and a near-black exclamation mark. Do not use the emoji or a red triangle.
+
+<img src="warning-sign.svg" width="96" alt="Yellow warning sign">
+
+## Where the apps differ today
+
+Each app keeps its current values until its look is next worked on, then moves to this guide.
+
+| What | Attendance Time now | This guide |
+| --- | --- | --- |
+| page, dark card | `#F4F4FB`, `#18181D` | `#F6F4FB`, `#18181E` |
+| text | `#14141C`, `#F5F5F8` | `#181820`, `#F5F5FA` |
+| phone card corner | 24 | 28 |
+| main gradient | `#19CDF2` to `#2A72FF` | `#19CDF5` to `#2E78FF` |
+| dark secondary text, dark accent | `#A5A6B3`, `#43B9F7` | `#9696A6`, `#3CBEFA` |
+| dividers, chips, dashed outline, orange and pink | slightly different shades | the values above |
+
+| What | TailPrint Time's earlier guide | This guide |
+| --- | --- | --- |
+| secondary text | `#70707F` | `#5F606E` (easier to read) |
+| text links in light | `#00A0E6` | `#0A74B8` |
+
+## Keeping it the same
+
+When the look changes in one app, change this guide there, then copy the folder to the other apps.
