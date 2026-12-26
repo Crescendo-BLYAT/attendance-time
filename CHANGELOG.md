@@ -4,6 +4,11 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.12.0 - 2026-12-26
+
+**Please update.** The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.0 over your current app.
+
+- Fixed: saving a person's name, birthday or gender in the PC and tablet window failed with "the request could not be read" (since 1.7.0).
 - Lists of people (phone, PC and tablet) show each person's photo. Initials stay for anyone without one.
 - Typing a name for an Unknown (phone, PC and tablet) now lists the registered people who match, with their photos, the most alike face first. Pick one, confirm, and the two are joined.
 - Removed the support for Samsung DeX and split screen that 1.10.0 added to the phone and tablet apps. They size and turn as they did before. The Windows window keeps its fixes.
