@@ -36,6 +36,7 @@ main{overscroll-behavior:contain}
   .split.today{grid-template-columns:minmax(0,1fr)}.split.today .side{order:2;display:grid;grid-template-columns:1fr 1fr}
   .split.people{grid-template-columns:290px minmax(0,1fr)}.split.people .pic{width:130px;height:130px}
   .split.people .act{flex-direction:column}
+  .split.people .who2{grid-template-columns:minmax(0,1fr)}.split.people .who2 .namebox{grid-column:auto}
   .split.phones,.two{grid-template-columns:minmax(0,1fr)}
   .split.phones>:last-child{order:-1}
   .plist{max-height:none}.sheet{max-height:none}

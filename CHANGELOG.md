@@ -7,6 +7,9 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 - Tablet and Windows: the version number is at the bottom left, under the computer's name.
 - Fixed: pressing **Enter** in a popup (for example **Add room**) closed it without saving (PC, tablet and helpers).
 - Fixed: on the PC, the ring around a selected button, such as **Add room**, was cut off at the top.
+- Fixed: on the PC and tablet, a very long name ran under the checkbox in **People**, was cut without "…" beside the photo, and pushed the "?" of **Remove** onto its own line.
+- Fixed: on tablets held upright, the person's details beside the **People** list were squeezed, and **Move to New** stuck out of its card.
+- Fixed: under **Just counted** on **Today**, the time dropped onto a line of its own.
 
 ## 1.13.0 - 2026-12-26
 
