@@ -1,5 +1,8 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.Path
 import android.net.Uri
@@ -336,16 +339,21 @@ private fun UpdateCard(newer: String, have: String?, open: () -> Unit) {
     }
 }
 
-/** Our own warning sign: the system one is pale and gets lost on the red. The same as the window's, on a 48 by 44 grid. */
+/** Our own warning sign, drawn like TailPrint Time's: the system one is pale and gets lost on the red. The same shape as the window's. */
 @Composable
-private fun WarnSign() = Canvas(Modifier.size(40.dp, 37.dp)) {
-    val u = size.width / 48
-    val triangle = Path().apply { moveTo(24 * u, 4 * u); lineTo(44 * u, 39 * u); lineTo(4 * u, 39 * u); close() }
-    val red = Color(0xFFB3262F)
-    drawPath(triangle, red)
-    drawPath(triangle, red, style = Stroke(7 * u, join = StrokeJoin.Round))
-    drawLine(Color.White, Offset(24 * u, 15 * u), Offset(24 * u, 26 * u), 5 * u, StrokeCap.Round)
-    drawCircle(Color.White, 3 * u, Offset(24 * u, 34 * u))
+private fun WarnSign() {
+    val triangle = remember { PathParser().parsePathString("M286 66C302 42 334 42 350 66L592 500C604 528 590 550 562 550H72C44 550 32 528 44 500Z").toPath() }
+    val mark = remember { PathParser().parsePathString("M280 245C280 200 356 200 356 245L336 385C334 405 302 405 300 385Z").toPath() }
+    Canvas(Modifier.size(48.dp, 43.5.dp)) {
+        scale(size.width / 576, Offset.Zero) {
+            translate(-30f, -40f) {
+                drawPath(triangle, Color(0xFFFFD21F))
+                drawPath(triangle, Color(0xFF7A3D00), style = Stroke(18f, join = StrokeJoin.Round))
+                drawPath(mark, Color(0xFF24150D))
+                drawCircle(Color(0xFF24150D), 37f, Offset(318f, 456f))
+            }
+        }
+    }
 }
 
 /** A room's emoji, where other cards have a drawing. */

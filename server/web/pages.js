@@ -28,8 +28,8 @@ let newer = { have: '', latest: '' };
 const checkUpdate = () => api('/local/update').then((r) => { if (r.latest !== newer.latest) { newer = r; draw(); } }).catch(() => {});
 addEventListener('DOMContentLoaded', checkUpdate);
 setInterval(checkUpdate, 10 * 60 * 1000);
-// Our own warning sign: the system one is pale and gets lost on the red.
-const warnSign = '<svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 4L44 39H4z" fill="#b3262f" stroke="#b3262f" stroke-width="7" stroke-linejoin="round"/><path d="M24 15v11" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="34" r="3" fill="#fff"/></svg>';
+// Our own warning sign, drawn like TailPrint Time's: the system one is pale and gets lost on the red.
+const warnSign = '<svg viewBox="30 40 576 522" aria-hidden="true"><path d="M286 66C302 42 334 42 350 66L592 500C604 528 590 550 562 550H72C44 550 32 528 44 500Z" fill="#ffd21f" stroke="#7a3d00" stroke-width="18" stroke-linejoin="round"/><path d="M280 245C280 200 356 200 356 245L336 385C334 405 302 405 300 385Z" fill="#24150d"/><circle cx="318" cy="456" r="37" fill="#24150d"/></svg>';
 const updateNote = () => newer.latest ? `<div class="update">${warnSign}<div><b>Version ${esc(newer.latest)} is out</b><p>You have ${esc(newer.have)}. Update the server and every phone together.</p></div><a href="https://github.com/Crescendo-BLYAT/attendance-time/releases/latest" target="_blank" rel="noreferrer" data-link="releases">Get the update</a></div>` : '';
 
 views.today = () => {
