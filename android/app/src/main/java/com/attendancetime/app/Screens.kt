@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -210,11 +211,12 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         minute >= till -> "End time has passed"
         else -> null
     }
-    // How far the logo has gone, from 0 to 1. Read while drawing, so scrolling does not rebuild the page.
-    val density = LocalDensity.current
-    val gone = { with(density) { (scroll.value / 270.dp.toPx()).coerceIn(0f, 1f) } }
-    val title = { ((gone() - 0.7f) / 0.3f).coerceIn(0f, 1f) }
-    val small by remember { derivedStateOf { gone() > 0.6f } }
+    // How far the sign has collapsed into the title bar, from 0 to 1. Read while drawing, so scrolling does not rebuild the page.
+    val bar = WindowInsets.statusBars.getTop(LocalDensity.current) + with(LocalDensity.current) { 55.dp.roundToPx() }
+    var tall by remember { mutableIntStateOf(0) }
+    val collapsed = { if (tall <= bar) 0f else (scroll.value / (tall - bar).toFloat()).coerceIn(0f, 1f) }
+    val title = { ((collapsed() - 0.45f) / 0.35f).coerceIn(0f, 1f) }
+    val small by remember(bar) { derivedStateOf { collapsed() > 0.3f } }
     LightBars(!small)
 
     Box(Modifier.fillMaxSize()) {
@@ -224,19 +226,15 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
             val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
             val hero = width + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
-                Box(Modifier.fillMaxWidth().height(hero)) {
-                    // The logo sinks and fades as the page scrolls up over it.
-                    Box(Modifier.fillMaxWidth().requiredHeight(hero).align(Alignment.TopCenter).graphicsLayer {
-                        val p = gone()
-                        alpha = 1 - p; translationY = min(scroll.value.toFloat(), 330.dp.toPx()) * 0.45f; scaleX = 1 - p * 0.08f; scaleY = scaleX
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }.drawWithContent {
-                        drawContent()
-                        // One long, soft fade: it starts just under the clock, passes over TIME and ends at the page colour.
-                        drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + width * 0.72f).toPx(), endY = size.height), blendMode = BlendMode.DstIn)
-                    }.clipToBounds().background(Color.Black)) {
-                        Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = drop).size(width), contentScale = ContentScale.Crop)
-                    }
+                Box(Modifier.fillMaxWidth().height(hero).onSizeChanged { tall = it.height }.graphicsLayer {
+                    alpha = (1 - collapsed() / 0.55f).coerceIn(0f, 1f)
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }.drawWithContent {
+                    drawContent()
+                    // One long, soft fade over TIME into the page colour. It stays on the bottom edge while the sign moves behind it.
+                    drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + width * 0.7f).toPx(), endY = size.height - 2), blendMode = BlendMode.DstIn)
+                }.clipToBounds().background(Color.Black)) {
+                    Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.offset(y = drop).size(width).graphicsLayer { translationY = scroll.value * 0.45f })
                 }
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
                     T("Everyone in the room, counted once", Modifier.fillMaxWidth(), 14.sp, C.sub, align = TextAlign.Center)

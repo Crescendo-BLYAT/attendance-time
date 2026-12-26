@@ -84,8 +84,17 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 
   ![The soft fade in light and dark](example-fade.jpg)
 
-  In Attendance Time the fade starts at 72% of the square and eases in and out: opacity is `1 - t²(3 - 2t)`, with `t` going from 0 at the start to 1 at the bottom edge.
-- On scrolling, the sign sinks and fades, and a title bar pins with a centred title: `Name [small icon] Name`. Status bar icons turn from light to dark in the light theme.
+  - The fade is in the page colour, from 0.70 of the sign's height down to 1.00, the bottom edge. Its strength is `3t² - 2t³`, with `t` from 0 to 1 over that range. The last 2 px are solid page colour.
+  - The top of the lettering stays at least 8 dp below the status bar.
+- Scrolling folds the sign into a pinned title bar with a centred title: `Name [small icon] Name`. "Collapsed" goes from 0 (the whole sign) to 1 (only the title bar is left):
+
+  | What | When |
+  | --- | --- |
+  | sign's opacity | `1 - collapsed / 0.55`, so it is gone at 0.55 |
+  | status bar icons turn dark (light theme) | above 0.30 |
+  | title bar and title fade in | from 0.45 to 0.80 |
+
+  The fade stays on the bottom edge while the sign moves slower behind it (parallax).
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.
 
