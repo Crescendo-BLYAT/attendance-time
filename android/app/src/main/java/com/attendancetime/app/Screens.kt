@@ -1,10 +1,5 @@
 package com.attendancetime.app
 
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.geometry.Rect
 import android.util.LruCache
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.buildAnnotatedString
@@ -212,7 +207,6 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var picked by rememberSaveable { mutableStateOf(repo.room) }
     val room = remember(s.plan, picked) { repo.chosen(s.plan) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var chosen by remember { mutableIntStateOf(0) }
     var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -265,19 +259,18 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     val newer by repo.update.collectAsStateWithLifecycle()
                     newer?.let { v -> UpdateCard(v, version(context)) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) } catch (e: ActivityNotFoundException) { note = "No app here can open $RELEASES" } } }
                     Column {
-                        val flip = { choosing = !choosing }
-                        Head("Session") { Chip(if (choosing) "Done" else "Change", if (choosing) Glyph.Check else Glyph.Edit, "Change the room", flip) }
-                        Card(shape = if (choosing) Narrowing(chosen) else RoundedCornerShape(24.dp)) {
-                            Row(Modifier.fillMaxWidth().onSizeChanged { chosen = it.height }.clickable(role = Role.Button, onClickLabel = "Change the room", onClick = flip).defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        val choose = { choosing = true }
+                        Head("Session") { Chip("Choose room", label = "Choose the room", onClick = choose) }
+                        Card {
+                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Choose the room", onClick = choose).defaultMinSize(minHeight = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                                 RoomTile(room.icon)
                                 Column(Modifier.weight(1f)) {
                                     T(room.name, size = 17.sp, weight = FontWeight.Bold, lines = 1)
                                     T(day.long(), size = 14.sp, color = C.sub)
                                     T("${hm(from)} till ${hm(till)}", size = 13.sp, color = C.sub)
                                 }
-                                Draw(if (choosing) Glyph.Down else Glyph.Next, 20.dp, C.sub, 2.1f)
+                                Draw(Glyph.Next, 20.dp, C.sub, 2.1f)
                             }
-                            if (choosing) RoomList(s.plan.rooms, room) { repo.room = it.name; picked = it.name; choosing = false }
                         }
                     }
                     TodayCard(repo, s, nav)
@@ -332,6 +325,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         }
     }
     Notice(note) { note = null }
+    if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name; choosing = false }
 }
 
 private fun version(context: android.content.Context): String? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
@@ -383,39 +377,27 @@ private fun RoomTile(icon: String) = Box(Modifier.size(50.dp).clip(RoundedCorner
 }
 
 /**
- * The outline of an open card: full width down to [at], then curving in on both sides to the
- * narrower list under it, so the two are one shape.
+ * The server's rooms, in a panel from the bottom. The dialog draws behind the system bars, so the
+ * panel reaches the screen's edge and its content stays above the navigation bar.
  */
-private data class Narrowing(private val at: Int) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
-        val r = 24.dp.toPx(); val low = 20.dp.toPx(); val inset = 14.dp.toPx(); val curve = 18.dp.toPx()
-        val w = size.width; val h = size.height; val y = at.toFloat()
-        Outline.Generic(Path().apply {
-            arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
-            arcTo(Rect(w - 2 * r, 0f, w, 2 * r), 270f, 90f, false)
-            lineTo(w, y - curve)
-            cubicTo(w, y, w - inset, y, w - inset, y + curve)
-            arcTo(Rect(w - inset - 2 * low, h - 2 * low, w - inset, h), 0f, 90f, false)
-            arcTo(Rect(inset, h - 2 * low, inset + 2 * low, h), 90f, 90f, false)
-            lineTo(inset, y + curve)
-            cubicTo(inset, y, 0f, y, 0f, y - curve)
-            close()
-        })
-    }
-}
-
-/** The server's rooms, opened under the Session card's top and a little narrower than it, so they read as its submenu. */
 @Composable
-private fun RoomList(rooms: List<Room>, chosen: Room, pick: (Room) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(20.dp)).background(C.text.copy(alpha = 0.04f))) {
-    rooms.forEachIndexed { i, r ->
-        if (i > 0) Line()
-        Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 62.dp).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            RoomTile(r.icon)
-            T(r.name, Modifier.weight(1f), 16.sp, if (r == chosen) C.blue else C.text, FontWeight.SemiBold, lines = 1)
-            if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
+private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: (Room) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = close), Alignment.BottomCenter) {
+        val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+        Column(Modifier.statusBarsPadding().fillMaxWidth().widthIn(max = 560.dp).clip(shape).background(C.card).border(1.dp, C.edge, shape).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(top = 20.dp, bottom = 18.dp)) {
+            T("Which room is this phone in?", Modifier.padding(horizontal = 22.dp).semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f, false).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
+                rooms.forEach { r ->
+                    Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 70.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        RoomTile(r.icon)
+                        T(r.name, Modifier.weight(1f), 17.sp, weight = FontWeight.SemiBold, lines = 1)
+                        if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
+                    }
+                }
+            }
+            T(if (rooms.isEmpty()) "No rooms yet. They appear once the server is reached." else "The list, date and time come from the server.", Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp), 14.sp, C.sub)
         }
     }
-    if (rooms.isEmpty()) T("No rooms yet. They appear once the server is reached.", Modifier.padding(16.dp), 14.sp, C.sub)
 }
 
 /** The maker's donation links, on white chips so the logos read in light and dark. */

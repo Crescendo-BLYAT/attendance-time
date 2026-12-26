@@ -94,7 +94,7 @@ class ScreensTest(private val dark: Boolean) {
         val r = open("home"); shot("home")
         // Only the room can be chosen here: the date and time are the server's.
         ui.onAllNodesWithText("8:00 till 10:00").onFirst().assertExists()
-        ui.onNode(hasContentDescription("Change the room")).performScrollTo().performClick()
+        ui.onNode(hasContentDescription("Choose the room")).performScrollTo().performClick()
         ui.onNodeWithText("Balcony").performScrollTo()
         shot("home-rooms")
         ui.onNodeWithText("Date").assertDoesNotExist()
