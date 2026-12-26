@@ -123,7 +123,7 @@ Applies to all text a person typed, wherever it is shown. Text the app wrote its
 
 ### Desktop and tablet
 
-- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name or the version sits at the bottom. A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
+- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name sits at the bottom left, with the app's version under it ("Version 1.2.0"). A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
 - Status pages lead with a big card.
 - On a tablet held upright, the sign goes on top as on a phone and the menu becomes a bottom dock.
 - Check narrow and low windows, down to 640 by 520 and 588 by 364.

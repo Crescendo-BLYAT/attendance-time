@@ -70,7 +70,7 @@ html[data-machine=pc]{--space:min(60px,3.2vw)}
 html[data-machine=pc] .app{gap:12px;padding:var(--space)}
 html[data-machine=pc] nav{padding:0;width:236px}
 /* The whole sign always shows: it shrinks to leave room for the menu, and is never cropped. */
-html[data-machine=pc] nav .logo{height:clamp(104px,calc(100vh - 570px - 2 * var(--space)),236px);object-fit:contain;margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
+html[data-machine=pc] nav .logo{height:clamp(104px,calc(100vh - 592px - 2 * var(--space)),236px);object-fit:contain;margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
 html[data-machine=pc] main{padding:0 0 0 12px}
 html[data-machine=pc] .head{padding-top:2px}
 html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
@@ -93,7 +93,7 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 @media(max-height:760px){
   html[data-machine=pc]{--space:min(24px,3.2vw)}
   html[data-machine=pc] nav{gap:2px}
-  html[data-machine=pc] nav .logo{height:clamp(80px,calc(100vh - 440px - 2 * var(--space)),190px);margin-bottom:6px}
+  html[data-machine=pc] nav .logo{height:clamp(80px,calc(100vh - 462px - 2 * var(--space)),190px);margin-bottom:6px}
   html[data-machine=pc] nav button{height:40px}
   html[data-machine=pc] nav button svg{width:30px;height:30px;padding:6px}
   html[data-machine=pc] nav .foot{padding-top:6px}

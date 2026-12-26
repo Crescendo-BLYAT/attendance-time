@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Tablet and Windows: the version number is at the bottom left, under the computer's name.
+
 ## 1.13.0 - 2026-12-26
 
 - **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.

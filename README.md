@@ -211,6 +211,8 @@ Data is kept in `%LOCALAPPDATA%\Attendance Server`. On a tablet it is in the app
 
 ## New versions
 
+On tablets and Windows, the bottom of the side menu, on the left, shows the version of the app on that device.
+
 When a newer release is out, a pale red warning with a **Get the update** button opens the [Releases page](https://github.com/Crescendo-BLYAT/attendance-time/releases/latest). On the PC and tablets it is at the top of **Today**, and on the phone above **Session**. It only shows when there is a newer version, and only once that version's file for the device is on the release.
 
 Each app asks GitHub for the latest release when it opens, then once a day. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Without internet nothing happens.

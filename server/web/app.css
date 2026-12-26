@@ -39,6 +39,7 @@ nav .foot{margin-top:auto;padding:12px 12px 0;font-size:13px;line-height:18px;co
 nav .foot b{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:600}
 /* A long name stays on one line and ends in "…". */
 nav .foot>span,nav .foot b>span:last-child{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav .foot .ver{margin-top:4px}
 nav .foot .btn{margin-top:10px}
 /* A hollow ring, so a lost server does not depend on colour. */
 .dot.lost{background:none;border:2px solid var(--sub)}

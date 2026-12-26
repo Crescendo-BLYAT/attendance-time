@@ -255,7 +255,7 @@ func (c *Client) Handler() http.Handler {
 		c.mu.Lock()
 		said, on := c.said, c.conf != nil
 		c.mu.Unlock()
-		res := map[string]any{"connected": on, "said": said, "canServe": c.beServer != nil, "name": hostName(), "found": []found{}}
+		res := map[string]any{"connected": on, "said": said, "canServe": c.beServer != nil, "name": hostName(), "found": []found{}, "version": version}
 		if !on {
 			res["found"] = discover("*", 700*time.Millisecond)
 		}
