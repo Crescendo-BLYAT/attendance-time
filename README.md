@@ -209,9 +209,15 @@ In **Maintenance** on the PC:
 
 Data is kept in `%LOCALAPPDATA%\Attendance Server`. On a tablet it is in the app's own storage and goes when the app is uninstalled, so set a second folder.
 
+## New versions
+
+When a newer release is out, a pale red warning with a **Get the update** button opens the [Releases page](https://github.com/Crescendo-BLYAT/attendance-time/releases/latest). On the PC and tablets it is at the top of **Today**, and on the phone above **Session**. It only shows when there is a newer version, and only once that version's file for the device is on the release.
+
+Each app asks GitHub for the latest release when it opens, then once a day. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Without internet nothing happens.
+
 ## Privacy and security
 
-- Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing goes to the internet.
+- Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing about them goes to the internet. The one thing that does is the check for [new versions](#new-versions).
 - Helpers see names and face photos on their screen. Their device keeps only its pairing key, and the connection is encrypted and tied to the server it paired with. Removing a helper on the server ends their access.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.

@@ -138,6 +138,7 @@ func (a *Admin) pages() *http.ServeMux {
 	a.adminHelpers(do)
 	a.adminGroup(m, page, do)
 	do("GET /a/state", a.state)
+	do("GET /local/update", func(w http.ResponseWriter, r *http.Request) { replyUpdate(w, "Server") })
 	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
 		ips := lanIPs()
 		code, until := a.pair.New()

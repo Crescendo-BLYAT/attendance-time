@@ -2,6 +2,10 @@
 
 What changed in each version of Attendance Time. Add new changes under **Unreleased** as they are made. When a version is released, its section becomes the notes on the GitHub Releases page.
 
+## Unreleased
+
+- A warning on **Today** (PC and tablets) and above **Session** (phone) when a newer version is out, with a button to the Releases page. Each app asks GitHub when it opens and then once a day. Nothing about your list is sent.
+
 ## 1.10.0 - 2026-12-26
 
 - **Update the server and all phones together**, because older phone apps still set their own date, time and room.

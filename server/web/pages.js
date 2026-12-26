@@ -23,9 +23,18 @@ const card = (body, c = '') => `<div class="card ${c}">${body}</div>`;
 const meter = (a, b) => `<div class="bar"><i style="width:${b ? Math.round(100 * a / b) : 0}%"></i></div>`;
 const when = (ms) => (iso(new Date(ms)) === today() ? 'today' : short(ms)) + ', ' + time(ms);
 
+// A newer release, or '' when there is none. The program asks GitHub at most once a day.
+let newer = { have: '', latest: '' };
+const checkUpdate = () => api('/local/update').then((r) => { if (r.latest !== newer.latest) { newer = r; draw(); } }).catch(() => {});
+addEventListener('DOMContentLoaded', checkUpdate);
+setInterval(checkUpdate, 10 * 60 * 1000);
+// Our own warning sign: the system one is pale and gets lost on the red.
+const warnSign = '<svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 4L44 39H4z" fill="#b3262f" stroke="#b3262f" stroke-width="7" stroke-linejoin="round"/><path d="M24 15v11" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="34" r="3" fill="#fff"/></svg>';
+const updateNote = () => newer.latest ? `<div class="update">${warnSign}<div><b>Version ${esc(newer.latest)} is out</b><p>You have ${esc(newer.have)}. Update the server and every phone together.</p></div><a href="https://github.com/Crescendo-BLYAT/attendance-time/releases/latest" target="_blank" rel="noreferrer" data-link="releases">Get the update</a></div>` : '';
+
 views.today = () => {
   const s = shown && S.sessions.find((x) => x.id === shown) || current(), past = S.sessions.filter((x) => !s || x.id !== s.id).slice(0, 12);
-  let h = `<div class="head"><h1>${s ? day(s.date) : 'Today'}</h1><div class="act">${shown ? btn('Back to today', 'now', '') : ''}${s ? btn(s.closed ? 'Open again' : 'End session', 'close', '') + btn('Delete', 'delsession', 'warn') : ''}</div></div>`;
+  let h = updateNote() + `<div class="head"><h1>${s ? day(s.date) : 'Today'}</h1><div class="act">${shown ? btn('Back to today', 'now', '') : ''}${s ? btn(s.closed ? 'Open again' : 'End session', 'close', '') + btn('Delete', 'delsession', 'warn') : ''}</div></div>`;
   if (S.initial) h += `<div class="note">${tile('people', 'hot')}<div><b>The initial scan is open</b><p class="sub">Everyone added now goes to the Regular page. It ends by itself after the first session.</p></div>${btn('End it now', 'endinitial', 'go')}</div>`;
   if (os().battery === false && !S.helper) h += `<div class="note">${tile('shield', 'hot')}<div><b>Android may stop the server</b><p class="sub">Let it run without battery limits, so phones can reach it while the screen is off.</p></div>${btn('Allow', 'battery', 'go')}</div>`;
   const others = past.length ? part('Other sessions', card(past.map((x) => row(tile('today'), day(x.date), `${hm(x.start)} till ${hm(x.end)}${x.room ? ', ' + esc(x.room) : ''}`, `<span class="sub">${x.count} present</span><button class="btn sm" data-session="${x.id}">Open</button>`)).join(''))) : '';

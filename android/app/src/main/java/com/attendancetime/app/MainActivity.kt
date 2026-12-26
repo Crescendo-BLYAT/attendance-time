@@ -48,6 +48,6 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = if (free) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
-    override fun onStart() { super.onStart(); (application as App).repo.start() }
+    override fun onStart() { super.onStart(); (application as App).repo.run { start(); watchUpdates() } }
     override fun onStop() { super.onStop(); (application as App).repo.stop() }
 }

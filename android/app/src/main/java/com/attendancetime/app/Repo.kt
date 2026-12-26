@@ -95,9 +95,16 @@ data class AppState(
 
 class SameName(val others: List<Person>) : Exception()
 
+private const val DAY = 24 * 60 * 60_000L
+
 class Repo(private val context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state
+    private val _update = MutableStateFlow<String?>(null)
+    /** The newer version to warn about, or null. */
+    val update: StateFlow<String?> = _update
+    private var watching: Job? = null
+    private var askAt = 0L
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private var epoch = ""
@@ -293,6 +300,26 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                     if (++tries >= 2) lookAround()
                     delay(1500)
                 }
+            }
+        }
+    }
+
+    /** Asks GitHub for a newer version when the app opens, then once a day while it stays open. */
+    fun watchUpdates() {
+        if (watching?.isActive == true) return
+        watching = scope.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                // A day set far ahead means the phone's clock was turned back.
+                if (now >= askAt || askAt - now > DAY) {
+                    val r = runInterruptible(Dispatchers.IO) { Update.ask() }
+                    val have = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+                    if (r != null && have != null) _update.value = Update.newer(r, have)
+                    // Soon again without internet, or when the files are not attached to a new release yet.
+                    val waiting = r == null || have != null && Update.later(r.tag, have) && _update.value == null
+                    askAt = System.currentTimeMillis() + if (waiting) DAY / 24 else DAY
+                }
+                delay(10 * 60_000)
             }
         }
     }

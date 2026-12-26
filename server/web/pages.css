@@ -155,3 +155,11 @@ label.row{flex-wrap:nowrap}
 .emos button{height:48px;border:0;border-radius:14px;background:var(--chip);font-size:24px;line-height:1;padding:0}
 .emos button[aria-pressed=true]{background:var(--soft2);box-shadow:0 0 0 2px #2a72ff}
 .seg.pages{display:inline-flex;flex-wrap:wrap;max-width:100%}
+
+/* A newer version is out: the first thing on Today, the same pastel red in light and dark. */
+.update{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;background:#ffd3d6;border:2px solid #f59aa2;color:#4a1015;border-radius:24px;padding:16px 20px}
+.update>svg{flex:none;width:46px;height:42px}
+.update>div{flex:1 1 200px;min-width:0}
+.update b{font-size:20px;line-height:26px}
+.update p{margin:2px 0 0;font-size:15px;color:#6d262d}
+.update a{margin-left:auto;display:flex;align-items:center;height:48px;border-radius:24px;padding:0 24px;font-weight:600;background:#b3262f;color:#fff;text-decoration:none;white-space:nowrap}

@@ -52,7 +52,8 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Shows the server's pages, or in the client app those of the server it helps, behind the tablet's own lock. */
-private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/r/CrescendoTime/")
+private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/r/CrescendoTime/",
+    "https://github.com/Crescendo-BLYAT/attendance-time/releases/latest") // the new version warning
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -248,7 +249,7 @@ class MainActivity : Activity() {
             addJavascriptInterface(Bridge(), "Tablet")
             webViewClient = object : WebViewClient() {
                 // Nothing but the server's own page may load next to the bridge.
-                // The support links open in the tablet's own browser.
+                // The support and update links open in the tablet's own browser.
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                     if (r.url.toString() in SUPPORT && r.hasGesture()) {
                         try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: ActivityNotFoundException) { problem("No app here can open ${r.url}") }

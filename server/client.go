@@ -250,6 +250,7 @@ func (c *Client) Handler() http.Handler {
 			fn(w, r)
 		})
 	}
+	local("GET /local/update", func(w http.ResponseWriter, r *http.Request) { replyUpdate(w, "Client") })
 	local("GET /local/state", func(w http.ResponseWriter, r *http.Request) {
 		c.mu.Lock()
 		said, on := c.said, c.conf != nil

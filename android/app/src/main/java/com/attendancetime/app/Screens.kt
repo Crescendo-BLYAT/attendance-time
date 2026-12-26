@@ -1,5 +1,7 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Path
 import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.Manifest
@@ -241,6 +243,9 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                             try { repo.begin(date, from, till, room.name); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
                         }
                     }
+                    val context = LocalContext.current
+                    val newer by repo.update.collectAsStateWithLifecycle()
+                    newer?.let { v -> UpdateCard(v, version(context)) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) } catch (e: ActivityNotFoundException) { note = "No app here can open $RELEASES" } } }
                     Column {
                         val choose = { choosing = true }
                         Head("Session") { Chip("Choose room", label = "Choose the room", onClick = choose) }
@@ -287,13 +292,12 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                             }
                         }
                     }
-                    val context = LocalContext.current
                     Column {
                         Head("Support")
                         SupportCard { url -> try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { note = "No app here can open $url" } }
                     }
-                    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
-                    T("Made by Crescendo" + if (version != null) " \u00B7 v$version" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
+                    val mine = remember { version(context) }
+                    T("Made by Crescendo" + if (mine != null) " \u00B7 v$mine" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
                 }
             }
         }
@@ -310,6 +314,38 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     }
     Notice(note) { note = null }
     if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name; choosing = false }
+}
+
+private fun version(context: android.content.Context): String? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+
+/** A newer version is out. The same pastel red in light and dark, so it is not missed. */
+@Composable
+private fun UpdateCard(newer: String, have: String?, open: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFFFFD3D6)).border(2.dp, Color(0xFFF59AA2), shape).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            WarnSign()
+            Column(Modifier.weight(1f)) {
+                T("Version $newer is out", size = 17.sp, color = Color(0xFF4A1015), weight = FontWeight.Bold)
+                T((if (have != null) "You have $have. " else "") + "Update the server and every phone together.", size = 13.sp, color = Color(0xFF6D262D))
+            }
+        }
+        Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clip(CircleShape).background(Color(0xFFB3262F)).clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 12.dp), Alignment.Center) {
+            T("Get the update", size = 16.sp, color = Color.White, weight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Our own warning sign: the system one is pale and gets lost on the red. The same as the window's, on a 48 by 44 grid. */
+@Composable
+private fun WarnSign() = Canvas(Modifier.size(40.dp, 37.dp)) {
+    val u = size.width / 48
+    val triangle = Path().apply { moveTo(24 * u, 4 * u); lineTo(44 * u, 39 * u); lineTo(4 * u, 39 * u); close() }
+    val red = Color(0xFFB3262F)
+    drawPath(triangle, red)
+    drawPath(triangle, red, style = Stroke(7 * u, join = StrokeJoin.Round))
+    drawLine(Color.White, Offset(24 * u, 15 * u), Offset(24 * u, 26 * u), 5 * u, StrokeCap.Round)
+    drawCircle(Color.White, 3 * u, Offset(24 * u, 34 * u))
 }
 
 /** A room's emoji, where other cards have a drawing. */
