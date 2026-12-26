@@ -4,6 +4,10 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.13.1 - 2026-12-26
+
+**Please update.** 1.13.1 replaces all earlier downloads, which have been taken down. Install it over your current app.
+
 - Tablet and Windows: the version number is at the bottom left, under the computer's name.
 - Fixed: pressing **Enter** in a popup (for example **Add room**) closed it without saving (PC, tablet and helpers).
 - Fixed: on the PC, the ring around a selected button, such as **Add room**, was cut off at the top.
@@ -11,7 +15,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 - Fixed: on tablets held upright, the person's details beside the **People** list were squeezed, and **Move to New** stuck out of its card.
 - Fixed: under **Just counted** on **Today**, the time dropped onto a line of its own.
 
-## 1.13.0 - 2026-12-26
+### Changes from v1.10.0 to v1.13.0
 
 - **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.
 - Fixed: on tablets, **Add from a photo** showed a broken picture in place of the chosen photo.
@@ -21,11 +25,6 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 - Phone: the sign on the home page fades softly into the page below it, without a dark band.
 - Phone: the room is chosen from a list that opens under Session, in place of the panel from the bottom of the screen.
 - Long names of rooms, people, phones and computers stay on one line and end in "…" (phone, tablet and Windows). The full name stays where you edit it and in the Excel file.
-
-## 1.12.1 - 2026-12-26
-
-**Please update.** 1.12.1 replaces 1.12.0, which was out for less than an hour. The older downloads (1.9.0 and 1.10.0) were taken down because of bugs. Install 1.12.1 over your current app.
-
 - Tablets held sideways: the sign above the menu is large again, as on the PC. The menu buttons sit a little closer to make room.
 - A helper PC or tablet shows the server's name beside the green dot, without "Connected to". If the server cannot be reached, the dot turns into a ring and "Not connected" shows.
 - Long server and helper names stay on one line and end in "…".
