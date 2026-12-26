@@ -8,6 +8,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 - Fixed: **Add from a photo** left every new person's gender at **Not set** (PC and tablet). The box for naming a face now fills in a guess from the photo, which you can change. People you already added keep what they have.
 - Phone: the room is chosen from the panel at the bottom of the screen again, as in 1.12.1. The panel now reaches the bottom edge and stays clear of the navigation bar.
+- Phone: the room panel slides up from the bottom when it opens and slides back down when it closes.
+- Phone: opening a page slides it in from the right, and going back slides it out again.
 
 ## 1.13.1 - 2026-12-26
 

@@ -77,12 +77,17 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.
 
+## Moving between pages
+
+On the phone, a page that is opened slides in from the right over the one before it, and going back slides it out to the right, both in 300 ms. The page underneath moves a quarter as far. A page you go back to is where you left it. Between pairing and home the two only fade.
+
 ## Picking from a short list
 
 Choosing from a short list (such as the room) opens a panel from the bottom of the screen.
 
 - The section header has a chip, "Choose room". The chip and the card both open the panel; the card's arrow points right.
 - The panel has 30 corners at the top and is at most 560 wide. It holds the question as its title, the choices, and one line of help. A tick marks the current choice. Choosing, or tapping outside, closes it.
+- A panel from the bottom slides up into place over 250 ms while the page behind it dims, and slides back down over 200 ms however it is closed. This goes for every menu that opens from the bottom. Turning animations off in the system turns this off too.
 - On the phone the panel reaches the screen's bottom edge and keeps its content above the navigation bar. A dialog must draw behind the system bars for this (`decorFitsSystemWindows = false`), or Android leaves a strip of the page showing under the panel.
 
 ## Long names

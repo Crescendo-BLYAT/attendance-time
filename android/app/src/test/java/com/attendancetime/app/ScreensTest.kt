@@ -146,7 +146,7 @@ class ScreensTest(private val dark: Boolean) {
         press(); ui.onNodeWithText("Finish").assertExists(); ui.onNodeWithText("Go back again to stop counting").assertExists()
         ui.mainClock.advanceTimeBy(3000)
         ui.onNode(hasContentDescription("Stop and go back")).performClick(); ui.mainClock.advanceTimeBy(200); ui.onNodeWithText("Finish").assertExists()
-        press(); ui.onNodeWithText("Finish").assertDoesNotExist(); check(!ui.activity.isFinishing)
+        press(); ui.mainClock.advanceTimeBy(400); ui.onNodeWithText("Finish").assertDoesNotExist(); check(!ui.activity.isFinishing) // after the page has slid out
     }
 
     @Test fun pickWhoItIs() {

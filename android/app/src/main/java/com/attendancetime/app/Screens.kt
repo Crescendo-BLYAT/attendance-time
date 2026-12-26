@@ -1,6 +1,21 @@
 package com.attendancetime.app
 
 import android.util.LruCache
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -119,11 +134,29 @@ import kotlinx.coroutines.withContext
 // ---- moving between pages ----
 
 /** [left] is told about each page that is closed for good, so it starts fresh next time. */
-class Nav(val pages: SnapshotStateList<String>, private val left: (String) -> Unit) {
-    fun go(p: String) { if (pages.last() != p) pages += p }
-    fun back() { if (pages.size > 1) left(pages.removeAt(pages.lastIndex)) }
-    fun swap(p: String) { left(pages[pages.lastIndex]); pages[pages.lastIndex] = p }
-    fun home() { while (pages.size > 1) back() }
+class Nav(val pages: SnapshotStateList<String>, private val left: (String) -> Unit, private val live: () -> Boolean = { true }) {
+    fun go(p: String) { if (live() && pages.last() != p) pages += p }
+    fun back() { if (live() && pages.size > 1) left(pages.removeAt(pages.lastIndex)) }
+    fun swap(p: String) { if (live()) { left(pages[pages.lastIndex]); pages[pages.lastIndex] = p } }
+    fun home() { while (live() && pages.size > 1) back() }
+}
+
+/** A page and how deep it is, which says which way to slide. */
+private data class PageAt(val key: String, val depth: Int)
+
+/**
+ * A page that is opened slides in from the right over the one before it, and going back slides it
+ * out to the right again. The page underneath moves a quarter as far. Between pairing and home the
+ * two only fade.
+ */
+private fun slide(from: PageAt, to: PageAt): ContentTransform {
+    if (from.key == "loading") return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+    if (from.depth == 0 || to.depth == 0) return ContentTransform(fadeIn(tween(250)), fadeOut(tween(200)), sizeTransform = null)
+    val back = to.depth < from.depth
+    return ContentTransform(
+        slideInHorizontally(tween(300)) { if (back) -it / 4 else it },
+        slideOutHorizontally(tween(300)) { if (back) it else -it / 4 },
+        targetContentZIndex = to.depth.toFloat(), sizeTransform = null)
 }
 
 @Composable
@@ -140,20 +173,31 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
     if (s.link == null || page != "home") LightBars(s.link != null && (page == "scan" || page == "roll" && x.roll?.ended == 0L))
     LaunchedEffect(s.link == null) { if (s.loaded && s.link == null) nav.home() }
     Box(Modifier.fillMaxSize().background(C.bg)) {
-        kept.SaveableStateProvider(if (s.link == null) "pair" else page) {
-            when {
-                !s.loaded -> {}
-                s.link == null -> PairPage(repo, null)
-                page == "scan" -> ScanPage(repo, faces, s, nav)
-                page == "result" -> ResultPage(repo, s, nav)
-                page == "roll" -> RollPage(repo, faces, s, nav)
-                page == "moments" -> MomentsPage(repo, s, nav)
-                page == "people" -> PeoplePage(repo, s, nav)
-                page == "add" -> AddPage(repo, faces, nav)
-                page == "server" -> ServerPage(repo, s, nav)
-                page.startsWith("same:") -> SamePage(repo, s, page.drop(5), nav)
-                page.startsWith("edit:") -> EditPage(repo, s, page.drop(5), nav)
-                else -> HomePage(repo, s, nav)
+        val shown = when {
+            !s.loaded -> PageAt("loading", 0)
+            s.link == null -> PageAt("pair", 0)
+            else -> PageAt(page, nav.pages.size)
+        }
+        AnimatedContent(shown, transitionSpec = { slide(initialState, targetState) }, contentKey = { it.key }, label = "page") { at ->
+            // A page on its way out is still drawn for a moment. It must not turn pages any more.
+            val here = Nav(nav.pages, kept::removeState) { transition.targetState == EnterExitState.Visible }
+            kept.SaveableStateProvider(at.key) {
+                Box(Modifier.fillMaxSize().background(C.bg)) {
+                    when {
+                        at.key == "loading" -> {}
+                        at.key == "pair" -> PairPage(repo, null)
+                        at.key == "scan" -> ScanPage(repo, faces, s, here)
+                        at.key == "result" -> ResultPage(repo, s, here)
+                        at.key == "roll" -> RollPage(repo, faces, s, here)
+                        at.key == "moments" -> MomentsPage(repo, s, here)
+                        at.key == "people" -> PeoplePage(repo, s, here)
+                        at.key == "add" -> AddPage(repo, faces, here)
+                        at.key == "server" -> ServerPage(repo, s, here)
+                        at.key.startsWith("same:") -> SamePage(repo, s, at.key.drop(5), here)
+                        at.key.startsWith("edit:") -> EditPage(repo, s, at.key.drop(5), here)
+                        else -> HomePage(repo, s, here)
+                    }
+                }
             }
         }
         Hint("Go back again to exit", exit, Alignment.BottomCenter)
@@ -325,7 +369,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         }
     }
     Notice(note) { note = null }
-    if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name; choosing = false }
+    if (choosing) RoomSheet(s.plan.rooms, room, { choosing = false }) { repo.room = it.name; picked = it.name }
 }
 
 private fun version(context: android.content.Context): String? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
@@ -381,14 +425,13 @@ private fun RoomTile(icon: String) = Box(Modifier.size(50.dp).clip(RoundedCorner
  * panel reaches the screen's edge and its content stays above the navigation bar.
  */
 @Composable
-private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: (Room) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = close), Alignment.BottomCenter) {
+private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: (Room) -> Unit) = SlideUp(close) { leave ->
         val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
         Column(Modifier.statusBarsPadding().fillMaxWidth().widthIn(max = 560.dp).clip(shape).background(C.card).border(1.dp, C.edge, shape).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(top = 20.dp, bottom = 18.dp)) {
             T("Which room is this phone in?", Modifier.padding(horizontal = 22.dp).semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
             Column(Modifier.weight(1f, false).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
                 rooms.forEach { r ->
-                    Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r) }.defaultMinSize(minHeight = 70.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().selectable(r == chosen, role = Role.RadioButton) { pick(r); leave() }.defaultMinSize(minHeight = 70.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                         RoomTile(r.icon)
                         T(r.name, Modifier.weight(1f), 17.sp, weight = FontWeight.SemiBold, lines = 1)
                         if (r == chosen) Draw(Glyph.Check, 22.dp, C.blue, 2.3f)
@@ -396,6 +439,26 @@ private fun RoomSheet(rooms: List<Room>, chosen: Room, close: () -> Unit, pick: 
                 }
             }
             T(if (rooms.isEmpty()) "No rooms yet. They appear once the server is reached." else "The list, date and time come from the server.", Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp), 14.sp, C.sub)
+        }
+}
+
+/**
+ * A panel that slides up from the bottom while the page dims, and slides back down before it closes.
+ * [panel] gets the way to close it. The dialog's own dim and animation are off, as they would jump.
+ */
+@Composable
+private fun SlideUp(close: () -> Unit, panel: @Composable (leave: () -> Unit) -> Unit) {
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+    val leave = { shown.targetState = false }
+    LaunchedEffect(shown.isIdle, shown.currentState) { if (shown.isIdle && !shown.currentState && !shown.targetState) close() }
+    Dialog(leave, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f); window?.setWindowAnimations(0) }
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = leave), Alignment.BottomCenter) {
+            AnimatedVisibility(shown, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+            }
+            AnimatedVisibility(shown, enter = slideInVertically(tween(250)) { it }, exit = slideOutVertically(tween(200)) { it }) { panel(leave) }
         }
     }
 }
