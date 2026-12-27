@@ -273,9 +273,12 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            // Tall status bars push the logo down so its name stays clear of them.
-            val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
-            val hero = width + drop
+            // The sign is wide (2986 x 1280). logo.jpg has 200 more of those pixels of brick above it, so that
+            // a tall status bar can push the sign down and keep its top (0.233 of its height) 8 dp clear.
+            val sign = width * (1280f / 2986)
+            val above = width * (200f / 2986)
+            val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp - sign * 0.233f).coerceAtLeast(0.dp)
+            val hero = sign + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
                 Box(Modifier.fillMaxWidth().height(hero).onSizeChanged { tall = it.height }.graphicsLayer {
                     alpha = (1 - collapsed() / 0.55f).coerceIn(0f, 1f)
@@ -283,9 +286,9 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                 }.drawWithContent {
                     drawContent()
                     // One long, soft fade over TIME into the page colour. It stays on the bottom edge while the sign moves behind it.
-                    drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + width * 0.7f).toPx(), endY = size.height - 2), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + sign * 0.7f).toPx(), endY = size.height - 2), blendMode = BlendMode.DstIn)
                 }.clipToBounds().background(Color.Black)) {
-                    Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.offset(y = drop).size(width).graphicsLayer { translationY = scroll.value * 0.45f })
+                    Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.offset(y = drop - above).wrapContentHeight(Alignment.Top, unbounded = true).size(width, sign + above).graphicsLayer { translationY = scroll.value * 0.45f })
                 }
                 Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
                     T("Everyone in the room, counted once", Modifier.fillMaxWidth(), 14.sp, C.sub, align = TextAlign.Center)

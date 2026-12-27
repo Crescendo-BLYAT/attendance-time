@@ -1,5 +1,7 @@
 package com.attendancetime.app
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -259,26 +261,11 @@ fun Small(glyph: Glyph, label: String, ink: Color = C.blue, modifier: Modifier =
     Box(modifier.size(if (size > 22.dp) 48.dp else 44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Draw(glyph, size, ink, if (size > 22.dp) 2.2f else 1.9f) }
 
 private fun line(d: String) = PathParser().parsePathString(d).toPath()
-private val ring by lazy { line("M17 3a15 15 0 1 0 .01 0z") }
-private val hours by lazy { line("M17 6.500v1.500M17 28v1.500M5.500 18h1.500M27 18h1.500") }
-private val cup by lazy { line("M11.5 16.500h10v3.500a5 5 0 0 1-10 0zM21.5 17.500h.7a2 2 0 0 1 0 4h-.9") }
-private val steam by lazy { line("M14.700 13.800c-1.300-1.400 1.300-2.200 0-3.600M18.300 13.800c-1.300-1.400 1.300-2.200 0-3.600") }
 
-/** The clock and cup from the logo, small enough for the title. */
+/** The clock and cup from the logo, small enough for the title. On the light bar it sits on a dark circle, where the white cup shows. */
 @Composable
-fun Cup() {
-    val dark = C.dark
-    val ink = C.text
-    Box(Modifier.size(34.dp, 36.dp).drawBehind {
-        scale(size.width / 34, Offset.Zero) {
-            fun pen(w: Float) = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val warm = Color(if (dark) 0xFFFFA24A else 0xFFD9730F)
-            drawPath(ring, Color(if (dark) 0xFF35D3F5 else 0xFF17809C), style = pen(2.1f))
-            drawPath(hours, warm, style = pen(1.6f))
-            drawPath(steam, warm, style = pen(1.5f))
-            drawPath(cup, ink, style = pen(1.9f))
-        }
-    })
+fun Cup() = Box(Modifier.size(36.dp).then(if (C.dark) Modifier else Modifier.background(Color(0xFF05080B), CircleShape)), Alignment.Center) {
+    Image(painterResource(R.drawable.clock), null, Modifier.size(if (C.dark) 34.dp else 30.dp))
 }
 
 /** Title bar used on every page but the first. */

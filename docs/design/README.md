@@ -12,11 +12,11 @@ This folder stands on its own. Copy the whole of `docs/design/` into another app
 
 ![Desktop, tablet and phone layouts with the update warning](example-window.jpg)
 
-The people and computers in the pictures are made up. The first picture still has an older, shorter fade; see "example-fade.jpg" below for the current one.
+The people and computers in the pictures are made up. Both pictures, and "example-fade.jpg" below, still show the older square sign; the layout around the sign is current. [sign-attendance.jpg](sign-attendance.jpg) is the current wide sign.
 
 ## Rules that matter most
 
-1. The whole neon sign always shows, with the round glow on the wall complete. Shrink it, never crop it.
+1. The whole neon sign always shows, with every glow complete. Shrink it, never crop it.
 2. Light and dark both, following the device.
 3. Nothing cut off or squeezed in a small window. What does not fit beside something goes under it.
 4. No visible scroll bars in desktop windows.
@@ -103,12 +103,12 @@ Applies to all text a person typed, wherever it is shown. Text the app wrote its
 
 ### Phone
 
-- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade is long and soft: it starts just under the middle drawing, passes over TIME and reaches the page colour at the bottom edge of the square. TIME stays readable but partly washed out. No black band and no visible line, in light or dark.
-
-  ![The soft fade in light and dark](example-fade.jpg)
+- The sign is **wide** and sits at the top, as wide as the screen. It fades into the page colour: the fade is long and soft, starts low in the sign and reaches the page colour at its bottom edge. `TIME` stays readable. No black band and no visible line, in light or dark.
+- **Header height** (Attendance Time's sign is 2986 by 1280): `height = width × 0.429`, plus `drop` under a tall status bar, where `drop = max(0, status bar + 8 dp − 0.233 × width × 0.429)` and 0.233 is where the top of the clock sits in the artwork. That is about 160 dp on a 360 wide screen, 168 on 384 and 178 on 412. A square sign took about half the screen, which was too much. An app whose artwork has other proportions uses its own height over width, and its own top.
+- Fill the `drop` above the sign with more brick (Attendance Time mirrors the artwork's top rows), not flat black.
 
   - The fade is in the page colour, from 0.70 of the sign's height down to 1.00, the bottom edge. Its strength is `3t² - 2t³`, with `t` from 0 to 1 over that range. The last 2 px are solid page colour.
-  - The top of the lettering stays at least 8 dp below the status bar.
+  - The top of the drawing and lettering stays at least 8 dp below the status bar.
 - Scrolling folds the sign into a pinned title bar with a centred title: `Name [small icon] Name`. "Collapsed" goes from 0 (the whole sign) to 1 (only the title bar is left):
 
   | What | When |
@@ -118,14 +118,15 @@ Applies to all text a person typed, wherever it is shown. Text the app wrote its
   | title bar and title fade in | from 0.45 to 0.80 |
 
   The fade stays on the bottom edge while the sign moves slower behind it (parallax).
+- **The small icon** in the title is 34 dp. In light it sits on a 36 dp circle of `#05080B` (the icon 30 inside), because white neon does not show on a light bar; in dark it stands alone.
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.
 
 ### Desktop and tablet
 
-- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name sits at the bottom left, with the app's version under it ("Version 1.2.0"). A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
+- Sidebar (about 236 wide): the wide sign with rounded corners at the top, as wide as the menu items (20 to 24 radius), then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name sits at the bottom left, with the app's version under it ("Version 1.2.0"). A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together.
 - Status pages lead with a big card.
-- On a tablet held upright, the sign goes on top as on a phone and the menu becomes a bottom dock.
+- On a tablet held upright, the wide sign goes on top as on a phone and the menu becomes a bottom dock.
 - Check narrow and low windows, down to 640 by 520 and 588 by 364.
 
 ### Android big screens (TailPrint Time's layout, still being tested)
@@ -154,15 +155,16 @@ One APK. The layout follows the window's size only, never the device model, and 
 
 ### Web
 
-Follow the phone layout: the sign in a square hero, at most 600 wide, a title bar that appears once the sign has scrolled away, and tabs at the bottom if the app has sections.
+Follow the phone layout: the sign on top, at most 600 wide, a title bar that appears once the sign has scrolled away, and tabs at the bottom if the app has sections.
 
 ## The neon sign
 
-A dark brick wall with a round light on it, fading to black at the edges. From top to bottom:
+A dark brick wall with neon on it. Attendance Time's sign is wide, in two parts side by side:
 
-1. The app's name in a white, joined-up script neon with a pale blue glow.
-2. A line drawing for what the app does (clock, printer), in cyan neon, with a coffee cup in it and amber steam.
-3. `TIME` in thin spaced capitals, red-orange neon that lights the wall around it.
+1. On the left, the app's name in a cyan, joined-up script neon, with `TIME` under it in thin spaced capitals of red neon.
+2. On the right, a clock in cyan neon with amber hour marks, a white coffee cup in it and amber steam.
+
+The artwork is a picture, not drawn in code. TailPrint Time's sign is still the square one (name, drawing, `TIME` from top to bottom) until it is next changed.
 
 To draw neon tubes in SVG, stack the same paths four times with round caps, from back to front:
 
@@ -179,10 +181,11 @@ Tube colours: cyan `#25C9FF`, amber `#FF9A3C`, green `#35E67F`, white `#EAF6FF`.
 
 | Where | What |
 | --- | --- |
-| Phone app icon, desktop sidebar | The whole sign: name, drawing and TIME, fully inside the icon shape. Android shows only the middle 288 of a 432 picture |
+| Phone app icon | The clock and cup alone on the brick wall, the whole ring inside the icon shape (ring 252 across in a 432 picture). Android shows only the middle 288 of a 432 picture |
+| Desktop sidebar | The whole wide sign, rounded corners |
 | Program file, window, taskbar, tray | A flat sticker of the middle drawing with the red cup, dark outline so it reads on light bars |
 | Phone notification | The same drawing in one colour |
-| Collapsed title | A small version of the drawing |
+| Collapsed title | The neon clock on a transparent background; on a dark circle in light |
 
 Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam orange `#FF9A1F`.
 

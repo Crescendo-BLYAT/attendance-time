@@ -65,7 +65,7 @@ drawNav = () => {
 /** Held upright, the logo folds into the small title as the page scrolls. */
 let dark = null;
 function fold() {
-  const up = matchMedia('(orientation:portrait)').matches, on = up && $('#main').scrollTop > 280;
+  const up = matchMedia('(orientation:portrait)').matches, on = up && $('#main').scrollTop > $('#main').clientWidth * 0.33;
   $('#bar').className = on ? 'on' : '';
   if (dark !== (up && !on)) { dark = up && !on; App.black(dark); }
 }
