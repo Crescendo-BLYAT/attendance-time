@@ -216,13 +216,19 @@ Data is kept in `%LOCALAPPDATA%\Attendance Server`. On a tablet it is in the app
 
 On tablets and Windows, the bottom of the side menu, on the left, shows the version of the app on that device.
 
-When a newer release is out, a pale red warning with a **Get the update** button opens the [Releases page](https://github.com/Crescendo-BLYAT/attendance-time/releases/latest). On the PC and tablets it is at the top of **Today**, and on the phone above **Session**. It only shows when there is a newer version, and only once that version's file for the device is on the release.
+When a newer release is out, a pale red warning with a **Get the update** button shows. On the PC and tablets it is at the top of **Today**, and on the phone above **Session**. It only shows when there is a newer version, and only once that version's file for the device is on the release.
 
-Each app asks GitHub for the latest release when it opens, then once a day. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Without internet nothing happens.
+- **Phone and tablet:** the button opens an **Update** page in the app, with what changed in every version you do not have yet and a **Download** button. The button shows the progress as it downloads, then Android asks whether to update. If you close that box, the button says **Install** and the file is not downloaded again.
+- **The first time**, Android also needs to be told that the app may install updates: tap **Settings**, turn on **Allow from this source**, and come back.
+- **Windows:** the button opens the [Releases page](https://github.com/Crescendo-BLYAT/attendance-time/releases/latest). So does a tablet client that is older than the server it helps.
+
+Android only installs an update signed with the same key as the app you have. Apps up to 1.13.2 have no Update page, so update to the next version the old way.
+
+Each app asks GitHub for the latest release when it opens, then once a day. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Opening the Update page also reads the changelog from GitHub, and **Download** fetches the new file from there. Without internet nothing happens.
 
 ## Privacy and security
 
-- Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing about them goes to the internet. The one thing that does is the check for [new versions](#new-versions).
+- Photos and face data stay on your server, the PC or tablet, and the paired phones. Nothing about them goes to the internet. The only thing that does is the check for [new versions](#new-versions), and the download when you ask for one.
 - Helpers see names and face photos on their screen. Their device keeps only its pairing key, and the connection is encrypted and tied to the server it paired with. Removing a helper on the server ends their access.
 - Traffic between phone and PC is encrypted, and a phone only accepts the PC it was paired with. Pairing codes work once and expire after 5 minutes.
 - Phones store their copy encrypted. Unpairing a phone clears it the next time it connects.

@@ -192,6 +192,7 @@ fun Root(repo: Repo, faces: Faces, start: String = "home") {
                         at.key == "moments" -> MomentsPage(repo, s, here)
                         at.key == "people" -> PeoplePage(repo, s, here)
                         at.key == "add" -> AddPage(repo, faces, here)
+                        at.key == "update" -> UpdatePage(here)
                         at.key == "server" -> ServerPage(repo, s, here)
                         at.key.startsWith("same:") -> SamePage(repo, s, at.key.drop(5), here)
                         at.key.startsWith("edit:") -> EditPage(repo, s, at.key.drop(5), here)
@@ -301,7 +302,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     }
                     val context = LocalContext.current
                     val newer by repo.update.collectAsStateWithLifecycle()
-                    newer?.let { v -> UpdateCard(v, version(context)) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) } catch (e: ActivityNotFoundException) { note = "No app here can open $RELEASES" } } }
+                    newer?.let { v -> UpdateCard(v, version(context)) { nav.go("update") } }
                     Column {
                         val choose = { choosing = true }
                         Head("Session") { Chip("Choose room", label = "Choose the room", onClick = choose) }

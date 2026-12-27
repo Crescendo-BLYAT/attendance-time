@@ -27,9 +27,35 @@ document.addEventListener('change', (e) => {
   if (t.dataset.app && t.dataset.app !== 'debug') { App.set(t.dataset.app, t.checked); draw(true); }
 });
 
+// The update page, in the app itself. An older app has no App.update, and there the warning
+// keeps its link to the download page. Android downloads and installs (Updater.kt).
+const canUpdate = !!(window.Tablet && window.Tablet.update);
+const bold = (t) => esc(t.replace(/\[([^\]]+)]\([^)]*\)/g, '$1').replace(/`/g, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+views.update = () => {
+  const u = JSON.parse(App.update());
+  const press = (t) => `<button class="btn go up" data-do="updatego">${t}</button>`;
+  const busy = (t, p) => `<div class="upbar" role="progressbar" aria-valuenow="${p}">${t}<i style="clip-path:inset(0 ${100 - p}% 0 0)">${t}</i></div>`;
+  const foot = { IDLE: press('Download'), READY: press('Install'), DOWNLOADING: busy(`Downloading… ${u.percent}%`, u.percent), INSTALLING: busy('Installing…', 100), UNREACHABLE: press('Try again') }[u.phase] || '';
+  let h = `<div class="update-page"><div class="head"><button class="btn sm" data-do="updateback">‹ Back</button><h1>Update</h1></div>`;
+  if (!u.version) return h + `<div class="card empty">${u.phase === 'UNREACHABLE' ? 'GitHub cannot be reached. Check the internet connection.' : u.phase === 'CURRENT' ? 'You have the latest version.' : 'Looking for the update'}</div><div class="upfoot">${foot}</div></div>`;
+  h += card(`<img src="wall.jpg" alt=""><div><b>Version ${esc(u.version)}</b><p class="sub">You have ${esc(u.have)} · ${Math.floor(u.size / 1e6)} MB</p></div>`, 'upver');
+  h += '<p class="sub" style="text-align:center">Update the server and every phone together.</p>';
+  h += u.notes.map((n) => part(`${esc(n.version)}<em>New</em><span class="sub">${/^\d{4}-\d\d-\d\d$/.test(n.date) ? day(n.date) : ''}</span>`, card(n.lines.map(([k, t]) => `<p class="${k === '-' ? 'li' : k === '#' ? 'sh' : ''}">${bold(t)}</p>`).join(''), 'notes'))).join('');
+  return h + `<div class="upfoot">${u.error ? `<p class="bad">${esc(u.error)}</p>` : ''}${foot}</div></div>`;
+};
+acts.updateback = () => go('today');
+acts.updatego = () => {
+  if (!App.updatePress()) ask('Allow app installs', `Your tablet needs your permission to install updates from this app. Turn on Allow from this source, then come back.`, 'Settings', () => App.updateAllow());
+};
+if (canUpdate) document.addEventListener('click', (e) => {
+  if (!e.target.closest('a[data-link=releases]')) return;
+  e.preventDefault(); App.updateOpen(); leave(() => go('update'));
+});
+
 // What the Android app tells the page.
 const events = {
   refresh() { draw(true); },
+  update() { if (view === 'update') draw(); },
   saved(d) { dialog(`<h3>Saved in Downloads</h3><p class="sub">${esc(d.name)}</p><div class="end"><button class="btn" value="">Done</button><button class="btn go" value="ok">Share</button></div>`, () => App.share()); },
   problem(d) { toast(d.text); },
   chosen(d) {
@@ -58,6 +84,9 @@ window.appBack = () => {
 
 const main4 = () => ['today', 'people', 'roll', S && S.helper ? 'sheets' : 'phones'];
 drawNav = () => {
+  // The update page belongs to Today in the menus.
+  if (view === 'update') { view = 'today'; try { drawNav(); } finally { view = 'update'; } if (canUpdate) App.updateWatch(true); return; }
+  if (canUpdate) App.updateWatch(false);
   drawSide();
   const fresh = by('new').length + S.reviews, one = (k, t, on, more = '') => `<button ${k === 'more' ? 'data-menu="1"' : `data-go="${k}"`} ${on ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}${more}</button>`;
   $('#dock').innerHTML = main4().map((k) => one(k, tabs.find((t) => t[0] === k)[1], view === k || view === 'group' && k === 'people', k === 'people' && fresh ? `<span class="n">${fresh}</span>` : '')).join('') + one('more', 'More', view !== 'group' && !main4().includes(view));

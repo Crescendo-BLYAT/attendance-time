@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import com.attendancetime.update.Updater
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -348,7 +349,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                     val have = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
                     if (r != null && have != null) _update.value = Update.newer(r, have)
                     // Soon again without internet, or when the files are not attached to a new release yet.
-                    val waiting = r == null || have != null && Update.later(r.tag, have) && _update.value == null
+                    val waiting = r == null || have != null && Updater.later(r.tag, have) && _update.value == null
                     askAt = System.currentTimeMillis() + if (waiting) DAY / 24 else DAY
                 }
                 delay(10 * 60_000)

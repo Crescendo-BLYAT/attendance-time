@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import com.attendancetime.update.Updater
 import android.app.Application
 import android.os.Bundle
 import android.util.Log
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as App
+        Updater.tidy(this)
         lifecycleScope.launch {
             if (!app.repo.state.value.loaded) app.repo.load()
             launch(Dispatchers.Default) { app.faces.warmUp() }
@@ -33,4 +35,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() { super.onStart(); (application as App).repo.run { start(); watchUpdates() } }
     override fun onStop() { super.onStop(); (application as App).repo.stop() }
+    override fun onResume() { super.onResume(); Updater.resumed(this) }
+    override fun onPause() { super.onPause(); Updater.paused() }
 }

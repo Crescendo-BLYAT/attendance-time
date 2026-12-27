@@ -6,6 +6,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 The time zone fix needs both the server and the phones updated.
 
+- Phone and tablet: **Get the update** now opens an **Update** page in the app. It lists what changed, downloads the new version with the progress shown on the button, and hands it to Android to install. The Windows app still opens the Releases page.
 - Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
 - Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
 - Phone: changing the phone's clock while away from the server no longer changes the times it sends.

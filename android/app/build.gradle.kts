@@ -33,6 +33,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    // The update page's download and install, shared with the tablet apps.
+    sourceSets["main"].java.srcDir("../shared/java")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }

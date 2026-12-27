@@ -1,16 +1,14 @@
 package com.attendancetime.app
 
+import com.attendancetime.update.Updater
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Where the warning's button goes. */
-const val RELEASES = "https://github.com/Crescendo-BLYAT/attendance-time/releases/latest"
-
 /**
- * Says when a newer release is out. This is the only thing that goes to the internet: one question
- * to GitHub for the latest release, with nothing about this phone or the list in it.
+ * Says when a newer release is out, with one question to GitHub for the latest release. That and
+ * the update page are all that goes to the internet, with nothing about this phone or the list in it.
  */
 object Update {
     class Release(val tag: String, val files: List<String>)
@@ -35,14 +33,6 @@ object Update {
     /** The version to warn about: newer than [have] and with the phone's app already attached, else null. */
     fun newer(r: Release, have: String): String? {
         val phone = r.files.any { it.startsWith("AttendanceTime-") && it.endsWith(".apk") }
-        return if (phone && later(r.tag, have)) r.tag.removePrefix("v") else null
-    }
-
-    /** Whether version [a] is after [b]. Both are x.y.z, with or without a leading v; anything after a dash is ignored. */
-    fun later(a: String, b: String): Boolean {
-        fun parts(s: String) = s.removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() }.takeIf { p -> p.size == 3 && p.all { it != null } }?.map { it!! }
-        val x = parts(a) ?: return false
-        val y = parts(b) ?: return false
-        return (0..2).firstOrNull { x[it] != y[it] }?.let { x[it] > y[it] } ?: false
+        return if (phone && Updater.later(r.tag, have)) r.tag.removePrefix("v") else null
     }
 }

@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import com.attendancetime.update.Updater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,12 +12,12 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class UpdateTest {
     @Test fun versions() {
-        assertTrue(Update.later("v1.11.0", "1.10.0"))
-        assertTrue(Update.later("v2.0.0", "1.10.0"))
-        assertFalse(Update.later("v1.10.0", "1.10.0"))
-        assertFalse(Update.later("v1.9.3", "1.10.0"))
-        assertFalse(Update.later("v1.8.0-1", "1.8.0"))
-        assertFalse(Update.later("nightly", "1.10.0"))
+        assertTrue(Updater.later("v1.11.0", "1.10.0"))
+        assertTrue(Updater.later("v2.0.0", "1.10.0"))
+        assertFalse(Updater.later("v1.10.0", "1.10.0"))
+        assertFalse(Updater.later("v1.9.3", "1.10.0"))
+        assertFalse(Updater.later("v1.8.0-1", "1.8.0"))
+        assertFalse(Updater.later("nightly", "1.10.0"))
     }
 
     @Test fun onlyWhenThePhoneAppIsAttached() {

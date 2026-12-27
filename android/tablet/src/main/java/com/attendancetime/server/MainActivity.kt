@@ -40,6 +40,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.attendancetime.update.Updater
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -79,6 +81,8 @@ class MainActivity : Activity() {
         super.onCreate(state)
         build()
         Status.watcher = ::show
+        Updater.tidy(this)
+        Updater.changed = { tell("update") }
         if (prefs.getBoolean("run", true)) ServerService.start(this)
         // The list of recent apps would show names even when the app is locked.
         if (Build.VERSION.SDK_INT >= 33) {
@@ -88,7 +92,10 @@ class MainActivity : Activity() {
         show()
     }
 
-    override fun onDestroy() { Status.watcher = null; web.destroy(); super.onDestroy() }
+    override fun onResume() { super.onResume(); Updater.resumed(this) }
+    override fun onPause() { super.onPause(); Updater.paused() }
+
+    override fun onDestroy() { Status.watcher = null; Updater.changed = null; web.destroy(); super.onDestroy() }
 
     override fun onStart() {
         super.onStart()
@@ -185,6 +192,19 @@ class MainActivity : Activity() {
             go(0, Intent.createChooser(Intent(Intent.ACTION_SEND).setType(XLSX).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
         }
         @JavascriptInterface fun black(on: Boolean) = runOnUiThread { if (web.visibility == View.VISIBLE) this@MainActivity.black(on) }
+
+        // The update page (views.update in tablet.js).
+        @JavascriptInterface fun update(): String {
+            val u = Updater.state
+            val notes = JSONArray(u.notes.map { n -> JSONObject().put("version", n.version).put("date", n.date)
+                .put("lines", JSONArray(n.lines.map { JSONArray(listOf(it.kind.toString(), it.text)) })) })
+            return JSONObject().put("phase", u.phase.name).put("have", u.have).put("version", u.version).put("size", u.size)
+                .put("percent", u.percent).put("error", u.error ?: "").put("notes", notes).toString()
+        }
+        @JavascriptInterface fun updateOpen() = Updater.open(this@MainActivity)
+        @JavascriptInterface fun updateWatch(on: Boolean) { Updater.watching = on }
+        @JavascriptInterface fun updatePress(): Boolean = Updater.press(this@MainActivity)
+        @JavascriptInterface fun updateAllow() = go(0, Updater.allow(this@MainActivity))
     }
 
     private fun go(code: Int, i: Intent) = runOnUiThread {

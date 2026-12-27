@@ -43,6 +43,8 @@ android {
     // Icons, logo and colours are the phone app's.
     sourceSets["main"].res.srcDirs("src/main/res", "../app/src/main/res")
     sourceSets["main"].jniLibs.srcDirs(programs)
+    // The update page's download and install, the phone app's too.
+    sourceSets["main"].java.srcDir("../shared/java")
     // Unpacked on install, because Android can only start a program that is a real file.
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libattendance.so" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
