@@ -135,7 +135,7 @@ try {
     Remove-Item $setup -ErrorAction SilentlyContinue
     & $makensis "-V2" "-DVERSION=$version" "installer\setup.nsi"
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) { throw "The installer build failed (see above)." }
-    Copy-Item $setup $out -Force
+    Move-Item $setup $out -Force
 
     [IO.File]::WriteAllText("$out\release-notes.md", $notes + "`n")
 }
@@ -145,6 +145,8 @@ finally {
     if ($originalProperties) { [IO.File]::WriteAllBytes($signingProperties, $originalProperties) }
     else { Remove-Item $signingProperties -ErrorAction SilentlyContinue }
     [IO.File]::WriteAllBytes($syso, $originalSyso)
+    # the server program is only packed into the setup file, so it is not left behind
+    Remove-Item "$repo\server\AttendanceServer-$version.exe" -ErrorAction SilentlyContinue
     foreach ($n in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $savedEnv[$n]) }
 }
 

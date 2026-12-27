@@ -56,8 +56,6 @@ The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Ser
 - **Moving from the single file:** if you have been opening `AttendanceServer-x.y.z.exe` from a folder, just run the setup. The installed copy uses the same data, and **Start with Windows** moves to it. Windows may ask about the network once more. Afterwards you can delete the old file.
 - **Uninstalling:** removes the program. It asks whether to delete the attendance data too, and keeps it unless you choose **Yes**. A second backup folder is never touched.
 
-The single file `AttendanceServer-x.y.z.exe` still works without installing. Run like that, a PC with nothing on it asks on first start instead.
-
 ## A tablet as the server
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
