@@ -1,8 +1,10 @@
 package com.attendancetime.app
 
 import android.content.Context
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.provider.Settings
 import android.util.AtomicFile
 import android.util.Base64
 import android.util.LruCache
@@ -27,6 +29,7 @@ import java.io.IOException
 import java.security.KeyStore
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -97,7 +100,8 @@ class SameName(val others: List<Person>) : Exception()
 
 private const val DAY = 24 * 60 * 60_000L
 
-class Repo(private val context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
+class Repo(private val context: Context, private val vault: Vault = Vault(context.filesDir), private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val uptime: () -> Long = SystemClock::elapsedRealtime) {
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state
     private val _update = MutableStateFlow<String?>(null)
@@ -112,6 +116,11 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     private var code = "" // this phone's own, from the PC, for the names of strangers
     private var unknowns = 0 // the highest number the PC has had with that code, named since or not
     private var clock = 0L // server time minus phone time
+    // Server time as last heard, and how long the phone had then been on. Counting on from these
+    // stays right when someone changes the phone's time while it is away from the server.
+    private class Heard(val server: Long, val up: Long)
+    @Volatile private var heard: Heard? = null
+    private val boot get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     @Volatile private var live = false // this phone's camera is counting
     private var loop: Job? = null
     private val sending = Mutex()
@@ -149,12 +158,33 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     @androidx.annotation.VisibleForTesting internal fun fill(s: AppState, pics: Map<String, ByteArray>) { _state.value = s; pics.forEach { (k, v) -> photos.put(k, v) } }
 
-    fun now() = System.currentTimeMillis() + clock
+    fun now() = heard?.let { it.server + (uptime() - it.up) } ?: (System.currentTimeMillis() + clock)
+
+    /** Sets this phone's idea of the time by the server's. True when it has to be saved again. */
+    private fun setTime(server: Long, offset: Int?): Boolean {
+        val diff = server - System.currentTimeMillis()
+        val moved = heard == null || abs(diff - clock) > 2000 || offset != serverOffset
+        heard = Heard(server, uptime()); clock = diff; serverOffset = offset
+        return moved
+    }
+
+    private fun saveTime() {
+        val h = heard ?: return
+        vault.write("time", JSONObject().put("clock", clock).put("server", h.server).put("up", h.up).put("boot", boot).apply { serverOffset?.let { put("offset", it) } }.toString())
+    }
+
+    private fun readTime() {
+        val j = vault.read("time")?.let { JSONObject(it) } ?: return
+        clock = j.getLong("clock"); serverOffset = if (j.has("offset")) j.getInt("offset") else null
+        // The time since the phone was switched on only carries over within that same run.
+        heard = if (boot > 0 && j.getInt("boot") == boot && j.getLong("up") <= uptime()) Heard(j.getLong("server"), j.getLong("up")) else null
+    }
 
     suspend fun load() = withContext(Dispatchers.IO) { loading.withLock { if (!_state.value.loaded) read() } }
 
     private fun read() {
         val link = vault.read("link")?.let { JSONObject(it) }?.run { Link(getString("host"), getInt("port"), getString("print"), getString("token"), getString("phone"), getString("server")) }
+        serverOffset = null; heard = null
         if (link != null) {
             vault.read("plan")?.let { t -> JSONObject(t).plan()?.let { p -> _state.update { it.copy(plan = p) } } }
             vault.read("people")?.let { t ->
@@ -162,6 +192,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                 epoch = j.getString("epoch"); rev = j.getLong("rev"); clock = j.optLong("clock"); unknowns = j.optInt("unknowns"); code = j.optString("code")
                 _state.update { it.copy(people = j.getJSONArray("people").map { person() }, initial = j.optBoolean("initial")) }
             }
+            readTime()
             vault.read("fresh")?.let { t ->
                 synchronized(queue) { JSONArray(t).map { Fresh(getJSONObject("p").person(), getString("s"), getLong("at"), Base64.decode(getString("photo"), Base64.NO_WRAP), optString("r")) }.let { fresh += it } }
                 numberFresh()
@@ -265,11 +296,12 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     }
 
     private fun forget(why: String?) {
-        listOf("link", "plan", "people", "queue", "fresh", "doubts", "starts").forEach { vault.delete(it) }
+        listOf("link", "plan", "time", "people", "queue", "fresh", "doubts", "starts").forEach { vault.delete(it) }
         synchronized(queue) { queue.clear(); fresh.clear(); doubts.clear(); starts.clear(); joined.clear() }
         extra.clear()
         renamed.clear(); photos.evictAll()
         epoch = ""; rev = 0; unknowns = 0; code = ""; live = false
+        serverOffset = null; heard = null; clock = 0
         _state.value = AppState(loaded = true, notice = why)
         tally()
     }
@@ -290,7 +322,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                     sync(if (first) 0 else 20)
                     tries = 0
                     flush()
-                    extra.flush(_state.value.session?.id?.takeIf { !it.startsWith("local-") } ?: "")
+                    extra.flush(_state.value.session?.id?.takeIf { !it.startsWith("local-") } ?: "", "$epoch $rev")
                 } catch (e: ServerError) {
                     if (e.code == 401) continue
                     _state.update { it.copy(online = false, lost = true) }; delay(3000)
@@ -358,7 +390,8 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         val list = r.getJSONArray("people")
         val changed = full || list.length() > 0
         val was = _state.value.initial
-        epoch = r.getString("epoch"); rev = r.getLong("rev"); clock = r.getLong("now") - System.currentTimeMillis()
+        epoch = r.getString("epoch"); rev = r.getLong("rev")
+        if (setTime(r.getLong("now"), if (r.has("zone")) r.getInt("zone") else null)) saveTime()
         unknowns = r.optInt("unknowns")
         val wasCode = code
         code = r.optString("code")

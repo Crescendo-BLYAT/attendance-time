@@ -352,7 +352,8 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		fail(w, 500, err)
 		return
 	}
-	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "initial": s.st.meta("initial") == "1",
+	_, zone := s.st.now().Zone() // phones keep days and times by this, not by their own time zone
+	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "zone": zone, "initial": s.st.meta("initial") == "1",
 		"people": people, "serverName": s.Name(), "phones": len(s.Devices()), "counting": s.counting(session), "reviews": s.st.ReviewCount(), "code": code, "unknowns": last}
 	if session != "" {
 		// The session's own list is always sent whole: it is small and never out of step.

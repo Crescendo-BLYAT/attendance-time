@@ -207,10 +207,10 @@ class Extra(private val vault: Vault, private val scope: CoroutineScope, private
 
     private fun push() { scope.launch { save(); try { sendRoll() } catch (_: IOException) {} } }
 
-    /** Called whenever the PC answers. */
-    suspend fun flush(session: String) {
+    /** Called whenever the PC answers. [stamp] changes with anything on the PC, and Moments are asked for again. */
+    suspend fun flush(session: String, stamp: String) {
         sendRoll()
-        val want = "$session ${day()}"
+        val want = "$session ${day()} $stamp"
         if (_state.value.noticing && (want != asked || now() - askedAt > 600_000)) try {
             val j = call { it.json("/v1/notice?session=$session") }
             asked = want; askedAt = now()

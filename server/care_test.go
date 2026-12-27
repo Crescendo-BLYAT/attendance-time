@@ -295,3 +295,32 @@ func TestAlike(t *testing.T) {
 		t.Fatal("only registered people can be picked", o, err)
 	}
 }
+
+// Whatever order sightings arrive in, the earliest one is kept: from a phone that was
+// away, or from a face someone only settled on the review page afterwards.
+func TestFirstSightingWins(t *testing.T) {
+	s := newStore(t)
+	a := add(t, s, "Reina", 1)
+	x := todaySession(t, s)
+	now := time.Now().UnixMilli()
+	if err := s.AddReview(Review{ID: "review-early", Session: x.ID, At: now - 3000, Device: "Phone-03", Room: "Studio", Faces: [][]float32{face(7)}, Photo: pic()}); err != nil {
+		t.Fatal(err)
+	}
+	s.AddMarks(x.ID, "Phone-02", []Mark{{Person: a.ID, At: now, Room: "Main hall"}})
+	r, err := s.AddMarks(x.ID, "Phone-01", []Mark{{Person: a.ID, At: now - 1000, Room: "Balcony"}})
+	if err != nil || r[0].At != now-1000 || r[0].Device != "Phone-01" {
+		t.Fatal("the answer should name the earlier sighting", r, err)
+	}
+	seen := func(at int64, device, room string) {
+		t.Helper()
+		m, err := s.Marks(x.ID, 0)
+		if err != nil || len(m) != 1 || m[0].At != at || m[0].Device != device || m[0].Room != room {
+			t.Fatal(m, err)
+		}
+	}
+	seen(now-1000, "Phone-01", "Balcony")
+	if err := s.SettleReview("review-early", a.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	seen(now-3000, "Phone-03", "Studio")
+}

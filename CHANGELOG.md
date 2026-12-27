@@ -4,6 +4,13 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+Update the server and the phones together.
+
+- Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
+- Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
+- Phone: changing the phone's clock while away from the server no longer changes the times it sends.
+- The first sighting is kept in more cases: also when it is a face settled later on the **Review** page.
+
 ## 1.13.2 - 2026-12-26
 
 - Fixed: **Add from a photo** left every new person's gender at **Not set** (PC and tablet). The box for naming a face now fills in a guess from the photo, which you can change. People you already added keep what they have.

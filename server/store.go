@@ -727,8 +727,12 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 					if !present { // someone took this person off by hand; the camera does not undo that
 						r.Status = "removed"
 					} else if m.At < r.At { // a phone that was offline saw them earlier
-						if _, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,room=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, room, rev, session, m.Person); err != nil {
+						res, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,room=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, room, rev, session, m.Person)
+						if err != nil {
 							return err
+						}
+						if n, _ := res.RowsAffected(); n == 1 {
+							r.At, r.Device, had = m.At, device, room
 						}
 					}
 					if present && had == "" && room != "" { // marked by hand, then seen by a camera

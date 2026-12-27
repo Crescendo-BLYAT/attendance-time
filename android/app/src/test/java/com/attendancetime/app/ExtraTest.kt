@@ -40,9 +40,10 @@ class ExtraTest {
         return JSONObject(c.inputStream.use { it.readBytes() }.decodeToString())
     }
 
-    private fun repo(name: String): Repo {
+    private fun repo(name: String, uptime: (() -> Long)? = null): Repo {
         val ctx: Context = RuntimeEnvironment.getApplication()
-        return Repo(ctx, Vault(File(ctx.filesDir, name).apply { mkdirs() }) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }).also { phones += it }
+        val vault = Vault(File(ctx.filesDir, name).apply { mkdirs() }) { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+        return (if (uptime == null) Repo(ctx, vault) else Repo(ctx, vault, uptime = uptime)).also { phones += it }
     }
 
     private suspend fun phone(name: String) = repo(name).apply { load(); pair(PairCode(listOf("127.0.0.1"), 18797, null, Api.cleanCode(pc("/a/pair", JSONObject()).getString("code"))), name); start() }
@@ -144,6 +145,33 @@ class ExtraTest {
         SendJob.send(app, a)
         assertNull(a.state.value.link)
         assertEquals(0, bar.size())
+    }
+
+    /** Moments follow the PC while the app stays open, and days and times are the PC's, not the phone's. */
+    @Test fun followsTheServer() = runBlocking {
+        assumeTrue(System.getenv("ATT_SERVER") != null)
+        launch()
+        var on = 0L // how long this phone says it has been on, on top of the real time
+        val a = repo("m") { System.nanoTime() / 1_000_000 + on }.apply { load(); pair(PairCode(listOf("127.0.0.1"), 18797, null, Api.cleanCode(pc("/a/pair", JSONObject()).getString("code"))), "m"); start() }
+        val b = phone("o")
+        until("both online") { a.state.value.online && b.state.value.online }
+        val born = dayAndMinute(a.now()).first.minusYears(20).toString()
+        val p = b.register(Repo.newId(), "Reina Tanaka", "", "female", listOf(face(1)), ByteArray(0), false)
+        until("a has her") { a.state.value.people.size == 1 }
+        assertTrue(a.extra.state.value.moments.birthdays.isEmpty())
+        b.edit(p.id, p.name, born, p.gender, true)
+        until("a hears of the birthday without a restart") { a.extra.state.value.moments.birthdays.any { it.person == p.id } }
+
+        val zone = java.util.TimeZone.getDefault()
+        val here = dayAndMinute(a.now())
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Pacific/Kiritimati"))
+        try { assertEquals(here, dayAndMinute(a.now())) } finally { java.util.TimeZone.setDefault(zone) }
+
+        // Out of reach, time goes on from what the PC last said, however the phone's own clock reads.
+        halt(); until("offline") { !a.state.value.online }
+        a.stop()
+        val before = a.now(); on += 3_600_000
+        assertTrue(a.now() - before in 3_600_000..3_605_000)
     }
 
     @Test fun cheers() {

@@ -249,6 +249,11 @@ func (s *Store) SettleReview(id, person, name string) error {
 		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,manual=1,rev=excluded.rev WHERE presence.present=0`, person, x.At, "this "+machine, id, rev, x.Session); err != nil {
 			return err
 		}
+		// Counted already, but this face was seen before that: the first sighting is the one kept.
+		if _, err := tx.Exec(`UPDATE presence SET seen_at=r.seen_at,device=r.device,room=r.room,rev=?1 FROM (SELECT seen_at,device,room FROM reviews WHERE id=?2) r
+			WHERE session_id=?3 AND person_id=?4 AND present=1 AND manual=0 AND r.seen_at<presence.seen_at`, rev, id, x.Session, person); err != nil {
+			return err
+		}
 		return closeReview(tx, id)
 	})
 }

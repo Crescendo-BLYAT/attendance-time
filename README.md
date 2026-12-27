@@ -114,6 +114,7 @@ A phone that cannot reach the server goes on with the rooms and time it last got
 - When an Unknown is someone already registered, join them by hand: open the Unknown on the phone and tap **Already registered?**, or choose **Merge** under **People** on the PC. Pick the person from the photos, the most alike come first. Or type part of their name or their ID in the **Name** field: matching people are listed under it with their photos, and you pick one there. Their attendance is joined and the app learns that look, so it knows them better next time. If you are not sure, leave it: they stay Unknown until you decide. Joining needs the PC and cannot be undone.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
 - A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
+- When several phones saw the same person, the first sighting is the one kept, with its time, phone and room, whatever order the phones send in. Days and times follow the server's time zone, not the phone's, and a phone keeps the server's time while away, even if someone changes its clock. The exception: a phone that is restarted and has its clock changed while still away from the server.
 - A face the phone cannot settle on, or that was gone too quickly, is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
 - Nothing is removed by itself: Unknown people and faces to review stay until you remove them.
 - Gender is a guess from the photo to save typing. Check it.
@@ -167,6 +168,7 @@ While counting, the phone says when it is someone's birthday, when someone is ba
 - "Usually" means most of the last eight times on the weekdays that person comes, at the same time of day. It takes about two weeks of counting to learn, longer for a weekly group.
 - "Missing lately" means at least three of their usual days in a row.
 - Birthdays come from the details saved for each person.
+- The phone's list updates by itself while the app is open.
 - It is all worked out on the PC from the attendance already there. Turn it off with **Notice moments** on the PC, for the phones too.
 
 ## Everyone has an ID
