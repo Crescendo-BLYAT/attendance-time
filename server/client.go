@@ -385,8 +385,10 @@ func (c *Client) ownPage(w http.ResponseWriter, r *http.Request) {
 		name, typ = "app.css", "text/css; charset=utf-8"
 	case "/pages.css":
 		name, typ = "pages.css", "text/css; charset=utf-8"
-	case "/logo.jpg":
-		name, typ = "logo.jpg", "image/jpeg"
+	case "/clock.png":
+		name, typ = "clock.png", "image/png"
+	case "/clock-light.png":
+		name, typ = "clock-light.png", "image/png"
 	case "/wall.jpg":
 		name, typ = "wall.jpg", "image/jpeg"
 	case "/inter.woff2":

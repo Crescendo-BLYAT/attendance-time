@@ -27,7 +27,8 @@ main{overscroll-behavior:contain}
   main>div{padding-top:4px}
   #bar{display:flex;position:fixed;z-index:4;top:0;left:0;right:0;height:60px;align-items:center;justify-content:center;gap:10px;background:var(--bg);border-bottom:1px solid var(--line);font-size:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .15s}
   #bar.on{opacity:1}
-  #bar i{width:36px;height:36px;border-radius:18px;background:#05080b url(logo.jpg) center/30px no-repeat}
+  #bar i{width:34px;height:34px;background:url(clock-light.png) center/contain no-repeat}
+  @media(prefers-color-scheme:dark){#bar i{background-image:url(clock.png)}}
   #dock{position:fixed;z-index:4;left:0;right:0;bottom:0;width:auto;height:88px;padding:8px 20px 10px;display:flex;flex-direction:row;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);overflow:visible}
   #dock button,#dock button[aria-current=page]{position:relative;width:112px;height:70px;padding:0;gap:4px;flex-direction:column;justify-content:center;background:none;border:0;box-shadow:none;font-size:13px;line-height:18px;font-weight:600;color:var(--sub)}
   #dock button svg{width:44px;height:36px;padding:6px;border-radius:13px;background:none;color:inherit}

@@ -118,7 +118,7 @@ Applies to all text a person typed, wherever it is shown. Text the app wrote its
   | title bar and title fade in | from 0.45 to 0.80 |
 
   The fade stays on the bottom edge while the sign moves slower behind it (parallax).
-- **The small icon** in the title is 34 dp. In light it sits on a 36 dp circle of `#05080B` (the icon 30 inside), because white neon does not show on a light bar; in dark it stands alone.
+- **The small icon** in the title is 34 dp: the neon picture on a transparent background, with no circle or tile behind it. In light, the neon itself has a thin dark edge (`#0B2A3C`, about half a dp around the tubes, under the picture) so it reads on the light bar. In dark it has none.
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.
 
@@ -184,7 +184,7 @@ Tube colours: cyan `#25C9FF`, amber `#FF9A3C`, green `#35E67F`, white `#EAF6FF`.
 | Desktop sidebar | The whole sign: name, drawing and TIME |
 | Program file, window, taskbar, tray | A flat sticker of the middle drawing with the red cup, dark outline so it reads on light bars |
 | Phone notification | The same drawing in one colour |
-| Collapsed title | The neon clock on a transparent background; on a dark circle in light |
+| Collapsed title | The neon clock on a transparent background, nothing behind it; a thin dark edge on the neon in light |
 
 Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam orange `#FF9A1F`.
 

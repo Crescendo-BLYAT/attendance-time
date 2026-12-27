@@ -262,11 +262,9 @@ fun Small(glyph: Glyph, label: String, ink: Color = C.blue, modifier: Modifier =
 
 private fun line(d: String) = PathParser().parsePathString(d).toPath()
 
-/** The clock and cup from the logo, small enough for the title. On the light bar it sits on a dark circle, where the white cup shows. */
+/** The clock and cup from the logo, small enough for the title. In light its neon has a thin dark edge, so it reads on the light bar. */
 @Composable
-fun Cup() = Box(Modifier.size(36.dp).then(if (C.dark) Modifier else Modifier.background(Color(0xFF05080B), CircleShape)), Alignment.Center) {
-    Image(painterResource(R.drawable.clock), null, Modifier.size(if (C.dark) 34.dp else 30.dp))
-}
+fun Cup() = Image(painterResource(if (C.dark) R.drawable.clock else R.drawable.clock_light), null, Modifier.size(34.dp))
 
 /** Title bar used on every page but the first. */
 @Composable
