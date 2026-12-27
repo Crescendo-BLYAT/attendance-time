@@ -10,8 +10,7 @@ The time zone fix needs both the server and the phones updated.
 - Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
 - Phone: changing the phone's clock while away from the server no longer changes the times it sends.
 - The first sighting is kept in more cases: also when it is a face settled later on the **Review** page.
-- New sign: **Attendance Time** and the clock side by side. On the phone it takes less than half the height it did, and on the PC and tablet it has rounded corners.
-- Phone: new app icon (the clock and cup), and the same clock in the small title bar.
+- Phone: new app icon (the clock and cup), and the same clock in the small title bar (also on a tablet held upright).
 
 ## 1.13.2 - 2026-12-26
 

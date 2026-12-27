@@ -28,7 +28,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .app{display:flex;height:100vh}
 nav{flex:none;width:252px;padding:0 14px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
 /* The neon wall fills the corner and fades into the page, as on the phone. */
-nav .logo{flex:none;width:100%;height:auto;aspect-ratio:2986/1280;margin:12px 0 10px;border-radius:20px;background:#000;object-fit:contain;display:block}
+nav .logo{flex:none;width:252px;height:246px;margin:0 -14px -4px;object-fit:cover;object-position:50% 40%;display:block;-webkit-mask-image:linear-gradient(#000 72%,rgba(0,0,0,.5) 89%,transparent);mask-image:linear-gradient(#000 72%,rgba(0,0,0,.5) 89%,transparent)}
 nav button{flex:none;height:50px;padding:0 12px 0 8px;border:1px solid transparent;border-radius:18px;background:transparent;display:flex;align-items:center;gap:12px;text-align:left;font-weight:500}
 nav button svg{width:34px;height:34px;padding:7px;border-radius:11px;flex:none;background:var(--tint);color:var(--ontint);fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button:hover{background:var(--chip)}
@@ -162,8 +162,8 @@ dialog .opt b{font-weight:600}
 .code{text-align:center;font-size:32px;line-height:40px;font-weight:700;letter-spacing:2px;font-variant-numeric:tabular-nums}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#26262e;color:#fff;border:1px solid #474853;border-radius:24px;padding:12px 22px;max-width:80vw;opacity:0;pointer-events:none;transition:opacity .15s}
 #toast.on{opacity:1}
-@media(max-width:1000px){nav{width:214px}.search{width:150px}main{padding-right:18px}}
-@media(max-height:680px){nav .logo{margin-bottom:0}nav button{height:44px}}
+@media(max-width:1000px){nav{width:214px}nav .logo{width:214px;height:210px}.search{width:150px}main{padding-right:18px}}
+@media(max-height:680px){nav .logo{height:200px;margin-bottom:0}nav button{height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .mid{text-align:center}
 .btn.wide{width:100%;margin-bottom:16px}

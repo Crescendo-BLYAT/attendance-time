@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" alt="Attendance Time logo" width="640">
+  <img src="docs/logo.png" alt="Attendance Time logo" width="512" height="512">
 </p>
 
 # Attendance Time

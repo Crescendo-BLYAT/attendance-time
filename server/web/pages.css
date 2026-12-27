@@ -1,5 +1,6 @@
 /* The layout of the server window on a wide screen, shared by the PC and the tablet. */
 nav{width:236px}
+nav .logo{width:236px;height:236px}
 nav button{height:52px;color:var(--text)}
 nav button svg{width:36px;height:36px;padding:8px;border-radius:12px}
 main{padding:24px 24px 28px 12px}
@@ -79,8 +80,8 @@ dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--qui
 html[data-machine=pc]{--space:min(60px,3.2vw)}
 html[data-machine=pc] .app{gap:12px;padding:var(--space)}
 html[data-machine=pc] nav{padding:0;width:236px}
-/* The whole sign always shows, as wide as the menu, and is never cropped. */
-html[data-machine=pc] nav .logo{margin:0 0 10px}
+/* The whole sign always shows: it shrinks to leave room for the menu, and is never cropped. */
+html[data-machine=pc] nav .logo{height:clamp(104px,calc(100vh - 592px - 2 * var(--space)),236px);object-fit:contain;margin:0 0 10px;border-radius:24px;-webkit-mask-image:none;mask-image:none;background:#000}
 /* The page scrolls, so it cuts at its edges: 4px inside them leaves room for the ring around a focused button. */
 html[data-machine=pc] main{margin:-4px -4px -4px 0;padding:4px 4px 4px 12px}
 html[data-machine=pc] nav button:focus-visible{outline-offset:-2px}
@@ -88,7 +89,8 @@ html[data-machine=pc] .head{padding-top:2px}
 html[data-machine=pc] .plist{max-height:calc(100vh - 222px - 2 * var(--space))}
 html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 @media(max-width:1250px){
-  html[data-machine=pc] nav{width:200px}
+  html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:200px}
+  html[data-machine=pc] nav .logo{max-height:200px}
   html[data-machine=pc] .split.today{grid-template-columns:minmax(0,1fr) 250px}
   html[data-machine=pc] .split.people{grid-template-columns:290px minmax(0,1fr)}
   html[data-machine=pc] .split.phones{grid-template-columns:minmax(0,1fr) 320px}
@@ -104,7 +106,7 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 @media(max-height:760px){
   html[data-machine=pc]{--space:min(24px,3.2vw)}
   html[data-machine=pc] nav{gap:2px}
-  html[data-machine=pc] nav .logo{margin-bottom:6px}
+  html[data-machine=pc] nav .logo{height:clamp(80px,calc(100vh - 462px - 2 * var(--space)),190px);margin-bottom:6px}
   html[data-machine=pc] nav button{height:40px}
   html[data-machine=pc] nav button svg{width:30px;height:30px;padding:6px}
   html[data-machine=pc] nav .foot{padding-top:6px}
@@ -113,7 +115,7 @@ html[data-machine=pc] .sheet{max-height:calc(100vh - 146px - 2 * var(--space))}
 /* Connecting to another server. */
 .connect{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .connect .box{width:min(520px,100%);display:flex;flex-direction:column;gap:16px}
-.connect .top{display:flex;align-items:center;gap:16px}.connect .top img{width:168px;height:auto;border-radius:16px}
+.connect .top{display:flex;align-items:center;gap:16px}.connect .top img{width:84px;height:84px;border-radius:22px}
 .connect form{display:flex;flex-direction:column;gap:14px}
 .connect #found .row{width:100%;border:0;background:transparent;text-align:left;justify-content:space-between}
 .link{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;cursor:pointer;font:inherit}
@@ -144,7 +146,8 @@ label.row{flex-wrap:nowrap}
   html[data-machine=pc]{--space:12px}
   html[data-machine=pc] .split.today,html[data-machine=pc] .split.people,html[data-machine=pc] .split.phones,html[data-machine=pc] .two{grid-template-columns:minmax(0,1fr)}
   html[data-machine=pc] .plist{max-height:340px}
-  html[data-machine=pc] nav{width:172px}
+  html[data-machine=pc] nav,html[data-machine=pc] nav .logo{width:172px}
+  html[data-machine=pc] nav .logo{max-height:150px}
   html[data-machine=pc] main{margin-left:-4px;padding-left:4px}
 }
 @media(max-width:620px){
