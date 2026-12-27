@@ -4,7 +4,7 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
-Update the server and the phones together.
+The time zone fix needs both the server and the phones updated.
 
 - Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
 - Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
