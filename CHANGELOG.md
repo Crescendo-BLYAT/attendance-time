@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Phone and tablet: on the **Update** page, the list of changes now fades out above the button instead of being cut off.
+
 ## 1.14.1 - 2026-12-28
 
 Update the server and the phones together.

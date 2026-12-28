@@ -34,6 +34,9 @@ import androidx.compose.foundation.text.BasicText
 import com.attendancetime.update.Updater
 import java.time.LocalDate
 
+/** How far above the button the changelog fades. */
+private val Fade = 48.dp
+
 /** The newer version: what changed, and one button that downloads it and then installs it. */
 @Composable
 fun UpdatePage(nav: Nav) {
@@ -50,47 +53,51 @@ fun UpdatePage(nav: Nav) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp, bottom = bottom)) {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp)) {
-                if (s.version.isNotEmpty()) {
-                    item {
-                        Card {
-                            Row(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                                Image(painterResource(R.drawable.logo), null, Modifier.size(58.dp).clip(RoundedCornerShape(17.dp)))
-                                Column(Modifier.weight(1f)) {
-                                    T("Version ${s.version}", size = 19.sp, weight = FontWeight.Bold)
-                                    T("You have ${s.have} \u00B7 ${s.size / 1_000_000} MB", size = 14.sp, color = C.sub)
+            Box(Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = Fade)) {
+                    if (s.version.isNotEmpty()) {
+                        item {
+                            Card {
+                                Row(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                                    Image(painterResource(R.drawable.logo), null, Modifier.size(58.dp).clip(RoundedCornerShape(17.dp)))
+                                    Column(Modifier.weight(1f)) {
+                                        T("Version ${s.version}", size = 19.sp, weight = FontWeight.Bold)
+                                        T("You have ${s.have} \u00B7 ${s.size / 1_000_000} MB", size = 14.sp, color = C.sub)
+                                    }
                                 }
                             }
                         }
+                        item { T("Update the server and every phone together.", Modifier.fillMaxWidth().padding(top = 10.dp), 13.sp, C.sub, align = TextAlign.Center) }
                     }
-                    item { T("Update the server and every phone together.", Modifier.fillMaxWidth().padding(top = 10.dp), 13.sp, C.sub, align = TextAlign.Center) }
-                }
-                items(s.notes) { n ->
-                    Column(Modifier.padding(top = 10.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            T(n.version, Modifier.semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
-                            T("New", Modifier.clip(CircleShape).background(C.tint).padding(horizontal = 10.dp, vertical = 2.dp), 12.sp, C.blue, FontWeight.SemiBold)
-                            T(runCatching { LocalDate.parse(n.date).long() }.getOrDefault(n.date), Modifier.weight(1f), 13.sp, C.sub, align = TextAlign.End)
-                        }
-                        Card {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
-                                n.lines.forEach { l ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        if (l.kind == '-') T("\u2022", size = 14.sp)
-                                        BasicText(marked(l.text), style = TextStyle(color = C.text, fontFamily = Inter, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (l.kind == '#') FontWeight.Bold else FontWeight.Normal))
+                    items(s.notes) { n ->
+                        Column(Modifier.padding(top = 10.dp)) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                                T(n.version, Modifier.semantics { heading() }, 17.sp, weight = FontWeight.SemiBold)
+                                T("New", Modifier.clip(CircleShape).background(C.tint).padding(horizontal = 10.dp, vertical = 2.dp), 12.sp, C.blue, FontWeight.SemiBold)
+                                T(runCatching { LocalDate.parse(n.date).long() }.getOrDefault(n.date), Modifier.weight(1f), 13.sp, C.sub, align = TextAlign.End)
+                            }
+                            Card {
+                                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+                                    n.lines.forEach { l ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            if (l.kind == '-') T("\u2022", size = 14.sp)
+                                            BasicText(marked(l.text), style = TextStyle(color = C.text, fontFamily = Inter, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (l.kind == '#') FontWeight.Bold else FontWeight.Normal))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    if (s.version.isEmpty()) item {
+                        T(when (s.phase) {
+                            Updater.Phase.UNREACHABLE -> "GitHub cannot be reached. Check the internet connection."
+                            Updater.Phase.CURRENT -> "You have the latest version."
+                            else -> "Looking for the update"
+                        }, Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center)
+                    }
                 }
-                if (s.version.isEmpty()) item {
-                    T(when (s.phase) {
-                        Updater.Phase.UNREACHABLE -> "GitHub cannot be reached. Check the internet connection."
-                        Updater.Phase.CURRENT -> "You have the latest version."
-                        else -> "Looking for the update"
-                    }, Modifier.fillMaxWidth().padding(40.dp), 15.sp, C.sub, align = TextAlign.Center)
-                }
+                // What runs on under the button fades into the page instead of being cut off.
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Fade).background(Brush.verticalGradient(listOf(C.bg.copy(alpha = 0f), C.bg))))
             }
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
                 s.error?.let { T(it, Modifier.fillMaxWidth(), 13.sp, C.bad, align = TextAlign.Center) }

@@ -228,7 +228,7 @@ Shown on the first page when a newer release is out. It is the same pastel red i
 On Android, "Get the update" opens a page in the app (slides in like any other).
 
 - From the top: a card with the app's sign as a rounded 58 to 64 tile, "Version X", and "You have Y · N MB"; one centred caption; then each missed version, newest first, with its number, a tinted "New" chip and the date over a card of points.
-- One main button stays at the bottom, clear of the navigation bar or dock: **Download**, then **Install**.
+- One main button stays at the bottom, clear of the navigation bar or dock: **Download**, then **Install**. What scrolls under it fades into the page colour over the 48 above the button, never a hard cut; scrolled to the end, the last card is clear of the fade.
 - While downloading, the button is the progress bar: a tinted pill filled with the main gradient from the left, "Downloading… 46%" in accent over the tint and white over the fill.
 - When the download ends, Android's own install box opens. A failure is one short line over the button.
 - On tablets the page is at most 720 wide, with a "‹ Back" pill beside its title.

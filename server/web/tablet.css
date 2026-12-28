@@ -60,6 +60,9 @@ main{overscroll-behavior:contain}
 .notes .sh{font-weight:700;margin-top:14px}
 .upfoot{position:sticky;bottom:0;padding:8px 0 12px;background:var(--bg);text-align:center}
 .upfoot p{margin:0 0 8px}
+/* What runs on under the button fades into the page instead of being cut off. */
+.upfoot::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:48px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.update-page>section:last-of-type{margin-bottom:34px}
 .btn.up,.upbar{width:100%;height:56px;border-radius:28px;font-size:18px;font-weight:700}
 .upbar{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--tint);color:var(--blue)}
 .upbar i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;background:linear-gradient(90deg,#14bdf0,#2866ff);color:#fff}
