@@ -89,9 +89,12 @@ type Server struct {
 
 	liveMu sync.Mutex
 	live   map[string]liveInfo // device id -> what it is counting right now
+	open   map[int]liveInfo    // the lines held open for pushing changes
+	lines  int
 }
 
 type liveInfo struct {
+	Device  string // only in open
 	Session string
 	At      time.Time
 }
@@ -141,15 +144,13 @@ func body(w http.ResponseWriter, r *http.Request, v any) bool {
 
 func (s *Server) touch(id, session string) {
 	s.liveMu.Lock()
-	s.live[id] = liveInfo{session, time.Now()}
+	s.live[id] = liveInfo{Session: session, At: time.Now()}
 	s.liveMu.Unlock()
 }
 
 func (s *Server) counting(session string) (n int) {
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
-	for _, l := range s.live {
-		if session != "" && l.Session == session && time.Since(l.At) < 40*time.Second {
+	for _, in := range s.connected() {
+		if session != "" && in == session {
 			n++
 		}
 	}
@@ -158,19 +159,16 @@ func (s *Server) counting(session string) (n int) {
 
 func (s *Server) Devices() []Device {
 	out := []Device{}
+	on := s.connected()
 	rows, err := s.st.db.Query(`SELECT id,name,paired_at,last_seen FROM devices ORDER BY name COLLATE NOCASE`)
 	if err != nil {
 		return out
 	}
 	defer rows.Close()
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
 	for rows.Next() {
 		var d Device
 		rows.Scan(&d.ID, &d.Name, &d.PairedAt, &d.LastSeen)
-		if l, ok := s.live[d.ID]; ok && time.Since(l.At) < 40*time.Second {
-			d.Online, d.Counting = true, l.Session
-		}
+		d.Counting, d.Online = on[d.ID]
 		out = append(out, d)
 	}
 	rows.Close() // there is one connection to the database: it has to be free to make a code
@@ -206,6 +204,7 @@ func (s *Server) PhoneHandler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("POST /v1/pair", s.hPair)
 	m.HandleFunc("GET /v1/sync", s.auth(s.hSync))
+	m.HandleFunc("GET /v1/events", s.auth(s.hEvents))
 	m.HandleFunc("POST /v1/people", s.auth(s.hAddPerson))
 	m.HandleFunc("POST /v1/unknown", s.auth(s.hUnknown))
 	m.HandleFunc("POST /v1/person", s.auth(func(w http.ResponseWriter, r *http.Request, d Device) {
@@ -309,11 +308,7 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 	if wait < 0 || wait > 20 {
 		wait = 20
 	}
-	epoch := s.st.meta("epoch")
-	full := q.Get("epoch") != epoch
-	if full {
-		since = 0
-	}
+	full := q.Get("epoch") != s.st.meta("epoch")
 	if q.Get("counting") == "1" {
 		s.touch(d.ID, session)
 	} else {
@@ -341,16 +336,28 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	s.st.mu.Lock()
-	defer s.st.mu.Unlock()
-	people, err := s.st.People(since, !full)
+	res, err := s.snapshot(d, q.Get("epoch"), since, session, q.Get("sessions") != "")
+	s.st.mu.Unlock()
 	if err != nil {
 		fail(w, 500, err)
 		return
 	}
+	reply(w, 200, res)
+}
+
+// snapshot is everything a phone needs to hear after revision since. Caller holds st.mu.
+func (s *Server) snapshot(d Device, epoch string, since int64, session string, sessions bool) (map[string]any, error) {
+	full := epoch != s.st.meta("epoch")
+	if full {
+		since = 0
+	}
+	people, err := s.st.People(since, !full)
+	if err != nil {
+		return nil, err
+	}
 	code, last, err := codeFor(s.st.db, d.ID)
 	if err != nil {
-		fail(w, 500, err)
-		return
+		return nil, err
 	}
 	_, zone := s.st.now().Zone() // phones keep days and times by this, not by their own time zone
 	res := map[string]any{"epoch": s.st.meta("epoch"), "rev": s.st.rev, "full": full, "now": time.Now().UnixMilli(), "zone": zone, "initial": s.st.meta("initial") == "1",
@@ -358,8 +365,7 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 	if session != "" {
 		// The session's own list is always sent whole: it is small and never out of step.
 		if res["marks"], err = s.st.Marks(session, 0); err != nil {
-			fail(w, 500, err)
-			return
+			return nil, err
 		}
 		if l, _ := scanSessions(s.st.db, `WHERE s.id=?`, session); len(l) == 1 {
 			res["session"] = l[0]
@@ -367,19 +373,17 @@ func (s *Server) hSync(w http.ResponseWriter, r *http.Request, d Device) {
 	}
 	rooms, _, err := s.st.Rooms()
 	if err != nil {
-		fail(w, 500, err)
-		return
+		return nil, err
 	}
 	res["rooms"], res["when"] = rooms, s.st.When() // what a phone may choose, and when it counts
 	res["roll"], res["noticing"] = s.st.ActiveRoll(), s.st.meta("notice") != "0"
 	if res["here"], err = here(s.st.db, s.st.now().Format("2006-01-02")); err != nil { // a phone needs this to call the roll out of reach
-		fail(w, 500, err)
-		return
+		return nil, err
 	}
-	if q.Get("sessions") != "" {
+	if sessions {
 		res["sessions"], _ = s.st.Sessions(20)
 	}
-	reply(w, 200, res)
+	return res, nil
 }
 
 func (s *Server) hAddPerson(w http.ResponseWriter, r *http.Request, d Device) {

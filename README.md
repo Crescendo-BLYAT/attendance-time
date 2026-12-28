@@ -23,7 +23,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 
 ## Set up
 
-1. **PC:** run `AttendanceTime-Setup-1.14.0.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
+1. **PC:** run `AttendanceTime-Setup-1.14.1.exe`, choose **Server**, then open **Attendance Server** from the Start menu. When Windows asks about the network, allow **private networks**. See [Installing on Windows](#installing-on-windows).
 2. **Phone:** install the APK and open Attendance Time.
 3. **Pair:** on the PC choose **Devices**, then **Pair a phone**. Scan the code with the phone, or type it in. Both must be on the same Wi-Fi.
 4. **Rooms:** on the PC choose **Rooms** to add your rooms and set the time. See [Rooms, date and time](#rooms-date-and-time).
@@ -60,7 +60,7 @@ The setup file puts Attendance Server in `%LOCALAPPDATA%\Programs\Attendance Ser
 
 A tablet can take the place of the PC. It keeps the list, pairs with the phones and has the same pages as the PC window, with larger things to tap. Held upright it has its menu along the bottom.
 
-1. **Install** `AttendanceTabletServer-1.14.0.apk` on the tablet and open **Attendance Server**.
+1. **Install** `AttendanceTabletServer-1.14.1.apk` on the tablet and open **Attendance Server**.
 2. Allow notifications, and choose **Allow** where the app asks to run without battery limits. Without that, Android may stop the server while the screen is off.
 3. **Pair** each phone under **Devices**, **Pair a phone**. Phone and tablet must be on the same Wi-Fi. The phone app calls every server "the PC".
 
@@ -75,16 +75,22 @@ Good to know:
 
 Use one server at a time. A PC and a tablet do not share their lists with each other.
 
+## How changes reach everyone
+
+The server pushes changes. A phone, helper or server screen opens one line to the server and listens; it does not keep asking. The server writes on that line when something changes, and a tiny empty line once a minute so a dead connection is noticed. After being away, a phone reconnects and receives only what it missed. Counts and edits are sent to the server as they happen, or as soon as it can be reached.
+
+The phone listens only while the app is on screen. A closed app catches up when you open it. Update the server and the phones together.
+
 ## Several people at once
 
 One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. A PC uses the same setup file as the server, where you choose **Client**. A tablet has its own app for this, **Attendance Client**.
 
 1. **On the server:** open **Devices**, and under **Add a helper** choose **Show the code**.
 2. **On the other PC:** run the setup file and choose **Client**.
-   **On another tablet:** install `AttendanceTabletClient-1.14.0.apk` and open **Attendance Client**. It only connects; it cannot be a server.
+   **On another tablet:** install `AttendanceTabletClient-1.14.1.apk` and open **Attendance Client**. It only connects; it cannot be a server.
 3. Type your name and the code. If the server is not found, type its address too.
 
-A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen within a few seconds. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
+A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen at once. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
 
 **One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
 
@@ -285,7 +291,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$v" -o "Attenda
 & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "-DVERSION=$v" installer\setup.nsi
 ```
 
-It writes `AttendanceTime-Setup-1.14.0.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
+It writes `AttendanceTime-Setup-1.14.1.exe` into `server/`. On Linux, install the `nsis` package and run `makensis -DVERSION=1.7.0 installer/setup.nsi`.
 
 Tests:
 

@@ -4,6 +4,21 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.14.1 - 2026-12-28
+
+Update the server and the phones together.
+
+- The server now pushes changes to phones, helpers and its own screen, which no longer keep asking for them (every 20 seconds on phones, every 1.5 seconds on PC and tablet screens). This should be easier on the phone's battery. Update the server and the phones together.
+
+### Also in this release, from v1.14.0
+
+- Phone and tablet: **Get the update** now opens an **Update** page in the app. It lists what changed, downloads the new version with the progress shown on the button, and hands it to Android to install. The Windows app still opens the Releases page.
+- Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
+- Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
+- Phone: changing the phone's clock while away from the server no longer changes the times it sends.
+- The first sighting is kept in more cases: also when it is a face settled later on the **Review** page.
+- Phone: new app icon (the clock and cup), and the same clock in the small title bar (also on a tablet held upright).
+
 ## 1.14.0 - 2026-12-28
 
 The time zone fix needs both the server and the phones updated.

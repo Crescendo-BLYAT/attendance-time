@@ -1,6 +1,6 @@
 'use strict';
 // Two pages of their own, Roll call and Moments. They plug into the lists in app.js.
-let X = null, xBusy = false;
+let X = null, xBusy = false, xMissed = false;
 const mine = () => view === 'roll' || view === 'moments';
 const person = (id) => S.people.find((p) => p.id === id);
 const spent = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? n(s, 'second') : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + s % 60 + ' s' : ''); };
@@ -15,9 +15,12 @@ const rollName = (x, live) => `<button ${live ? `data-roll="${x.person}" data-fo
 const rollList = (title, l, live) => l.length ? `<section><h2>${title}</h2><div class="card names">${l.map((x) => rollName(x, live)).join('')}</div></section>` : '';
 
 async function loadX(force) {
-  if (xBusy || !S) return; xBusy = true;
+  if (xBusy) { xMissed = true; return; }
+  if (!S) return;
+  xBusy = true;
   try { X = await api('/a/extra'); } catch (e) { X = X || null; } finally { xBusy = false; }
   if (mine()) draw(force);
+  if (xMissed) { xMissed = false; loadX(false); }
 }
 const roll = (data, ok) => run(async () => { await api('/a/roll', data); await loadX(true); }, ok);
 acts.rollstart = () => roll({}, 'Roll call started. It shows on the phones now.');
@@ -31,4 +34,3 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.go && mine()) loadX(true);
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'noticeon') { const on = e.target.checked; run(async () => { await api('/a/notice', { on }); await loadX(true); }, on ? 'Moments are on' : 'Moments are off'); } });
-setInterval(() => { if (!document.hidden && mine()) loadX(false); }, 1500);
