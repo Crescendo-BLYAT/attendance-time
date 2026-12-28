@@ -39,9 +39,9 @@ func TestUpdateCheck(t *testing.T) {
 		}
 	}
 	ask(0, "", 1) // published, nothing attached yet
+	ask(time.Second, "", 1)
 	body = `{"tag_name":"v1.11.0","assets":[{"name":"AttendanceTime-Setup-1.11.0.exe"}]}`
-	ask(time.Minute, "", 1)
-	ask(time.Hour, "1.11.0", 2)
+	ask(time.Minute, "1.11.0", 2) // the early answer did not count
 	ask(24*time.Hour, "1.11.0", 2) // once a day
 	status = 500
 	ask(26*time.Hour, "1.11.0", 3) // a failure keeps what was known

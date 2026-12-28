@@ -233,6 +233,19 @@ On Android, "Get the update" opens a page in the app (slides in like any other).
 - When the download ends, Android's own install box opens. A failure is one short line over the button.
 - On tablets the page is at most 720 wide, with a "‹ Back" pill beside its title.
 
+A check made while a release is still getting its files does not count towards any "once an hour" or "once a day": the next one asks again.
+
+### Update window on Windows
+
+So far only TailPrint Time has this. Attendance Time's "Get the update" on Windows still opens the Releases page.
+
+- "Get the update" opens a window of its own, 520 by 600, fixed, on top of the app.
+- From the top: the page title "Update", "Version X is out. You have Y.", then one rounded card with every missed version, newest first: number and date in bold, then its points. It scrolls with the wheel and has no scroll bar.
+- One main pill at the bottom: **Download**, then **Downloading 46%** with a progress bar above it, then **Install**. A short line above it says what happens, such as "Windows asks for permission, and TailPrint closes while it updates."
+- Offline or a damaged download: one short line and **Try again**.
+- Closing the window does not stop the download.
+- Not yet like the Android page: no app sign card, no "New" chips, no fade, and the progress is not inside the button.
+
 ## Where the apps differ today
 
 Each app keeps its current values until its look is next worked on, then moves to this guide.

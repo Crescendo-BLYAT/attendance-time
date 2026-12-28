@@ -46,8 +46,9 @@ func (u *updateCheck) newer(now time.Time, have, prefix, suffix string) string {
 			return strings.TrimPrefix(u.tag, "v")
 		}
 	}
-	// Files are attached by hand after publishing, so look again before tomorrow.
-	if soon := u.asked.Add(time.Hour); u.next.After(soon) {
+	// Files are attached by hand after publishing. An answer from before this device's
+	// file is there does not count, so the next look asks again (at most once a minute).
+	if soon := u.asked.Add(time.Minute); u.next.After(soon) {
 		u.next = soon
 	}
 	return ""

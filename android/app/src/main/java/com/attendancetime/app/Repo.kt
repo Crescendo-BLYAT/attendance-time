@@ -116,6 +116,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     val update: StateFlow<String?> = _update
     private var watching: Job? = null
     private var askAt = 0L
+    private var uploading = false
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private var epoch = ""
@@ -392,7 +393,9 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     /** Asks GitHub for a newer version when the app opens, then once a day while it stays open. */
     fun watchUpdates() {
-        if (watching?.isActive == true) return
+        // A release still getting its files is asked about again each time the app is opened.
+        if (watching?.isActive == true && !uploading) return
+        watching?.cancel()
         watching = scope.launch {
             while (true) {
                 val now = System.currentTimeMillis()
@@ -401,9 +404,10 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                     val r = runInterruptible(Dispatchers.IO) { Update.ask() }
                     val have = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
                     if (r != null && have != null) _update.value = Update.newer(r, have)
-                    // Soon again without internet, or when the files are not attached to a new release yet.
-                    val waiting = r == null || have != null && Updater.later(r.tag, have) && _update.value == null
-                    askAt = System.currentTimeMillis() + if (waiting) DAY / 24 else DAY
+                    // Files are still going up: that answer does not count, so the next look asks again.
+                    // Without internet, soon again.
+                    uploading = r != null && have != null && Updater.later(r.tag, have) && _update.value == null
+                    askAt = System.currentTimeMillis() + if (uploading) 0 else if (r == null) DAY / 24 else DAY
                 }
                 delay(10 * 60_000)
             }

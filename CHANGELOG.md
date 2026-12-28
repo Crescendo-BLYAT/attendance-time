@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+- Fixed: looking for an update while a new release was still getting its files could hide the update for up to an hour. The next look now asks again.
+
 ## 1.14.2 - 2026-12-28
 
 Update the server and the phones together.
