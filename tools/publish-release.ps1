@@ -145,12 +145,14 @@ if ($tagThere -or ($gh -and (Test-Quietly { & $gh release view $tag --repo $GitH
 
 Step "Signing key"
 # only this one file is ever looked at: the folder holds keys for other projects
-$default = "X:\My Drive\GitHub signing keys\attendance-time-signing-secrets.txt"
+$default = "X:\My Drive\CrescendoTime\GitHub signing keys\attendance-time-signing-secrets.txt"
 $signing = $null
 if ($PickKey) {
     $signing = Select-SigningFile
 } else {
     if (Test-Path -LiteralPath $settings) { $signing = (Get-Content -LiteralPath $settings -Encoding UTF8 | Select-Object -First 1) }
+    # a remembered file that has since been moved gives way to the usual place
+    if ($signing -and -not (Test-Path -LiteralPath $signing)) { $signing = $null }
     if (-not $signing) { $signing = $default }
 }
 if (-not (Test-Path -LiteralPath $signing)) {
