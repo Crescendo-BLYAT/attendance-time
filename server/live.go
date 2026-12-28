@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	beat   = 60 * time.Second       // the longest a quiet line stays silent
+	beat   = 10 * time.Second       // the longest a quiet line stays silent
 	settle = 150 * time.Millisecond // changes that come together go out together
 )
 
@@ -73,6 +73,8 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, next func() ([]byt
 	rc := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-store")
+	// Tells the other side how soon silence means the server is gone.
+	w.Header().Set("X-Beat", strconv.Itoa(int(beat/time.Second)))
 	send := func(b []byte) bool {
 		rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
 		if _, err := w.Write(append(b, '\n')); err != nil {

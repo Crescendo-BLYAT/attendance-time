@@ -6,6 +6,14 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+**Offline and Online show within seconds**
+
+**All apps**
+- **Fixed:** an open app now notices within seconds when the server is back, and much sooner when the server drops off the network.
+- **Keep-alive:** the server sends a small alive signal every 10 seconds, only to apps that are open.
+
+Update the server and the apps together to get the quicker notice.
+
 ## 1.14.3 - 2026-12-28
 
 **Update inside the app, and changes that show at once**

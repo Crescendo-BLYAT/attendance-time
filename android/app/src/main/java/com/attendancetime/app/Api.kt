@@ -1,5 +1,7 @@
 package com.attendancetime.app
 
+import javax.net.ssl.SSLSocketFactory
+import java.net.Socket
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -68,11 +70,29 @@ data class PairCode(val hosts: List<String>, val port: Int, val print: String?, 
 /** One open line to the server, which can be cut from another thread to end the wait on it. */
 class OpenLine {
     private var c: HttpsURLConnection? = null
+    private var socket: Socket? = null
     var cut = false
         @Synchronized get
         private set
     @Synchronized fun hold(it: HttpsURLConnection) { if (cut) throw IOException("The line was cut"); c = it }
-    fun cut() { synchronized(this) { cut = true; c }?.let { runCatching { it.disconnect() } } }
+    @Synchronized fun hold(it: Socket) { socket = it }
+    fun cut() {
+        // The socket goes first: that ends a wait on a silent line, which disconnect() does not do everywhere.
+        synchronized(this) { cut = true; socket }?.let { runCatching { it.close() } }
+        synchronized(this) { c }?.let { runCatching { it.disconnect() } }
+    }
+}
+
+/** Hands [line] the connection under the encryption, so it can be closed from outside. */
+private class Tapped(private val f: SSLSocketFactory, private val line: OpenLine) : SSLSocketFactory() {
+    override fun getDefaultCipherSuites(): Array<String> = f.defaultCipherSuites
+    override fun getSupportedCipherSuites(): Array<String> = f.supportedCipherSuites
+    override fun createSocket(s: Socket, host: String, port: Int, autoClose: Boolean): Socket { line.hold(s); return f.createSocket(s, host, port, autoClose) }
+    override fun createSocket(): Socket = f.createSocket().also { line.hold(it) }
+    override fun createSocket(host: String, port: Int): Socket = f.createSocket(host, port).also { line.hold(it) }
+    override fun createSocket(host: String, port: Int, local: InetAddress, localPort: Int): Socket = f.createSocket(host, port, local, localPort).also { line.hold(it) }
+    override fun createSocket(host: InetAddress, port: Int): Socket = f.createSocket(host, port).also { line.hold(it) }
+    override fun createSocket(host: InetAddress, port: Int, local: InetAddress, localPort: Int): Socket = f.createSocket(host, port, local, localPort).also { line.hold(it) }
 }
 
 /** Talks to one server and accepts only the certificate it was paired with. */
@@ -92,9 +112,9 @@ class Api(private val host: String, private val port: Int, private val print: St
         }), SecureRandom())
     }.socketFactory
 
-    private fun open(path: String, data: JSONObject?, readMs: Int): HttpsURLConnection {
+    private fun open(path: String, data: JSONObject?, readMs: Int, line: OpenLine? = null): HttpsURLConnection {
         val c = URL("https", host, port, path).openConnection(java.net.Proxy.NO_PROXY) as HttpsURLConnection
-        c.sslSocketFactory = ssl
+        c.sslSocketFactory = if (line == null) ssl else Tapped(ssl, line)
         c.setHostnameVerifier { _, _ -> true } // the certificate itself is checked above
         c.connectTimeout = 3000
         c.readTimeout = readMs
@@ -127,12 +147,14 @@ class Api(private val host: String, private val port: Int, private val print: St
      * the server ends it, and fails when nothing at all, not even the empty line it sends
      * now and then, came for [quietMs].
      */
-    fun listen(path: String, line: OpenLine, quietMs: Int, said: (JSONObject) -> Unit) {
-        val c = open(path, null, quietMs)
+    fun listen(path: String, line: OpenLine, quietMs: Int, beat: (every: Int?) -> Unit, said: (JSONObject) -> Unit) {
+        val c = open(path, null, quietMs, line)
         line.hold(c)
         try {
             check(c)
-            c.inputStream.bufferedReader().forEachLine { if (it.isNotEmpty()) said(JSONObject(it)) }
+            val every = c.getHeaderField("X-Beat")?.toIntOrNull() // older servers do not say
+            beat(every)
+            c.inputStream.bufferedReader().forEachLine { beat(every); if (it.isNotEmpty()) said(JSONObject(it)) }
         } finally { c.disconnect() }
     }
 

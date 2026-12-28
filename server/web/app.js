@@ -443,7 +443,7 @@ document.addEventListener('change', async (e) => {
 });
 // ---- told, not asking ----
 // One call stays open and the server writes a line on it when something changed. Only
-// then is anything fetched. A line also comes once a minute, so a dead one is noticed.
+// then is anything fetched. An empty line also comes every 10 seconds, so a dead one is noticed.
 let ahead = 0, line = null, wake = () => {}; // ahead: the server's clock next to this one
 const changed = () => { load(false); if (mine()) loadX(false); };
 async function listen() {
@@ -451,13 +451,15 @@ async function listen() {
   for (;;) {
     while (document.hidden) await new Promise((ok) => { wake = ok; });
     const stop = line = new AbortController();
-    let quiet;
-    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 150000); };
+    let quiet, silence = 25000; // how long without a line before the server counts as gone
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), silence); };
     try {
       alive();
       const r = await fetch('/a/events', { headers: { 'X-Token': token }, signal: stop.signal });
       if (r.status === 401) return location.reload(); // no longer a helper
       if (!r.ok) throw new Error('no line');
+      if (!r.headers.get('X-Beat')) silence = 150000; // an older server speaks only once a minute
+      alive();
       for (const reader = r.body.getReader(); ;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -469,7 +471,7 @@ async function listen() {
     if (document.hidden) continue;
     changed(); // says so when the server is gone
     await new Promise((ok) => { wake = ok; setTimeout(ok, wait); });
-    wait = Math.min(wait * 2, 30000);
+    wait = Math.min(wait * 2, 5000); // soon back after the server is
   }
 }
 addEventListener('online', () => wake());

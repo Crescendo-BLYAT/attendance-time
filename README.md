@@ -77,7 +77,7 @@ Use one server at a time. A PC and a tablet do not share their lists with each o
 
 ## How changes reach everyone
 
-The server pushes changes. A phone, helper or server screen opens one line to the server and listens; it does not keep asking. The server writes on that line when something changes, and a tiny empty line once a minute so a dead connection is noticed. After being away, a phone reconnects and receives only what it missed. Counts and edits are sent to the server as they happen, or as soon as it can be reached.
+The server pushes changes. A phone, helper or server screen opens one line to the server and listens; it does not keep asking. The server writes on that line when something changes, and a tiny empty line every 10 seconds so a dead connection is noticed. A stopped server shows at once, one that dropped off the network within about 30 seconds, and a server that is back within about 10 seconds. After being away, a phone reconnects and receives only what it missed. Counts and edits are sent to the server as they happen, or as soon as it can be reached.
 
 The phone listens only while the app is on screen. A closed app catches up when you open it. Update the server and the phones together.
 

@@ -360,7 +360,7 @@ func (c *Client) Handler() http.Handler {
 			}
 			return
 		}
-		for _, h := range []string{"Content-Type", "Content-Encoding", "Content-Length", "Cache-Control", "Content-Security-Policy"} {
+		for _, h := range []string{"Content-Type", "Content-Encoding", "Content-Length", "Cache-Control", "Content-Security-Policy", "X-Beat"} {
 			if v := res.Header.Get(h); v != "" {
 				w.Header().Set(h, v)
 			}

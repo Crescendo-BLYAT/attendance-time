@@ -1,5 +1,6 @@
 package com.attendancetime.app
 
+import java.util.concurrent.atomic.AtomicLong
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -356,7 +357,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
                 // The router may have given the PC a new address.
                 if (e !is ServerError && ++tries >= 2) lookAround()
                 withTimeoutOrNull(pause) { back.receive() }
-                pause = (pause * 2).coerceAtMost(LONGEST_PAUSE)
+                pause = (pause * 2).coerceAtMost(LINE_PAUSE)
             }
         }
     }
@@ -459,9 +460,21 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         apply(r, s)
     }
 
-    private suspend fun hear(open: OpenLine, heard: () -> Unit) {
+    private suspend fun hear(open: OpenLine, heard: () -> Unit): Unit = coroutineScope {
         val s = onSession()
-        call { it.listen("/v1/events?${where(s)}", open, QUIET_MS) { r -> if (!open.cut) { apply(r, s); heard(); nudge() } } }
+        // A server that says how often it speaks is given up on soon after it stops doing so,
+        // such as when its PC sleeps or leaves the network.
+        val last = AtomicLong(0)
+        val watch = launch {
+            while (true) {
+                delay(5000)
+                val at = last.get()
+                if (at != 0L && System.nanoTime() - at > SILENT_NS) open.cut()
+            }
+        }
+        try {
+            call { it.listen("/v1/events?${where(s)}", open, QUIET_MS, { every -> if (every != null) last.set(System.nanoTime()) }) { r -> if (!open.cut) { apply(r, s); heard(); nudge() } } }
+        } finally { watch.cancel() }
     }
 
     @Synchronized private fun apply(r: JSONObject, asked: String) {
@@ -719,6 +732,8 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         fun newId() = UUID.randomUUID().toString()
         private const val FIRST_PAUSE = 1500L
         private const val LONGEST_PAUSE = 30_000L
+        private const val LINE_PAUSE = 5000L // the open line is tried again this often, so the server is soon seen to be back
+        private const val SILENT_NS = 25_000_000_000L // two missed lines of a server that speaks every 10 seconds
         /** The server writes at least once a minute, so this much silence means the line is dead. */
         private const val QUIET_MS = 150_000
     }
