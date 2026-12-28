@@ -16,8 +16,8 @@ android {
         applicationId = "com.attendancetime.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.14.2"
+        versionCode = 27
+        versionName = "1.14.3"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
