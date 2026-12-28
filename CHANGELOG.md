@@ -4,6 +4,8 @@ What changed in each version of Attendance Time. Add new changes under **Unrelea
 
 ## Unreleased
 
+## 1.14.0 - 2026-12-28
+
 The time zone fix needs both the server and the phones updated.
 
 - Phone and tablet: **Get the update** now opens an **Update** page in the app. It lists what changed, downloads the new version with the progress shown on the button, and hands it to Android to install. The Windows app still opens the Releases page.
