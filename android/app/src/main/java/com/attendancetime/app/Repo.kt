@@ -1,6 +1,8 @@
 package com.attendancetime.app
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -12,6 +14,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -124,6 +130,11 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     private val boot get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     @Volatile private var live = false // this phone's camera is counting
     private var loop: Job? = null
+    private var sender: Job? = null
+    @Volatile private var line: OpenLine? = null
+    private val due = Channel<Unit>(Channel.CONFLATED) // something may be waiting to be sent or asked
+    private val back = Channel<Unit>(Channel.CONFLATED) // the network changed, so try again at once
+    private var network: ConnectivityManager.NetworkCallback? = null
     private val sending = Mutex()
 
     /** [set] is a correction by hand; without it the camera saw them. */
@@ -139,7 +150,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     private val renamed = ConcurrentHashMap<String, String>() // id made here -> id the server settled on
     private val photos = LruCache<String, ByteArray>(60)
 
-    val extra: Extra = Extra(vault, scope, { now() }, { _state.value.link?.phone ?: "" }, { renamed[it] ?: it }, ::tally, { f -> call(f) })
+    val extra: Extra = Extra(vault, scope, { now() }, { _state.value.link?.phone ?: "" }, { renamed[it] ?: it }, ::tally, { f -> call(f) }, ::nudge)
 
     var stopAtEnd: Boolean get() = prefs.getBoolean("stop", true); set(v) = prefs.edit().putBoolean("stop", v).apply()
     var sound: Boolean get() = prefs.getBoolean("sound", false); set(v) = prefs.edit().putBoolean("sound", v).apply()
@@ -313,28 +324,70 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     /** Keeps this phone in step while the app is open. */
     fun start() {
         if (loop?.isActive == true) return
-        loop = scope.launch {
-            var tries = 0
-            while (isActive) {
-                val l = _state.value.link
-                if (l == null) { delay(500); continue }
-                try {
-                    val first = !_state.value.online
-                    sync(if (first) 0 else 20)
-                    tries = 0
-                    flush()
-                    extra.flush(_state.value.session?.id?.takeIf { !it.startsWith("local-") } ?: "", "$epoch $rev")
-                } catch (e: ServerError) {
-                    if (e.code == 401) continue
-                    _state.update { it.copy(online = false, lost = true) }; delay(3000)
-                } catch (e: IOException) {
-                    _state.update { it.copy(online = false, lost = true) }
-                    // The router may have given the PC a new address.
-                    if (++tries >= 2) lookAround()
-                    delay(1500)
+        watchNetwork()
+        sender = scope.launch { send() }
+        loop = scope.launch { listen() }
+    }
+
+    /**
+     * Holds one line open to the server, which writes on it when something changes. The phone
+     * never asks on a timer: it only connects again, and hears what it missed, when the line broke.
+     */
+    private suspend fun listen() = coroutineScope {
+        var tries = 0
+        var pause = FIRST_PAUSE
+        while (isActive) {
+            val l = _state.value.link
+            if (l == null) { delay(500); continue }
+            val mine = OpenLine()
+            line = mine
+            try {
+                hear(mine) { tries = 0; pause = FIRST_PAUSE }
+                throw IOException("The server ended the line")
+            } catch (e: IOException) {
+                ensureActive()
+                if (e is ServerError && e.code == 401) continue
+                if (e is ServerError && e.code == 404) { // a server from before it could push: ask it the old way
+                    try { sync(if (_state.value.online) 20 else 0); nudge(); continue } catch (old: IOException) { ensureActive() }
                 }
+                if (_state.value.link == null) continue
+                _state.update { it.copy(online = false, lost = true) }
+                // The router may have given the PC a new address.
+                if (e !is ServerError && ++tries >= 2) lookAround()
+                withTimeoutOrNull(pause) { back.receive() }
+                pause = (pause * 2).coerceAtMost(LONGEST_PAUSE)
             }
         }
+    }
+
+    private fun nudge() { due.trySend(Unit) }
+
+    /** Sends what is waiting and asks what a change calls for. It tries again only while that fails. */
+    private suspend fun send() {
+        var pause = FIRST_PAUSE
+        for (x in due) {
+            if (_state.value.link == null) continue
+            try {
+                flush()
+                extra.flush(_state.value.session?.id?.takeIf { !it.startsWith(LOCAL) } ?: "", "$epoch $rev")
+                if (extra.unsure) { delay(500); sync(0); nudge() }
+                pause = FIRST_PAUSE
+            } catch (e: IOException) {
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(LONGEST_PAUSE)
+                nudge()
+            }
+        }
+    }
+
+    /** Wi-Fi coming back or going away is heard from the phone itself, without asking anyone. */
+    private fun watchNetwork() {
+        if (network != null) return
+        val on = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(n: Network) { back.trySend(Unit) }
+            override fun onLost(n: Network) { line?.cut() }
+        }
+        runCatching { context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(on); network = on }
     }
 
     /** Asks GitHub for a newer version when the app opens, then once a day while it stays open. */
@@ -375,19 +428,42 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         }
     }
 
-    fun stop() { loop?.cancel(); loop = null }
+    fun stop() {
+        network?.let { runCatching { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
+        network = null
+        sender?.cancel(); sender = null
+        hangUp()
+    }
 
-    /** Restarts the waiting call so a new session or screen shows at once. */
-    private fun poke() { if (loop != null) { stop(); start() } }
+    private fun hangUp() {
+        loop?.cancel(); loop = null
+        val open = line ?: return
+        line = null
+        scope.launch { open.cut() } // closing a secure connection is network work, not for the screen's thread
+    }
+
+    /** Opens the line again, so the server hears which session this phone is on. */
+    private fun poke() { if (loop != null) { hangUp(); loop = scope.launch { listen() } } }
+
+    /** What this phone tells the server about itself when asking for what changed. */
+    private fun where(session: String) = "epoch=$epoch&since=$rev&session=$session&counting=${if (live) 1 else 0}"
+    private fun onSession() = _state.value.session?.takeIf { !it.local }?.id ?: ""
 
     private suspend fun sync(wait: Int) {
-        val s = _state.value.session?.takeIf { !it.local }?.id ?: ""
-        val r = call { it.json("/v1/sync?epoch=$epoch&since=$rev&session=$s&counting=${if (live) 1 else 0}&sessions=1&wait=$wait", readMs = (wait + 10) * 1000) }
+        val s = onSession()
+        val r = call { it.json("/v1/sync?${where(s)}&sessions=1&wait=$wait", readMs = (wait + 10) * 1000) }
         apply(r, s)
     }
 
-    private fun apply(r: JSONObject, asked: String) {
+    private suspend fun hear(open: OpenLine, heard: () -> Unit) {
+        val s = onSession()
+        call { it.listen("/v1/events?${where(s)}", open, QUIET_MS) { r -> if (!open.cut) { apply(r, s); heard(); nudge() } } }
+    }
+
+    @Synchronized private fun apply(r: JSONObject, asked: String) {
         val full = r.getBoolean("full")
+        // Two answers can cross: an older one must not undo a newer one.
+        if (!full && r.getString("epoch") == epoch && r.getLong("rev") < rev) return
         val list = r.getJSONArray("people")
         val changed = full || list.length() > 0
         val was = _state.value.initial
@@ -458,7 +534,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         synchronized(queue) { fresh.forEach { queue += Waiting(joined[s.id] ?: s.id, renamed[it.id] ?: it.id, t, room = countingRoom) } }
         _state.update { st -> st.copy(marks = st.marks + fresh.map { it.id to Mark(it.id, true, t, "", false) }) }
         extra.counted(fresh.map { it.id })
-        scope.launch { saveQueue(); runCatching { flush() } }
+        scope.launch { saveQueue(); runCatching { flush() }.onFailure { nudge() } }
     }
 
     /** Adds a stranger under this phone's next Unknown name and counts them. */
@@ -469,7 +545,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         synchronized(queue) { fresh += Fresh(p, joined[s.id] ?: s.id, t, n.photo, countingRoom) }
         _state.update { st -> st.copy(people = withFresh(st.people), marks = st.marks + (p.id to Mark(p.id, true, t, "", false))) }
         extra.counted(listOf(p.id))
-        scope.launch { saveFresh(); runCatching { flush() } }
+        scope.launch { saveFresh(); runCatching { flush() }.onFailure { nudge() } }
         return p
     }
 
@@ -477,7 +553,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     fun unclear(session: String, u: Unclear) {
         if (_state.value.link == null) return
         synchronized(queue) { doubts += Doubt(newId(), u, joined[session] ?: session, now(), countingRoom) }
-        scope.launch { saveDoubts(); runCatching { flush() } }
+        scope.launch { saveDoubts(); runCatching { flush() }.onFailure { nudge() } }
     }
 
     /** Turns sessions begun without the PC into the PC's own, which other phones may have counted in already. */
@@ -594,7 +670,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
             queue += Waiting(sid, id, t, present)
         }
         _state.update { st -> st.copy(marks = st.marks + (person to Mark(person, present, t, st.link?.phone ?: "", true))) }
-        scope.launch { saveQueue(); runCatching { flush() } }
+        scope.launch { saveQueue(); runCatching { flush() }.onFailure { nudge() } }
     }
 
     suspend fun register(id: String, name: String, birthday: String, gender: String, faces: List<FloatArray>, photo: ByteArray, force: Boolean): Person {
@@ -634,5 +710,12 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     }
 
 
-    companion object { const val LOCAL = "local-"; fun newId() = UUID.randomUUID().toString() }
+    companion object {
+        const val LOCAL = "local-"
+        fun newId() = UUID.randomUUID().toString()
+        private const val FIRST_PAUSE = 1500L
+        private const val LONGEST_PAUSE = 30_000L
+        /** The server writes at least once a minute, so this much silence means the line is dead. */
+        private const val QUIET_MS = 150_000
+    }
 }

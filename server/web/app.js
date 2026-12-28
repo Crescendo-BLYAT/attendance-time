@@ -105,10 +105,13 @@ function draw(force) {
   if (id === 'find') { const f = $('#find'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }
 }
 
+let missed = false; // told of a change while already fetching
 async function load(force) {
-  if (busy) return; busy = true;
+  if (busy) { missed = true; return; }
+  busy = true;
   try {
     S = await api('/a/state');
+    ahead = S.now - Date.now();
     lost = false;
     if (S.helper && own === null) own = (await api('/local/state')).version || '';
     const s = shown && S.sessions.find((x) => x.id === shown) || current();
@@ -121,6 +124,7 @@ async function load(force) {
     if (S && S.helper && (e.status === 502 || e.message === 'Failed to fetch')) { lost = true; drawNav(); }
   } finally { busy = false; }
   draw(force);
+  if (missed) { missed = false; load(false); }
 }
 async function run(fn, ok) { try { const r = await fn(); if (ok) toast(typeof ok === 'function' ? ok(r) : ok); } catch (e) { toast(e.message); } counts = null; busy = false; await load(true); }
 
@@ -437,6 +441,40 @@ document.addEventListener('change', async (e) => {
     try { counts = await api('/a/clean', { ...plan, run: false }); } catch (x) { toast(x.message); } t.blur(); draw(true);
   }
 });
+// ---- told, not asking ----
+// One call stays open and the server writes a line on it when something changed. Only
+// then is anything fetched. A line also comes once a minute, so a dead one is noticed.
+let ahead = 0, line = null, wake = () => {}; // ahead: the server's clock next to this one
+const changed = () => { load(false); if (mine()) loadX(false); };
+async function listen() {
+  let wait = 1000;
+  for (;;) {
+    while (document.hidden) await new Promise((ok) => { wake = ok; });
+    const stop = line = new AbortController();
+    let quiet;
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 150000); };
+    try {
+      alive();
+      const r = await fetch('/a/events', { headers: { 'X-Token': token }, signal: stop.signal });
+      if (r.status === 401) return location.reload(); // no longer a helper
+      if (!r.ok) throw new Error('no line');
+      for (const reader = r.body.getReader(); ;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        alive(); wait = 1000;
+        if (value.some((c) => c !== 10)) changed(); // an empty line only says "still here"
+      }
+    } catch (e) { /* tried again below */ }
+    clearTimeout(quiet);
+    if (document.hidden) continue;
+    changed(); // says so when the server is gone
+    await new Promise((ok) => { wake = ok; setTimeout(ok, wait); });
+    wait = Math.min(wait * 2, 30000);
+  }
+}
+addEventListener('online', () => wake());
+document.addEventListener('visibilitychange', () => { if (document.hidden) line?.abort(); else wake(); });
+// What moves with the clock alone, such as which session is on, is drawn again from what is here.
+setInterval(() => { if (S && !document.hidden) { S.now = Date.now() + ahead; draw(false); } }, 2000);
 // The pages come from scripts that follow this one.
-addEventListener('DOMContentLoaded', () => load(true));
-setInterval(() => { if (!document.hidden) load(false); }, 1500);
+addEventListener('DOMContentLoaded', () => { load(true); listen(); });

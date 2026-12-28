@@ -65,6 +65,16 @@ data class PairCode(val hosts: List<String>, val port: Int, val print: String?, 
     }
 }
 
+/** One open line to the server, which can be cut from another thread to end the wait on it. */
+class OpenLine {
+    private var c: HttpsURLConnection? = null
+    var cut = false
+        @Synchronized get
+        private set
+    @Synchronized fun hold(it: HttpsURLConnection) { if (cut) throw IOException("The line was cut"); c = it }
+    fun cut() { synchronized(this) { cut = true; c }?.let { runCatching { it.disconnect() } } }
+}
+
 /** Talks to one server and accepts only the certificate it was paired with. */
 class Api(private val host: String, private val port: Int, private val print: String?, private val token: String?) {
     var seenPrint: String? = null
@@ -98,14 +108,32 @@ class Api(private val host: String, private val port: Int, private val print: St
         return c
     }
 
-    fun bytes(path: String, data: JSONObject? = null, readMs: Int = 15000): ByteArray {
-        val c = open(path, data, readMs)
+    private fun check(c: HttpsURLConnection) {
         val code = c.responseCode
         if (code != 200) {
             val j = runCatching { JSONObject(c.errorStream.use { it.readBytes() }.decodeToString()) }.getOrDefault(JSONObject())
             throw ServerError(code, j.optString("error").ifEmpty { "The server answered with error $code" }, j)
         }
+    }
+
+    fun bytes(path: String, data: JSONObject? = null, readMs: Int = 15000): ByteArray {
+        val c = open(path, data, readMs)
+        check(c)
         return c.inputStream.use { it.readBytes() }
+    }
+
+    /**
+     * Keeps a call open and hands [said] each thing the server pushes down it. Returns when
+     * the server ends it, and fails when nothing at all, not even the empty line it sends
+     * now and then, came for [quietMs].
+     */
+    fun listen(path: String, line: OpenLine, quietMs: Int, said: (JSONObject) -> Unit) {
+        val c = open(path, null, quietMs)
+        line.hold(c)
+        try {
+            check(c)
+            c.inputStream.bufferedReader().forEachLine { if (it.isNotEmpty()) said(JSONObject(it)) }
+        } finally { c.disconnect() }
     }
 
     fun json(path: String, data: JSONObject? = null, readMs: Int = 15000) = JSONObject(bytes(path, data, readMs).decodeToString())

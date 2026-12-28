@@ -75,6 +75,12 @@ Good to know:
 
 Use one server at a time. A PC and a tablet do not share their lists with each other.
 
+## How changes reach everyone
+
+The server pushes changes. A phone, helper or server screen opens one line to the server and listens; it does not keep asking. The server writes on that line when something changes, and a tiny empty line once a minute so a dead connection is noticed. After being away, a phone reconnects and receives only what it missed. Counts and edits are sent to the server as they happen, or as soon as it can be reached.
+
+The phone listens only while the app is on screen. A closed app catches up when you open it. Update the server and the phones together.
+
 ## Several people at once
 
 One PC or tablet is the server and keeps the list. Other PCs and tablets on the same network can help manage it. A PC uses the same setup file as the server, where you choose **Client**. A tablet has its own app for this, **Attendance Client**.
@@ -84,7 +90,7 @@ One PC or tablet is the server and keeps the list. Other PCs and tablets on the 
    **On another tablet:** install `AttendanceTabletClient-1.13.2.apk` and open **Attendance Client**. It only connects; it cannot be a server.
 3. Type your name and the code. If the server is not found, type its address too.
 
-A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen within a few seconds. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
+A helper has the same **Today**, **People**, **Roll call**, **Moments** and **Sheets** pages: names and details, merging, removing, review, correcting attendance, adding from a photo and viewing the month's sheets. Changes show on every screen at once. **Rooms**, saving the Excel file, **Maintenance**, **Settings**, pairing and adding or removing helpers stay on the server.
 
 **One editor per person.** While someone is changing a person, everyone else sees who it is, and edit, merge and remove are greyed out for them. The server refuses a second change too, from a helper or a phone, and it stops a save that would overwrite a newer one. A person is free again after saving or closing, after two minutes without touching anything, or half a minute after that device drops off. The server can always **Take over**.
 

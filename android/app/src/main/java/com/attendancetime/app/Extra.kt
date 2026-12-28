@@ -68,7 +68,8 @@ fun cheer(p: Person, day: LocalDate, s: ExtraState): Cheer? {
  * Roll calls and moments. Everything a roll call needs is on the phone, so it can start and
  * finish out of reach of the PC; what was found is sent as soon as the PC answers again.
  */
-class Extra(private val vault: Vault, private val scope: CoroutineScope, private val now: () -> Long, private val me: () -> String, private val real: (String) -> String, private val saved: () -> Unit, private val call: suspend ((Api) -> JSONObject) -> JSONObject) {
+class Extra(private val vault: Vault, private val scope: CoroutineScope, private val now: () -> Long, private val me: () -> String, private val real: (String) -> String, private val saved: () -> Unit, private val call: suspend ((Api) -> JSONObject) -> JSONObject,
+    private val failed: () -> Unit = {}) {
     private val _state = MutableStateFlow(ExtraState())
     val state: StateFlow<ExtraState> = _state
 
@@ -123,7 +124,10 @@ class Extra(private val vault: Vault, private val scope: CoroutineScope, private
         scope.launch { save() }
     }
 
-    /** Takes in what came with the regular sync. [waiting] is how many counts the PC has not heard yet. */
+    /** The server has said once that there is no roll call here: it has to be asked again to be sure. */
+    val unsure: Boolean get() = synchronized(lock) { silent > 0 }
+
+    /** Takes in what came from the server. [waiting] is how many counts the PC has not heard yet. */
     fun apply(r: JSONObject, waiting: Int) {
         if (!r.has("here")) return // an older server
         val changed = synchronized(lock) {
@@ -205,7 +209,7 @@ class Extra(private val vault: Vault, private val scope: CoroutineScope, private
         push()
     }
 
-    private fun push() { scope.launch { save(); try { sendRoll() } catch (_: IOException) {} } }
+    private fun push() { scope.launch { save(); try { sendRoll() } catch (_: IOException) { failed() } } }
 
     /** Called whenever the PC answers. [stamp] changes with anything on the PC, and Moments are asked for again. */
     suspend fun flush(session: String, stamp: String) {
