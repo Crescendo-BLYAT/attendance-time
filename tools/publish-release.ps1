@@ -14,6 +14,7 @@ $ErrorActionPreference = "Stop"
 $GitHubRepo = "Crescendo-BLYAT/attendance-time"
 $ExpectedCert = "46104e932f2474975751de7aa9ddbd481fe7a97cf8ac795050c768e1509016db"
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
+. "$PSScriptRoot\signing-file.ps1"
 $settings = "$env:APPDATA\AttendanceTime-release\signing-file.txt"
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
@@ -55,15 +56,15 @@ function Install-Tool($name, $label, $id, [string[]]$places) {
 function Select-SigningFile {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Choose attendance-time-signing-secrets.txt"
-    $dialog.Filter = "Signing file (*.txt)|*.txt|All files|*.*"
+    $dialog.Title = "Choose attendance-time.zip or attendance-time-signing-secrets.txt"
+    $dialog.Filter = "Signing file (*.zip;*.txt)|*.zip;*.txt|All files|*.*"
     if ($dialog.ShowDialog() -ne "OK") { Stop-Release "No signing file chosen." }
     return $dialog.FileName
 }
 
 # the key is checked before the long build, not after it
 function Test-SigningKey($file) {
-    $lines = Get-Content -LiteralPath $file -Encoding UTF8
+    try { $lines = @(Read-SigningLines $file) } catch { return $false }
     $values = @{}
     for ($i = 0; $i -lt $lines.Count - 2; $i++) {
         if ($lines[$i] -match '^Name: (\S+)') { $values[$Matches[1]] = $lines[$i + 2].Trim() }
@@ -145,7 +146,11 @@ if ($tagThere -or ($gh -and (Test-Quietly { & $gh release view $tag --repo $GitH
 
 Step "Signing key"
 # only this one file is ever looked at: the folder holds keys for other projects
-$default = "X:\My Drive\CrescendoTime\GitHub signing keys\attendance-time-signing-secrets.txt"
+$keys = "X:\My Drive\CrescendoTime\GitHub signing keys"
+$default = "$keys\attendance-time.zip"
+if (-not (Test-Path -LiteralPath $default) -and (Test-Path -LiteralPath "$keys\attendance-time-signing-secrets.txt")) {
+    $default = "$keys\attendance-time-signing-secrets.txt"
+}
 $signing = $null
 if ($PickKey) {
     $signing = Select-SigningFile

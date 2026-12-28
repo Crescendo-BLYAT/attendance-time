@@ -313,7 +313,7 @@ Releases are built on your own computer and their files are attached by hand. Pu
 
 `Release.cmd` updates `main`, runs the tests, builds `AttendanceTime-1.0.2.apk`, `AttendanceTabletServer-1.0.2.apk`, `AttendanceTabletClient-1.0.2.apk` and `AttendanceTime-Setup-1.0.2.exe` into `dist/release/1.0.2/`, and shows what will be published. After you type `YES` it creates the release with its tag, notes and the four files.
 
-- **Signing:** it reads `X:\My Drive\CrescendoTime\GitHub signing keys\attendance-time-signing-secrets.txt` (only that file). `Release.cmd -PickKey` chooses another, and it is remembered. The APKs must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they would not install over the current apps. Never put this file in the repository.
+- **Signing:** it reads `attendance-time-signing-secrets.txt` from inside `X:\My Drive\CrescendoTime\GitHub signing keys\attendance-time.zip`, without unpacking it to disk (only that file). `Release.cmd -PickKey` chooses another, and it is remembered. The APKs must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they would not install over the current apps. Never put this file in the repository.
 - **Needs:** GitHub Desktop or Git, JDK 17 or newer, the Android SDK with the NDK, Go, NSIS 3 and the GitHub CLI. It offers to install Go, NSIS and the GitHub CLI if they are missing, and asks you to sign in to GitHub once.
 - **Try without publishing:** `Release.cmd -DryRun`.
 

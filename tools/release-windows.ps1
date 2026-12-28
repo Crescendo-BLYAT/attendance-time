@@ -1,7 +1,7 @@
 <#
  Tests and builds the files for a release on your own Windows computer, without GitHub Actions.
 
-   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\attendance-time-signing-secrets.txt"
+   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\attendance-time.zip"
 
  Output: dist\release\<version>\
    AttendanceTime-<version>.apk              the phone app, signed with the permanent key
@@ -19,6 +19,7 @@ $ErrorActionPreference = "Stop"
 # SHA-256 of the permanent signing certificate (public). An APK signed with anything else can't update the app.
 $ExpectedCert = "46104e932f2474975751de7aa9ddbd481fe7a97cf8ac795050c768e1509016db"
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
+. "$PSScriptRoot\signing-file.ps1"
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 function Read-Secret([string[]]$lines, [string]$name) {
@@ -60,7 +61,7 @@ Step "Attendance Time $version"
 
 # check everything before spending time on a build
 if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {
-    throw "Give the signing file: -SigningFile <path to attendance-time-signing-secrets.txt>"
+    throw "Give the signing file: -SigningFile <path to attendance-time.zip or attendance-time-signing-secrets.txt>"
 }
 $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk") |
     Where-Object { $_ -and (Test-Path "$_\build-tools") } | Select-Object -First 1
@@ -99,7 +100,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "The app tests failed (see above)." }
 
     Step "Phone and tablet APKs"
-    $lines = Get-Content -LiteralPath $SigningFile -Encoding UTF8
+    $lines = @(Read-SigningLines $SigningFile)
     $keystore = Join-Path ([IO.Path]::GetTempPath()) ("attendance-" + [guid]::NewGuid() + ".jks")
     [IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String((Read-Secret $lines "SIGNING_KEY_BASE64")))
     [IO.File]::WriteAllLines($signingProperties, [string[]]@(
