@@ -78,7 +78,7 @@ var lanIPs = func() []string {
 
 // Handler serves the window on this machine.
 func (a *Admin) Handler() http.Handler {
-	m := a.pokes(a.pages())
+	m := a.pages()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Only the loopback name, so a web page cannot point its own domain here.
 		if h, _, _ := net.SplitHostPort(r.Host); h != "127.0.0.1" {
@@ -140,7 +140,6 @@ func (a *Admin) pages() *http.ServeMux {
 	a.adminHelpers(do)
 	a.adminGroup(m, page, do)
 	do("GET /a/state", a.state)
-	do("GET /a/events", a.events)
 	do("GET /local/update", func(w http.ResponseWriter, r *http.Request) { replyUpdate(w, "Server") })
 	do("POST /a/pair", func(w http.ResponseWriter, r *http.Request) {
 		ips := lanIPs()

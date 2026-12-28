@@ -157,10 +157,6 @@ func discover(id string, wait time.Duration) []found {
 // looking for it again. A call is only repeated when it never reached the server.
 func (c *Client) send(ctx context.Context, l *link, method, path string, data []byte) (*http.Response, error) {
 	h := pinned(l.Fingerprint, nil)
-	if path == "/a/events" { // held open, so only the start of the answer has a time limit
-		h.Timeout = 0
-		h.Transport.(*http.Transport).ResponseHeaderTimeout = 10 * time.Second
-	}
 	var last error
 	try := func(host string, port int) (*http.Response, error) {
 		r, err := http.NewRequestWithContext(ctx, method, "https://"+net.JoinHostPort(host, strconv.Itoa(port))+"/h"+path, bytes.NewReader(data))
@@ -366,10 +362,6 @@ func (c *Client) Handler() http.Handler {
 			}
 		}
 		w.WriteHeader(res.StatusCode)
-		if path == "/a/events" && res.StatusCode == 200 {
-			io.Copy(atOnce{w}, res.Body) // each line as it comes
-			return
-		}
 		io.Copy(w, res.Body)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -379,17 +371,6 @@ func (c *Client) Handler() http.Handler {
 		}
 		m.ServeHTTP(w, r)
 	})
-}
-
-// atOnce passes on every write without waiting for more.
-type atOnce struct{ w http.ResponseWriter }
-
-func (a atOnce) Write(b []byte) (int, error) {
-	n, err := a.w.Write(b)
-	if err == nil {
-		err = http.NewResponseController(a.w).Flush()
-	}
-	return n, err
 }
 
 // ownPage is what shows without a server: the page to connect from.

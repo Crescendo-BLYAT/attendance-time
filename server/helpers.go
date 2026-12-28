@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -45,7 +44,7 @@ func who(r *http.Request) actor {
 // helperMay lists everything a helper may call. All else stays on the server.
 var helperMay = map[string]bool{
 	"GET /a/state": true, "GET /a/photo": true, "GET /a/duplicates": true, "GET /a/marks": true, "GET /a/reviews": true,
-	"GET /a/events": true, "GET /a/alike": true, "GET /a/review/photo": true, "GET /a/month": true, "GET /a/extra": true,
+	"GET /a/alike": true, "GET /a/review/photo": true, "GET /a/month": true, "GET /a/extra": true,
 	"POST /a/lock": true, "POST /a/move": true, "POST /a/person": true, "POST /a/person/remove": true, "POST /a/merge": true,
 	"POST /a/mark": true, "POST /a/session/close": true, "POST /a/session/delete": true, "POST /a/initial/end": true,
 	"POST /a/review": true, "POST /a/roll": true,
@@ -64,11 +63,8 @@ func (s *Server) Helpers() []Helper {
 		rows.Scan(&h.ID, &h.Name, &h.Kind, &h.LastSeen)
 		s.liveMu.Lock()
 		l, ok := s.live["helper:"+h.ID]
-		h.Online = ok && time.Since(l.At) < 15*time.Second
-		for _, l := range s.open {
-			h.Online = h.Online || l.Device == "helper:"+h.ID
-		}
 		s.liveMu.Unlock()
+		h.Online = ok && time.Since(l.At) < 15*time.Second
 		out = append(out, h)
 	}
 	return out
@@ -162,7 +158,7 @@ func (a *Admin) Network() http.Handler {
 		r2.URL.Path, r2.URL.RawPath = path, ""
 		pages.ServeHTTP(w, r2)
 	})
-	return a.pokes(m)
+	return m
 }
 
 // adminHelpers adds the calls about helpers and edit locks to the window.
@@ -181,14 +177,9 @@ func (a *Admin) adminHelpers(do func(string, func(http.ResponseWriter, *http.Req
 			return
 		}
 		// Only the server itself may take an entry over.
-		was := fmt.Sprint(a.locks.Others(""))
 		if err := a.locks.Hold(x.id, x.name, q.IDs, q.Take && !x.helper); err != nil {
 			fail(w, 409, err)
 			return
-		}
-		// Renewing a lock is not news; taking or leaving one is.
-		if fmt.Sprint(a.locks.Others("")) != was {
-			a.st.Poke()
 		}
 		reply(w, 200, map[string]bool{"ok": true})
 	})

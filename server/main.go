@@ -2,7 +2,6 @@
 package main
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -160,7 +159,7 @@ func main() {
 		debug.Set(st.meta("debug") == "1")
 		s := &Server{debug: debug, st: st, fp: fp, port: *port, version: version, live: map[string]liveInfo{}}
 		a := &Admin{Server: s, token: token, sys: system{}}
-		l, err := listener(fmt.Sprintf(":%d", *port))
+		l, err := net.Listen("tcp4", fmt.Sprintf(":%d", *port))
 		if err != nil {
 			fatal(fmt.Sprintf("Port %d is already used by another program.", *port), err)
 		}
@@ -168,7 +167,6 @@ func main() {
 		go phones.Serve(tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}))
 		go s.answerFind()
 		go keepUp(st)
-		go s.watch(5 * time.Second)
 		serve(a.Handler())
 		stays.Store(true)
 		if *headless {
@@ -256,14 +254,6 @@ func keeps(dir string) int {
 func readRole(dir string) string {
 	b, _ := os.ReadFile(filepath.Join(dir, "role.txt"))
 	return string(b)
-}
-
-// listener takes the phones' and helpers' calls. The system checks on a silent
-// connection only after two minutes, not every 15 seconds as Go would, which
-// would keep waking a phone's radio; the server's own line a minute does the job.
-func listener(address string) (net.Listener, error) {
-	c := net.ListenConfig{KeepAliveConfig: net.KeepAliveConfig{Enable: true, Idle: 2 * time.Minute, Interval: 30 * time.Second, Count: 4}, Control: giveUpOnSilence}
-	return c.Listen(context.Background(), "tcp4", address)
 }
 
 // keepUp does the server's background work.
