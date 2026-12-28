@@ -306,7 +306,7 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 Releases are built on your own computer and their files are attached by hand. Publishing a release, pushing, tagging or changing the version starts nothing on GitHub.
 
-1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading.
+1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading, in the style described at the top of that file (these become the release notes).
 2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
 3. Commit and push to `main`.
 4. On your Windows computer, double-click **`Release.cmd`** in the repository folder.

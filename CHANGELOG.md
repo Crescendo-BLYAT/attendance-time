@@ -2,61 +2,86 @@
 
 What changed in each version of Attendance Time. Add new changes under **Unreleased** as they are made. When a version is released, its section becomes the notes on the GitHub Releases page.
 
+Write them like TailPrint Time's release notes: a bold line saying what the release is about, then bold groups by app (**All apps**, **Android apps**, **Phone**, **PC and tablet**, **Server and apps**, **Windows app**), with short plain bullets that start with a bold feature name or "Fixed:", and a note on what to update together. Keep each bullet on one line, as the app's Update page shows line breaks.
+
 ## Unreleased
 
 ## 1.14.3 - 2026-12-28
 
+**Update inside the app, and changes that show at once**
+
 Update the server and the phones together. The time zone fix needs both of them updated.
 
+**Android apps**
+
+- **Update inside the app:** the new-version banner's button now opens a page with what changed and a **Download** button that fills as it downloads, then Android's own install box. The list of changes fades out above the button.
+- **New app icon** (the clock and cup) on the phone, and the same clock in the small title bar (also on a tablet held upright).
+- **Time zones:** the phone now follows the server's days and times, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
+- Changing the phone's clock while away from the server no longer changes the times it sends.
+- Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
+
+**Server and apps**
+
+- **Changes show at once:** the server now sends changes to phones, helpers and its own screen as they happen, so they no longer keep asking for them (every 20 seconds on phones, every 1.5 seconds on PC and tablet screens). This should be easier on the phone's battery.
+- The first sighting is kept in more cases: also when it is a face settled later on the **Review** page.
 - Fixed: looking for an update while a new release was still getting its files could hide the update for up to an hour. The next look now asks again.
 
-### Changes from v1.14.0 to v1.14.2
+**Windows app**
 
-- Phone and tablet: on the **Update** page, the list of changes now fades out above the button instead of being cut off.
-- The server now pushes changes to phones, helpers and its own screen, which no longer keep asking for them (every 20 seconds on phones, every 1.5 seconds on PC and tablet screens). This should be easier on the phone's battery. Update the server and the phones together.
-- Phone and tablet: **Get the update** now opens an **Update** page in the app. It lists what changed, downloads the new version with the progress shown on the button, and hands it to Android to install. The Windows app still opens the Releases page.
-- Fixed: **Moments** on the phone only caught up after closing and reopening the app. It now updates by itself.
-- Phone: days and times follow the server's time zone, so a phone set to another zone no longer counts in the wrong time or loses counts near midnight.
-- Phone: changing the phone's clock while away from the server no longer changes the times it sends.
-- The first sighting is kept in more cases: also when it is a face settled later on the **Review** page.
-- Phone: new app icon (the clock and cup), and the same clock in the small title bar (also on a tablet held upright).
+- The new-version banner still takes you to the Releases page.
+
+This release includes everything from 1.14.0 to 1.14.2.
 
 ## 1.13.2 - 2026-12-26
 
-- Fixed: **Add from a photo** left every new person's gender at **Not set** (PC and tablet). The box for naming a face now fills in a guess from the photo, which you can change. People you already added keep what they have.
-- Phone: the room is chosen from the panel at the bottom of the screen again, as in 1.12.1. The panel now reaches the bottom edge and stays clear of the navigation bar.
-- Phone: the room panel slides up from the bottom when it opens and slides back down when it closes.
-- Phone: opening a page slides it in from the right, and going back slides it out again.
+**Gender guesses are back, and smoother pages**
+
+**PC and tablet**
+
+- Fixed: **Add from a photo** left every new person's gender at **Not set**. The box for naming a face now fills in a guess from the photo, which you can change. People you already added keep what they have.
+
+**Phone**
+
+- **Room panel:** the room is chosen from the panel at the bottom of the screen again, as in 1.12.1. It now reaches the bottom edge, stays clear of the navigation bar, and slides up and down as it opens and closes.
+- **Page slides:** opening a page slides it in from the right, and going back slides it out again.
 
 ## 1.13.1 - 2026-12-26
 
-**Please update.** 1.13.1 replaces all earlier downloads, which have been taken down. Install it over your current app.
+**Please update: fixes for popups, long names and tablets**
 
-- Tablet and Windows: the version number is at the bottom left, under the computer's name.
-- Fixed: pressing **Enter** in a popup (for example **Add room**) closed it without saving (PC, tablet and helpers).
-- Fixed: on the PC, the ring around a selected button, such as **Add room**, was cut off at the top.
-- Fixed: on the PC and tablet, a very long name ran under the checkbox in **People**, was cut without "…" beside the photo, and pushed the "?" of **Remove** onto its own line.
+1.13.1 replaces all earlier downloads, which have been taken down. Install it over your current app.
+
+**All apps**
+
+- **Drawn room icons** in place of emoji. Typing any emoji still works, and rooms you already have switch to the matching drawing by themselves.
+- **Photos in lists:** lists of people show each person's photo. Initials stay for anyone without one.
+- **Name an Unknown:** typing a name now lists the registered people who match, with their photos, the most alike face first. Pick one, confirm, and the two are joined.
+- Long names of rooms, people, phones and computers stay on one line and end in "…". The full name stays where you edit it and in the Excel file.
+- Going back from another page finds the page where you left it, for example the People page after adding from a photo.
+- **New version warning** on **Today** (PC and tablets) and above **Session** (phone), with a button to the Releases page. Each app asks GitHub when it opens and then once a day. Nothing about your list is sent.
+- Removed the support for Samsung DeX and split screen that 1.10.0 added to the phone and tablet apps. They size and turn as they did before. The Windows window keeps its fixes.
+
+**Phone**
+
+- The sign on the home page fades softly into the page below it, without a dark band.
+- The room is chosen from a list that opens under **Session**, in place of the panel from the bottom of the screen.
+- The bottom of the home page reads "Made by Crescendo_BLYAT".
+
+**PC and tablet**
+
+- **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.
+- The version number is at the bottom left, under the computer's name.
+- A helper shows the server's name beside the green dot, without "Connected to". If the server cannot be reached, the dot turns into a ring and "Not connected" shows.
+- Tablets held sideways: the sign above the menu is large again, as on the PC.
+- Fixed: pressing **Enter** in a popup (for example **Add room**) closed it without saving (also on helpers).
+- Fixed: saving a person's name, birthday or gender failed with "the request could not be read" (since 1.7.0).
+- Fixed: on the PC, the ring around a selected button was cut off at the top.
+- Fixed: a very long name ran under the checkbox in **People**, and pushed the "?" of **Remove** onto its own line.
+- Fixed: on tablets, **Add from a photo** showed a broken picture in place of the chosen photo.
 - Fixed: on tablets held upright, the person's details beside the **People** list were squeezed, and **Move to New** stuck out of its card.
 - Fixed: under **Just counted** on **Today**, the time dropped onto a line of its own.
 
-### Changes from v1.10.0 to v1.13.0
-
-- **Add from a photo** takes several photos at once. Go through them with **Previous** and **Next**.
-- Fixed: on tablets, **Add from a photo** showed a broken picture in place of the chosen photo.
-- Going back from another page finds the page where you left it (phone, tablet and Windows), for example the phone's home page after People, or the People page after adding from a photo.
-- The bottom of the phone's home page reads "Made by Crescendo_BLYAT".
-- Rooms have our own drawn icons in place of emoji (phone, PC and tablet). Typing any emoji still works. Rooms you already have switch to the matching drawing by themselves.
-- Phone: the sign on the home page fades softly into the page below it, without a dark band.
-- Phone: the room is chosen from a list that opens under Session, in place of the panel from the bottom of the screen.
-- Long names of rooms, people, phones and computers stay on one line and end in "…" (phone, tablet and Windows). The full name stays where you edit it and in the Excel file.
-- Tablets held sideways: the sign above the menu is large again, as on the PC. The menu buttons sit a little closer to make room.
-- A helper PC or tablet shows the server's name beside the green dot, without "Connected to". If the server cannot be reached, the dot turns into a ring and "Not connected" shows.
-- Long server and helper names stay on one line and end in "…".
-- Fixed: saving a person's name, birthday or gender in the PC and tablet window failed with "the request could not be read" (since 1.7.0).
-- Lists of people (phone, PC and tablet) show each person's photo. Initials stay for anyone without one.
-- Typing a name for an Unknown (phone, PC and tablet) now lists the registered people who match, with their photos, the most alike face first. Pick one, confirm, and the two are joined.
-- Removed the support for Samsung DeX and split screen that 1.10.0 added to the phone and tablet apps. They size and turn as they did before. The Windows window keeps its fixes.
-- A warning on **Today** (PC and tablets) and above **Session** (phone) when a newer version is out, with a button to the Releases page. Each app asks GitHub when it opens and then once a day. Nothing about your list is sent.
+This release includes everything from 1.10.0 to 1.13.0.
 
 ## 1.10.0 - 2026-12-26
 
