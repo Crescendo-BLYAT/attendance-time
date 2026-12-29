@@ -252,7 +252,7 @@ Each app asks GitHub for the latest release when it opens, then once a day, and 
 - Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
 - Face data is sensitive personal data in many countries. Tell people you use it and check the rules where you are.
 
-The full [privacy policy](https://github.com/Crescendo-BLYAT/ct-policy#attendance-time) covers all the Time apps. The Google Play version of the phone app links to it at the bottom of its home page. The Google Play versions of the phone app and the two tablet apps also do not look for or download updates (Google Play does that), and under **Support** have a **Tip the dev** button for Ko-fi and no PayPal button. The APKs from GitHub and the Windows program are unchanged.
+The full [privacy policy](docs/play/privacy-policy.md) is in this repository. The Google Play version of the phone app links to it at the bottom of its home page, and the Play versions of the tablet apps under **Support**. The Google Play versions of the phone app and the two tablet apps also do not look for or download updates (Google Play does that), and under **Support** have a **Tip the dev** button for Ko-fi and no PayPal button. The APKs from GitHub and the Windows program are unchanged.
 
 ## Build
 

@@ -3,7 +3,7 @@ package com.crescendotime.attendancetime.server
 import android.content.Context
 import android.util.Base64
 
-const val PRIVACY = "https://github.com/Crescendo-BLYAT/ct-policy#attendance-time"
+const val PRIVACY = "https://github.com/Crescendo-BLYAT/attendance-time/blob/main/docs/play/privacy-policy.md"
 
 /**
  * What the Google Play builds change on the pages: no update button or warning, no PayPal,
