@@ -470,7 +470,10 @@ private fun SlideUp(close: () -> Unit, panel: @Composable (leave: () -> Unit) ->
     }
 }
 
-/** The maker's donation links, on white chips so the logos read in light and dark. */
+/**
+ * The maker's donation links, on white chips so the logos read in light and dark.
+ * Google Play (no SELF_UPDATE): one tip button, Ko-fi, and it says that a tip buys nothing.
+ */
 @Composable
 private fun SupportCard(open: (String) -> Unit) = Card {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp)) {
@@ -478,7 +481,7 @@ private fun SupportCard(open: (String) -> Unit) = Card {
             Image(painterResource(R.drawable.sticker), null, Modifier.size(52.dp))
             Column(Modifier.weight(1f)) {
                 T("Free to use", size = 17.sp, weight = FontWeight.SemiBold)
-                T("If it saves you a roll call by hand, buy me a coffee. Thank you!", size = 14.sp, color = C.sub)
+                T("If it saves you a roll call by hand, buy me a coffee. " + if (BuildConfig.SELF_UPDATE) "Thank you!" else "Tips are 100% voluntary and unlock nothing in the app.", size = 14.sp, color = C.sub)
             }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
@@ -486,10 +489,14 @@ private fun SupportCard(open: (String) -> Unit) = Card {
                 Triple("Ko-fi", R.drawable.logo_kofi, "https://ko-fi.com/coffeetime_with_crescendo"),
                 Triple("PayPal", R.drawable.logo_paypal, "https://paypal.me/CrescendoCoffeeTime"),
                 Triple("Reddit", R.drawable.logo_reddit, "https://www.reddit.com/r/CrescendoTime/"),
-            ).forEach { (name, logo, url) ->
+            ).filter { BuildConfig.SELF_UPDATE || it.first != "PayPal" }.forEach { (name, logo, url) ->
                 val shape = RoundedCornerShape(20.dp)
                 Box(Modifier.weight(1f).height(60.dp).clip(shape).background(Color.White).border(1.dp, Color(0xFFD5DBE4), shape).clickable(role = Role.Button) { open(url) }.padding(14.dp), Alignment.Center) {
-                    Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    if (BuildConfig.SELF_UPDATE || name != "Ko-fi") Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    else Row(Modifier.wrapContentHeight(unbounded = true), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.clock_light), null, Modifier.size(30.dp))
+                        T("Tip the developer", size = 13.sp, color = Color(0xFF1C1B1F), weight = FontWeight.Bold, align = TextAlign.Center)
+                    }
                 }
             }
         }

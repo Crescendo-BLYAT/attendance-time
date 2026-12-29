@@ -252,7 +252,7 @@ Each app asks GitHub for the latest release when it opens, then once a day, and 
 - Removing a person deletes their photo and face data right away. Backups made earlier still contain them.
 - Face data is sensitive personal data in many countries. Tell people you use it and check the rules where you are.
 
-The full [privacy policy](docs/play/privacy-policy.md) is in this repository. The Google Play version of the phone app links to it at the bottom of its home page.
+The full [privacy policy](docs/play/privacy-policy.md) is in this repository. The Google Play version of the phone app links to it at the bottom of its home page. That version also does not look for or download updates (Google Play does that), and under **Support** has no PayPal button.
 
 ## Build
 

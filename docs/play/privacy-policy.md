@@ -55,7 +55,7 @@ Apps downloaded from GitHub and the Windows program ask GitHub whether a newer v
 
 ## Links
 
-Buttons that open Ko-fi, PayPal or Reddit take you to those sites, where their own privacy policies apply.
+Buttons that open Ko-fi, PayPal or Reddit take you to those sites in your browser, where their own privacy policies apply. The Google Play version has no PayPal button.
 
 ## A log you can send
 
