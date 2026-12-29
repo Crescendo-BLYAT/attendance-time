@@ -107,7 +107,7 @@ class ScreensTest(private val dark: Boolean) {
         ui.onNodeWithText("Add a person").assertExists()
         ui.onNodeWithText("Front desk PC").assertExists()
         ui.onNodeWithText("Made by Crescendo", substring = true).performScrollTo(); shot("home-support")
-        listOf("Ko-fi", "PayPal", "Reddit").forEach { ui.onNode(hasContentDescription(it)).assertExists() }
+        listOfNotNull("Ko-fi", "PayPal".takeIf { BuildConfig.SELF_UPDATE }, "Reddit").forEach { ui.onNode(hasContentDescription(it)).assertExists() }
     }
 
     @Test fun backFindsThePageWhereItWasLeft() {
