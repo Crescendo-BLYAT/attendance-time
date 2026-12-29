@@ -136,8 +136,10 @@ class ExtraTest {
 
         // Unpaired on the PC while counts were waiting: they are gone, so nothing is claimed.
         a.start(); until("online again") { a.state.value.online }
+        // Someone not counted yet: the phone takes no count for any day but today.
+        val q = a.register(Repo.newId(), "Bea Santos", "", "female", listOf(face(2)), ByteArray(0), false)
         halt(); until("offline again") { !a.state.value.online }
-        a.show(null); a.begin(LocalDate.parse(day).plusDays(1).toString(), 0, 1439, "Hall"); a.counted(listOf(p)); a.endCounting()
+        a.show(null); a.begin(day, 0, 1439, "Hall"); a.counted(listOf(q)); a.endCounting()
         until("saved again") { a.state.value.waiting == 1 }
         a.stop(); launch()
         val id = pc("/a/state", null).getJSONArray("devices").getJSONObject(0).getString("id")
