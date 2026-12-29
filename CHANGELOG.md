@@ -6,6 +6,8 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+## 1.14.7 - 2026-12-29
+
 **Export chosen days**
 
 **PC and tablet**
