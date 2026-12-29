@@ -16,8 +16,8 @@ android {
         applicationId = "com.crescendotime.attendancetime"
         minSdk = 29
         targetSdk = 35
-        versionCode = 29
-        versionName = "1.14.5"
+        versionCode = 30
+        versionName = "1.14.6"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
