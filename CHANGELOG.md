@@ -6,6 +6,11 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+**A privacy policy**
+
+**Phone**
+- **Privacy policy:** the Google Play version links to it at the bottom of the home page. It says what is kept about the people counted, where it is and how to delete it.
+
 ## 1.14.8 - 2026-12-29
 
 **Nothing counts after time is up**

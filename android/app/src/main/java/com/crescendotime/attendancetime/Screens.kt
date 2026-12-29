@@ -357,6 +357,10 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     }
                     val mine = remember { version(context) }
                     T("Made by Crescendo_BLYAT" + if (mine != null) " \u00B7 v$mine" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
+                    // Google Play wants the privacy policy inside the app as well as in the store listing
+                    if (!BuildConfig.SELF_UPDATE) Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button) {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Crescendo-BLYAT/attendance-time/blob/main/docs/play/privacy-policy.md"))) } catch (e: ActivityNotFoundException) { note = "No app here can open the privacy policy" }
+                    }, Alignment.Center) { T("Privacy policy", size = 13.sp, color = C.blue) }
                 }
             }
         }
