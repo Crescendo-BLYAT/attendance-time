@@ -527,11 +527,14 @@ func by(r *http.Request) string {
 }
 
 func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Month string }
+	var q struct {
+		Month string
+		Days  []int // empty for the whole month
+	}
 	if !body(w, r, &q) {
 		return
 	}
-	f, err := a.st.Workbook(q.Month)
+	f, err := a.st.Workbook(q.Month, q.Days...)
 	if err != nil {
 		fail(w, 400, err)
 		return
@@ -542,20 +545,20 @@ func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	saveDownload(w, a.sys, q.Month, buf.Bytes())
+	saveDownload(w, a.sys, sheetName(q.Month, len(q.Days) > 0), buf.Bytes())
 }
 
 // saveDownload puts the month's sheet in Downloads and shows it.
-func saveDownload(w http.ResponseWriter, sys System, month string, file []byte) {
+func saveDownload(w http.ResponseWriter, sys System, base string, file []byte) {
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, "Downloads")
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = home
 	}
 	for i := 1; ; i++ {
-		name := "Attendance " + month + ".xlsx"
+		name := base + ".xlsx"
 		if i > 1 {
-			name = fmt.Sprintf("Attendance %s (%d).xlsx", month, i)
+			name = fmt.Sprintf("%s (%d).xlsx", base, i)
 		}
 		p := filepath.Join(dir, name)
 		out, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)

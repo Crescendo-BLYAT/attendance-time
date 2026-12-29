@@ -6,9 +6,10 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
-**Check for updates by hand**
+**Export chosen days, and check for updates by hand**
 
 **PC and tablet**
+- **Chosen days:** Save as Excel can now include only the dates you pick, such as every Sunday of the month plus a holiday.
 - **Check for updates:** a new button beside the version under Settings on the server asks GitHub right away.
 
 ## 1.14.5 - 2026-12-29

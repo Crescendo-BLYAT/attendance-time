@@ -90,6 +90,16 @@ Choosing from a short list (such as the room) opens a panel from the bottom of t
 - A panel from the bottom slides up into place over 250 ms while the page behind it dims, and slides back down over 200 ms however it is closed. This goes for every menu that opens from the bottom. Turning animations off in the system turns this off too.
 - On the phone the panel reaches the screen's bottom edge and keeps its content above the navigation bar. A dialog must draw behind the system bars for this (`decorFitsSystemWindows = false`), or Android leaves a strip of the page showing under the panel.
 
+## Picking days
+
+Choosing dates of one month (such as which days to export) is a box with:
+
+- Two pills side by side, "All days" and "Chosen days". The calendar shows only for the second.
+- A row of seven round weekday buttons, Monday first. Tapping one takes, or lets go of, every such day of the month.
+- The month as a grid with round dates, 44 high (36 in a low window). A small accent dot marks dates that have data. Chosen weekdays and dates fill with the main gradient.
+- One bold line that says the choice in words, such as "5 days: every Sunday, Fri 25".
+- The main button names the count, "Save 5 days", and is off while nothing is chosen.
+
 ## Long names
 
 Applies to all text a person typed, wherever it is shown. Text the app wrote itself may still wrap.

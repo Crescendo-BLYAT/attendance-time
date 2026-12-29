@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -122,6 +123,14 @@ func (s *Store) month(month string) (sheets, time.Time, error) {
 	return out, t, nil
 }
 
+// sheetName is the saved file's name, without the ending.
+func sheetName(month string, chosen bool) string {
+	if chosen {
+		return "Attendance " + month + " chosen days"
+	}
+	return "Attendance " + month
+}
+
 // pageName makes a room's name fit for an Excel page that is not in used yet.
 func pageName(name string, used map[string]bool) string {
 	clean := strings.Trim(strings.Map(func(r rune) rune {
@@ -150,10 +159,27 @@ func pageName(name string, used map[string]bool) string {
 }
 
 // Workbook builds the month's file: "Global" for Regular people, "New", then a page per room.
-func (s *Store) Workbook(month string) (*excelize.File, error) {
+// With chosen days only those dates get a column, and a room's page lists who was there on them.
+func (s *Store) Workbook(month string, chosen ...int) (*excelize.File, error) {
 	m, t, err := s.month(month)
 	if err != nil {
 		return nil, err
+	}
+	length := t.AddDate(0, 1, -1).Day()
+	dates := slices.Clone(chosen)
+	slices.Sort(dates)
+	dates = slices.Compact(dates)
+	if len(dates) > 0 && (dates[0] < 1 || dates[len(dates)-1] > length) {
+		return nil, errors.New("the chosen days are not valid")
+	}
+	if len(dates) == 0 {
+		for d := 1; d <= length; d++ {
+			dates = append(dates, d)
+		}
+	} else {
+		for i := range m.rooms {
+			m.rooms[i].Rows = slices.DeleteFunc(m.rooms[i].Rows, func(r *sheetRow) bool { return !slices.ContainsFunc(dates, r.has) })
+		}
 	}
 	f := excelize.NewFile()
 	f.SetSheetName("Sheet1", "Global")
@@ -191,7 +217,7 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 	}
 	title, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Arial", Size: 16, Bold: true}, Alignment: &excelize.Alignment{Vertical: "center", Indent: 1}})
 	hName, hDay, name, dot, total := style(true, false, true, ""), style(true, true, true, ""), style(false, false, false, ""), style(false, true, false, ""), style(true, true, true, "0;;")
-	days := t.AddDate(0, 1, -1).Day()
+	days := len(dates) // date columns
 	cell := func(c, r int) string { x, _ := excelize.CoordinatesToCellName(c, r); return x }
 	for _, p := range all {
 		sheet, list := p.sheet, p.list
@@ -212,18 +238,19 @@ func (s *Store) Workbook(month string) (*excelize.File, error) {
 			f.SetCellStr(sheet, cell(1, 3+i), r.ID)
 			f.SetCellStr(sheet, cell(2, 3+i), r.Name)
 		}
-		for d := 1; d <= days; d++ {
-			f.SetCellValue(sheet, cell(d+2, 2), d)
+		for col, d := range dates {
+			x := col + 3
+			f.SetCellValue(sheet, cell(x, 2), d)
 			c := 0
 			for i, r := range list {
 				if r.has(d) {
-					f.SetCellStr(sheet, cell(d+2, 3+i), "●")
+					f.SetCellStr(sheet, cell(x, 3+i), "●")
 					c++
 				}
 			}
 			// Value first so viewers that do not calculate still show the count.
-			f.SetCellValue(sheet, cell(d+2, last+1), c)
-			f.SetCellFormula(sheet, cell(d+2, last+1), fmt.Sprintf(`COUNTIF(%s:%s,"●")`, cell(d+2, 3), cell(d+2, last)))
+			f.SetCellValue(sheet, cell(x, last+1), c)
+			f.SetCellFormula(sheet, cell(x, last+1), fmt.Sprintf(`COUNTIF(%s:%s,"●")`, cell(x, 3), cell(x, last)))
 		}
 		for r := 2; r <= last+1; r++ {
 			f.SetRowHeight(sheet, r, 20)
@@ -256,13 +283,24 @@ func (s *Server) hMonth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	month := r.URL.Query().Get("month")
-	f, err := s.st.Workbook(month)
+	var days []int
+	if list := r.URL.Query().Get("days"); list != "" {
+		for _, x := range strings.Split(list, ",") {
+			d, err := strconv.Atoi(x)
+			if err != nil {
+				fail(w, 400, errors.New("the chosen days are not valid"))
+				return
+			}
+			days = append(days, d)
+		}
+	}
+	f, err := s.st.Workbook(month, days...)
 	if err != nil {
 		fail(w, 400, err)
 		return
 	}
 	defer f.Close()
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", `attachment; filename="Attendance `+month+`.xlsx"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+sheetName(month, len(days) > 0)+`.xlsx"`)
 	f.Write(w)
 }
