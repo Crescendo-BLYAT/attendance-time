@@ -72,6 +72,15 @@ func TestOnlyTheSessionsTimeCounts(t *testing.T) {
 		t.Fatal("a correction made afterwards is not orange", err)
 	}
 
+	for _, present := range []bool{false, true} {
+		if err := s.SetPresent(x.ID, a.ID, "PC", present, ms(11, 15)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if late(a) {
+		t.Fatal("ticking someone again must not change their colour")
+	}
+
 	f, err := s.Workbook("2026-12", 20)
 	if err != nil {
 		t.Fatal(err)

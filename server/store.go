@@ -800,13 +800,14 @@ func (s *Store) SetPresent(session, person, by string, present bool, at ...int64
 		if len(at) > 0 && at[0] > 0 {
 			when = at[0]
 		}
-		// Marked in time that was opened again: orange, like a count by the camera.
+		// First marked in time that was opened again: orange, like a count by the camera.
+		// Someone already listed keeps their colour, so unticking and ticking changes nothing.
 		_, late, err := timing(tx, session, when)
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,late,rev) VALUES(?,?,?,?,?,1,?,?)
-		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,late=excluded.late,rev=excluded.rev`,
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,rev=excluded.rev`,
 			session, person, present, s.now().UnixMilli(), by, late, rev)
 		return err
 	})
