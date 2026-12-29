@@ -6,6 +6,15 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+## 1.14.5 - 2026-12-29
+
+**New Android package name**
+
+**Android apps**
+- **Changed:** the apps are now `com.crescendotime.attendancetime`. Android sees them as new apps, so they do not install over 1.14.4 or older.
+- **To move:** let the old app send its waiting counts, install the new one, pair it again, then uninstall the old one. The Update button in an old app cannot do this.
+- **Tablet as server:** first back up the old app (Maintenance) and note the recovery code, then restore it in the new one.
+
 ## 1.14.4 - 2026-12-28
 
 **Offline and Online show within seconds**

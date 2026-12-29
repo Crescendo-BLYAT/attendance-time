@@ -36,6 +36,6 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
         </provider>
-        <receiver android:name="com.attendancetime.update.InstallReceiver" android:exported="false" />
+        <receiver android:name="com.crescendotime.attendancetime.update.InstallReceiver" android:exported="false" />
     </application>
 </manifest>

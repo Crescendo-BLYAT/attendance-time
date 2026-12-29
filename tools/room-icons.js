@@ -36,7 +36,7 @@ for (const [id, , , art] of ICONS) {
   fs.writeFileSync(path.join(shared, id + '.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 52 52" width="48" height="48" stroke-linecap="round" stroke-linejoin="round">${white(art)}${art}</svg>\n`);
 }
 const key = (e) => [...e.replace(/\uFE0F/g, '')].flatMap((c) => c.split('')).map((u) => '\\u' + u.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')).join('');
-fs.writeFileSync(path.join(app, 'java/com/attendancetime/app/RoomArt.kt'), `package com.attendancetime.app
+fs.writeFileSync(path.join(app, 'java/com/crescendotime/attendancetime/RoomArt.kt'), `package com.crescendotime.attendancetime
 
 /** Our drawing for each room emoji that has one. Written by tools/room-icons.js, do not edit. */
 val RoomArt = mapOf(

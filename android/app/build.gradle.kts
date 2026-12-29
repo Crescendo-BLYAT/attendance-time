@@ -10,14 +10,14 @@ plugins {
 val signing = Properties().apply { rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
 android {
-    namespace = "com.attendancetime.app"
+    namespace = "com.crescendotime.attendancetime"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.attendancetime.app"
+        applicationId = "com.crescendotime.attendancetime"
         minSdk = 29
         targetSdk = 35
-        versionCode = 28
-        versionName = "1.14.4"
+        versionCode = 29
+        versionName = "1.14.5"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {

@@ -15,10 +15,10 @@ val abis = (findProperty("abis") as String? ?: "arm64-v8a,armeabi-v7a").split(",
 val programs = layout.buildDirectory.dir("server")
 
 android {
-    namespace = "com.attendancetime.server"
+    namespace = "com.crescendotime.attendancetime.server"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.attendancetime.server"
+        applicationId = "com.crescendotime.attendancetime.server"
         minSdk = 29
         targetSdk = 35
         versionCode = fromPhone("versionCode").toInt()
@@ -29,7 +29,7 @@ android {
     flavorDimensions += "role"
     productFlavors {
         create("server") { dimension = "role"; manifestPlaceholders["label"] = "Attendance Server" }
-        create("client") { dimension = "role"; applicationId = "com.attendancetime.client"; manifestPlaceholders["label"] = "Attendance Client" }
+        create("client") { dimension = "role"; applicationId = "com.crescendotime.attendancetime.client"; manifestPlaceholders["label"] = "Attendance Client" }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

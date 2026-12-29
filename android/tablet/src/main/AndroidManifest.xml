@@ -40,6 +40,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <receiver android:name="com.attendancetime.update.InstallReceiver" android:exported="false" />
+        <receiver android:name="com.crescendotime.attendancetime.update.InstallReceiver" android:exported="false" />
     </application>
 </manifest>
