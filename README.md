@@ -222,13 +222,15 @@ On tablets and Windows, the bottom of the side menu, on the left, shows the vers
 
 When a newer release is out, a pale red warning with a **Get the update** button shows. On the PC and tablets it is at the top of **Today**, and on the phone above **Session**. It only shows when there is a newer version, and only once that version's file for the device is on the release.
 
+To look right away on the server, open **Settings** and tap **Check for updates** beside the version. On the PC it says whether you have the latest version, and a newer one brings up the warning at the top of Settings. On a tablet server it opens the **Update** page.
+
 - **Phone and tablet:** the button opens an **Update** page in the app, with what changed in every version you do not have yet and a **Download** button. The button shows the progress as it downloads, then Android asks whether to update. If you close that box, the button says **Install** and the file is not downloaded again.
 - **The first time**, Android also needs to be told that the app may install updates: tap **Settings**, turn on **Allow from this source**, and come back.
 - **Windows:** the button opens the [Releases page](https://github.com/Crescendo-BLYAT/attendance-time/releases/latest). So does a tablet client that is older than the server it helps.
 
 Android only installs an update signed with the same key as the app you have. Apps up to 1.13.2 have no Update page, so update to the next version the old way. Since 1.14.5 the apps have the package name `com.crescendotime.attendancetime`, so an older app cannot update to it: install the new app, pair it again and uninstall the old one.
 
-Each app asks GitHub for the latest release when it opens, then once a day. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Opening the Update page also reads the changelog from GitHub, and **Download** fetches the new file from there. Without internet nothing happens.
+Each app asks GitHub for the latest release when it opens, then once a day, and when you tap **Check for updates**. Nothing about you, your device or your list is sent, though GitHub sees the internet address the question comes from, as with any web page. Opening the Update page also reads the changelog from GitHub, and **Download** fetches the new file from there. Without internet nothing happens.
 
 ## Privacy and security
 

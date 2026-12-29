@@ -223,6 +223,10 @@ Shown on the first page when a newer release is out. It is the same pastel red i
 
 <img src="warning-sign.svg" width="96" alt="Yellow warning sign">
 
+### Check for updates
+
+The server's Settings page has a small **Check for updates** button at the end of the Version row ("Version X" with the app name under it). It reads **Checking…** and is disabled while it asks. On Windows a toast says the answer, and a newer version also puts the warning at the top of Settings. On Android it opens the Update page, whose Back returns to Settings.
+
 ### Update page
 
 On Android, "Get the update" opens a page in the app (slides in like any other).

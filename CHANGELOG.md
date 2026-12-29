@@ -6,6 +6,11 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+**Check for updates by hand**
+
+**PC and tablet**
+- **Check for updates:** a new button beside the version under Settings on the server asks GitHub right away.
+
 ## 1.14.5 - 2026-12-29
 
 **New Android package name**

@@ -16,7 +16,7 @@ views.settings = () => {
   return `<div class="head"><h1>Settings</h1></div>
   ${card(`${tile('tablet', 'xl')}<div style="flex:1"><b style="font-size:22px;line-height:30px">The server is running</b><p class="sub">${cut(S.name)}, ${S.ips.length ? ip : 'not on a network'}. ${o.awake ? 'It keeps working with the screen off or another app open.' : 'Android may pause it while the screen is off.'}</p></div>${btn('Stop', 'stop', 'warn', 'power')}`, 'pad hero')}
   <div class="two"><div class="col">${part('Always on', card(flip(tile('moon', 'hot'), 'Run with the screen off', 'Keep the tablet plugged in. When off, phones may have to wait until the screen is on', 'awake', o.awake) + flip(tile('power', 'hot'), 'Start with the tablet', 'Runs again by itself after a restart, once the tablet is unlocked', 'boot', o.boot) + row(tile('shield'), 'Battery', o.battery ? 'Android lets it run without limits' : 'Android may stop the server to save power', o.battery ? `<span class="st ok">${dot('on')}Allowed</span>` : btn('Allow', 'battery', 'go'))))}
-  ${part('This tablet', card(row(tile('tablet'), 'Name shown on the phones', cut(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}</span>`) + row(tile('tag'), 'Version', 'Attendance Server', `<span class="sub">${esc(S.version)}</span>`)))}</div>
+  ${part('This tablet', card(row(tile('tablet'), 'Name shown on the phones', cut(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}</span>`) + versionRow()))}</div>
   <div class="col">${part('Privacy', card(flip(tile('lock', 'hot'), 'Lock the server app', o.canLock ? 'Fingerprint or tablet PIN before anyone sees names and photos' : 'Set a PIN or fingerprint in the tablet settings first', 'lock', o.lock, o.canLock ? '' : 'disabled') + oldRow()))}
   ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Only needed when looking for a problem. Turning it off deletes the log', 'debug', S.debug)))}${support()}</div></div>`;
 };
@@ -43,13 +43,18 @@ views.update = () => {
   h += u.notes.map((n) => part(`${esc(n.version)}<em>New</em><span class="sub">${/^\d{4}-\d\d-\d\d$/.test(n.date) ? day(n.date) : ''}</span>`, card(n.lines.map(([k, t]) => `<p class="${k === '-' ? 'li' : k === '#' ? 'sh' : ''}">${bold(t)}</p>`).join(''), 'notes'))).join('');
   return h + `<div class="upfoot">${u.error ? `<p class="bad">${esc(u.error)}</p>` : ''}${foot}</div></div>`;
 };
-acts.updateback = () => go('today');
+// The update page goes back to where it was opened from. On the tablet, Check for updates opens it,
+// which asks GitHub again.
+let updateFrom = 'today';
+const openUpdate = () => leave(() => { updateFrom = view === 'settings' ? view : 'today'; App.updateOpen(); go('update'); });
+if (canUpdate) acts.checkupdate = openUpdate;
+acts.updateback = () => go(updateFrom);
 acts.updatego = () => {
   if (!App.updatePress()) ask('Allow app installs', `Your tablet needs your permission to install updates from this app. Turn on Allow from this source, then come back.`, 'Settings', () => App.updateAllow());
 };
 if (canUpdate) document.addEventListener('click', (e) => {
   if (!e.target.closest('a[data-link=releases]')) return;
-  e.preventDefault(); App.updateOpen(); leave(() => go('update'));
+  e.preventDefault(); openUpdate();
 });
 
 // What the Android app tells the page.

@@ -32,6 +32,22 @@ setInterval(checkUpdate, 10 * 60 * 1000);
 const warnSign = '<svg viewBox="30 40 576 522" aria-hidden="true"><path d="M286 66C302 42 334 42 350 66L592 500C604 528 590 550 562 550H72C44 550 32 528 44 500Z" fill="#ffd21f" stroke="#7a3d00" stroke-width="18" stroke-linejoin="round"/><path d="M280 245C280 200 356 200 356 245L336 385C334 405 302 405 300 385Z" fill="#24150d"/><circle cx="318" cy="456" r="37" fill="#24150d"/></svg>';
 const updateNote = () => newer.latest ? `<div class="update">${warnSign}<div><b>Version ${esc(newer.latest)} is out</b><p>You have ${esc(newer.have)}. Update the server and every phone together.</p></div><a href="https://github.com/Crescendo-BLYAT/attendance-time/releases/latest" target="_blank" rel="noreferrer" data-link="releases">Get the update</a></div>` : '';
 
+// The version on the Settings page, with the button that asks GitHub right away.
+let checking = false;
+const versionRow = () => row(tile('tag'), 'Version ' + esc(S.version), 'Attendance Server', `<button class="btn sm" data-do="checkupdate" ${checking ? 'disabled' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>`);
+acts.checkupdate = async () => {
+  checking = true; draw(true);
+  try {
+    const r = await api('/local/update?now=1');
+    newer = r;
+    if (r.state === 'current') toast('You have the latest version');
+    else if (r.state === 'soon') toast('A new version is being uploaded. Try again in a few minutes');
+    else if (r.state === 'unreachable') toast('GitHub cannot be reached. Check the internet connection');
+    else toast('Version ' + r.latest + ' is out');
+  } catch (e) { toast(e.message); }
+  checking = false; draw(true);
+};
+
 views.today = () => {
   const s = shown && S.sessions.find((x) => x.id === shown) || current(), past = S.sessions.filter((x) => !s || x.id !== s.id).slice(0, 12);
   let h = updateNote() + `<div class="head"><h1>${s ? day(s.date) : 'Today'}</h1><div class="act">${shown ? btn('Back to today', 'now', '') : ''}${s ? btn(s.closed ? 'Open again' : 'End session', 'close', '') + btn('Delete', 'delsession', 'warn') : ''}</div></div>`;
@@ -226,9 +242,9 @@ views.care = () => {
 const oldRow = () => row(tile('today', 'hot'), 'Delete old attendance by itself', 'Checked once a day, after the backup', `<select id="oldmonths" style="flex:none" aria-label="Delete old attendance">${[0, 6, 12, 24, 36].map((x) => `<option value="${x}" ${x === S.autoMonths ? 'selected' : ''}>${x ? 'After ' + x + ' months' : 'Never'}</option>`).join('')}</select>`);
 views.settings = () => {
   const ip = S.ips.length ? esc(S.ips[0]) : 'Not on a network';
-  return `<div class="head"><h1>Settings</h1></div>
+  return updateNote() + `<div class="head"><h1>Settings</h1></div>
   ${card(`${tile('pc', 'xl')}<div style="flex:1"><b style="font-size:22px;line-height:30px">The server is running</b><p class="sub">${cut(S.name)}, ${S.ips.length ? ip : 'not on a network'}. Closing the window leaves it running in the tray.</p></div>`, 'pad hero')}
-  <div class="two"><div class="col">${part('This PC', card(row(tile('pc'), 'Name shown on the phones', cut(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}${S.ips.length ? ', port ' + S.port : ''}</span>`) + row(tile('tag'), 'Version', 'Attendance Server', `<span class="sub">${esc(S.version)}</span>`)))}
+  <div class="two"><div class="col">${part('This PC', card(row(tile('pc'), 'Name shown on the phones', cut(S.name), btn('Change', 'rename')) + row(tile('net'), 'Address', 'Phones find it by themselves', `<span class="sub">${ip}${S.ips.length ? ', port ' + S.port : ''}</span>`) + versionRow()))}
   ${part('Always on', card(flip(tile('clock', 'hot'), 'Start with Windows', 'Opens quietly in the tray', 'autostart', S.autostart)))}</div>
   <div class="col">${part('Privacy', card(oldRow()))}
   ${part('Problems', card(flip(tile('settings', 'hot'), 'Debug logging', 'Writes server.log in the data folder. Only needed when looking for a problem. Turning it off deletes the file', 'debug', S.debug)))}${support()}</div></div>`;

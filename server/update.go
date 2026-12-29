@@ -3,7 +3,8 @@ package main
 // Says when a newer release is out, so the window can show a warning with a link to
 // it. This is the only thing that goes to the internet: one question to GitHub for the
 // latest release, with nothing about this device or the list in it. It is asked when
-// the program opens and then once a day. Without internet it stays quiet.
+// the program opens and then once a day, and when the Check for updates button is pressed.
+// Without internet the daily question stays quiet.
 
 import (
 	"encoding/json"
@@ -23,6 +24,7 @@ type updateCheck struct {
 	asked, next time.Time
 	tag         string
 	files       []string
+	reached     bool // the last question got an answer
 }
 
 var updates = &updateCheck{url: latestRelease}
@@ -34,24 +36,56 @@ func (u *updateCheck) newer(now time.Time, have, prefix, suffix string) string {
 	defer u.mu.Unlock()
 	if !now.Before(u.next) || now.Before(u.asked) {
 		u.asked, u.next = now, now.Add(time.Hour) // soon again when this fails
-		if tag, files, ok := u.ask(); ok {
+		tag, files, ok := u.ask()
+		if u.reached = ok; ok {
 			u.tag, u.files, u.next = tag, files, now.Add(24*time.Hour)
 		}
 	}
+	latest, soon := u.offer(have, prefix, suffix)
+	if soon {
+		// Files are attached by hand after publishing. An answer from before this device's
+		// file is there does not count, so the next look asks again (at most once a minute).
+		if again := u.asked.Add(time.Minute); u.next.After(again) {
+			u.next = again
+		}
+	}
+	return latest
+}
+
+// look is newer for the Check for updates button: it asks GitHub right away and also says
+// how that went, as "new", "current", "soon" (released, this device's file is not there
+// yet) or "unreachable".
+func (u *updateCheck) look(now time.Time, have, prefix, suffix string) (latest, state string) {
+	u.mu.Lock()
+	u.next = time.Time{}
+	u.asked = time.Time{}
+	u.mu.Unlock()
+	latest = u.newer(now, have, prefix, suffix)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	switch {
+	case !u.reached:
+		return latest, "unreachable"
+	case latest != "":
+		return latest, "new"
+	case later(u.tag, have):
+		return "", "soon"
+	}
+	return "", "current"
+}
+
+// offer gives the known release's version when it is newer than have and has this
+// device's file. soon says it is newer but the file is not attached yet.
+func (u *updateCheck) offer(have, prefix, suffix string) (latest string, soon bool) {
 	if !later(u.tag, have) {
-		return ""
+		return "", false
 	}
 	for _, f := range u.files {
 		if strings.HasPrefix(f, prefix) && strings.HasSuffix(f, suffix) {
-			return strings.TrimPrefix(u.tag, "v")
+			return strings.TrimPrefix(u.tag, "v"), false
 		}
 	}
-	// Files are attached by hand after publishing. An answer from before this device's
-	// file is there does not count, so the next look asks again (at most once a minute).
-	if soon := u.asked.Add(time.Minute); u.next.After(soon) {
-		u.next = soon
-	}
-	return ""
+	return "", true
 }
 
 func (u *updateCheck) ask() (string, []string, bool) {
@@ -114,10 +148,15 @@ func later(a, b string) bool {
 }
 
 // replyUpdate answers the window. app is "Server" or "Client".
-func replyUpdate(w http.ResponseWriter, app string) {
+func replyUpdate(w http.ResponseWriter, r *http.Request, app string) {
 	prefix, suffix := "AttendanceTime-Setup-", ".exe"
 	if machine == "tablet" {
 		prefix, suffix = "AttendanceTablet"+app+"-", ".apk"
+	}
+	if r.URL.Query().Get("now") != "" {
+		latest, state := updates.look(time.Now(), version, prefix, suffix)
+		reply(w, 200, map[string]string{"have": version, "latest": latest, "state": state})
+		return
 	}
 	reply(w, 200, map[string]string{"have": version, "latest": updates.newer(time.Now(), version, prefix, suffix)})
 }

@@ -41,9 +41,25 @@ func TestUpdateCheck(t *testing.T) {
 	ask(0, "", 1) // published, nothing attached yet
 	ask(time.Second, "", 1)
 	body = `{"tag_name":"v1.11.0","assets":[{"name":"AttendanceTime-Setup-1.11.0.exe"}]}`
-	ask(time.Minute, "1.11.0", 2) // the early answer did not count
+	ask(time.Minute, "1.11.0", 2)  // the early answer did not count
 	ask(24*time.Hour, "1.11.0", 2) // once a day
 	status = 500
 	ask(26*time.Hour, "1.11.0", 3) // a failure keeps what was known
 	ask(26*time.Hour+time.Minute, "1.11.0", 3)
+
+	// The button asks right away and says how it went.
+	press := func(after time.Duration, have, want, wantState string) {
+		t.Helper()
+		before := calls
+		got, state := u.look(at.Add(after), have, "AttendanceTime-Setup-", ".exe")
+		if got != want || state != wantState || calls != before+1 {
+			t.Fatalf("after %v: %q %q with %d calls, want %q %q with %d", after, got, state, calls, want, wantState, before+1)
+		}
+	}
+	press(27*time.Hour, "1.10.0", "1.11.0", "unreachable") // what was known still shows
+	status = 200
+	press(27*time.Hour, "1.10.0", "1.11.0", "new")
+	press(27*time.Hour, "1.11.0", "", "current")
+	body = `{"tag_name":"v1.12.0","assets":[]}`
+	press(27*time.Hour, "1.11.0", "", "soon")
 }
