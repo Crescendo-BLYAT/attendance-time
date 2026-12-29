@@ -6,6 +6,21 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 
 ## Unreleased
 
+**Nothing counts after time is up**
+
+**Phone**
+- **Fixed:** at the end time, or when the session is ended on the server, the phone leaves the camera, goes back to the home page and **Start counting** turns grey.
+- **Changed:** counting now always stops at the end time, so the **Stop at end time** switch is gone.
+
+**Server and apps**
+- **Fixed:** counts made after the session ended are thrown away, also from a phone that was away at the time.
+- **Orange dot:** people counted after **Open again** have an orange dot, on screen and in the Excel file.
+
+**PC and tablet**
+- **Fixed:** "Not seen" stays on one line.
+
+Update the server and the phones together.
+
 ## 1.14.7 - 2026-12-29
 
 **Export chosen days**
