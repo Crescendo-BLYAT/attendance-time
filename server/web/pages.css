@@ -22,7 +22,7 @@ input[type=checkbox]:not(.sw){width:24px;height:24px}
 .col{display:flex;flex-direction:column;gap:18px;min-width:0}
 section{min-width:0}
 .two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.names{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+.names{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
 .names button{min-height:52px;font-size:16px}
 .big span{font-size:68px;line-height:70px}
 .bar{height:10px;border-radius:5px;background:var(--chip);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;border-radius:5px;background:var(--go)}
@@ -63,7 +63,7 @@ dialog h3 .cut{max-width:min(calc(100% - 1.5ch),30ch)}
 .sheet tr>:nth-child(2){position:sticky;left:92px;z-index:1;min-width:168px;max-width:220px;padding:0 8px 0 18px;text-align:left;font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet tr>:last-child{padding-right:8px;text-align:center}
 .sheet thead th{position:sticky;top:0;z-index:2;padding-top:10px;padding-bottom:4px;line-height:16px}.sheet thead th:first-child,.sheet thead th:nth-child(2){z-index:3}
-.sheet td{color:var(--blue)}.sheet .now{background:var(--soft)}
+.sheet td{color:var(--blue)}.sheet .late{color:var(--orange)}.sheet .now{background:var(--soft)}
 .sheet tfoot td{position:sticky;bottom:0;z-index:2;height:42px;font-weight:700;color:var(--text);border-top:2px solid var(--dash)}.sheet tfoot td:first-child,.sheet tfoot td:nth-child(2){z-index:3}
 dialog{width:480px}
 dialog .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}

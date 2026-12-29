@@ -73,6 +73,9 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 - **Switches:** 54 by 30, green when on.
 - **Suggestions while typing:** a rounded list (20 radius, hairline edge) right under the field, five at most. Each row has the photo (rounded square, 44 to 48; initials without one), the name with the typed part in accent text, and a caption that tells namesakes apart. It floats over the page on desktop and pushes content down on phones and in dialogs.
 - **People in lists:** their photo as a rounded square (36 on desktop, 42 on phones), initials until it loads or without one, an orange edge for unknown people. Load only rows near the screen.
+- **Status beside a name** (a time, "Not seen", "By hand") stays on one line; the name is what shortens. A grid of names uses columns at least 270 wide, so names still read.
+- **Status dots:** green for counted, grey for not seen. In Attendance Time an orange dot also marks a count made after a session was opened again, on screen and in the Excel file.
+- **A main button that cannot be used** turns quiet grey with secondary text and no icon, and its words say why ("End time has passed", "Session has ended").
 - **Adding to a list:** a dashed `+ Add another …` card at the end. Never empty placeholder rows.
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.

@@ -54,8 +54,10 @@ type Session struct {
 	By      string `json:"by"`
 	Closed  bool   `json:"closed"`
 	Deleted bool   `json:"deleted,omitempty"`
-	Count   int    `json:"count"`
-	Rev     int64  `json:"rev"`
+	// Reopened is set from Open again until the session is ended once more.
+	Reopened bool  `json:"reopened"`
+	Count    int   `json:"count"`
+	Rev      int64 `json:"rev"`
 }
 
 type Mark struct {
@@ -66,6 +68,7 @@ type Mark struct {
 	Device  string `json:"device"`
 	Manual  bool   `json:"manual"`
 	Room    string `json:"room,omitempty"` // where the camera saw them
+	Late    bool   `json:"late"`           // counted after the session was opened again
 	Rev     int64  `json:"rev"`
 }
 
@@ -125,11 +128,11 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema + codeSchema + roomSchema); err != nil {
+	if _, err = db.Exec(schema + rollSchema + numberSchema + helperSchema + codeSchema + roomSchema + reopenSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if err = roomsUpgrade(db); err != nil {
+	if err = errors.Join(roomsUpgrade(db), timingUpgrade(db)); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -567,8 +570,8 @@ func (s *Store) MergePeople(keep, drop string) error {
 			return err
 		}
 		for _, q := range []string{
-			`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,rev) SELECT session_id,?1,present,seen_at,device,manual,room,?2 FROM presence WHERE person_id=?3 AND present=1
-			 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,room=CASE WHEN excluded.room<>'' AND (presence.room='' OR presence.present=0 OR excluded.seen_at<presence.seen_at) THEN excluded.room ELSE presence.room END,seen_at=CASE WHEN presence.present=1 THEN MIN(presence.seen_at,excluded.seen_at) ELSE excluded.seen_at END,rev=excluded.rev`,
+			`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,late,rev) SELECT session_id,?1,present,seen_at,device,manual,room,late,?2 FROM presence WHERE person_id=?3 AND present=1
+			 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,room=CASE WHEN excluded.room<>'' AND (presence.room='' OR presence.present=0 OR excluded.seen_at<presence.seen_at) THEN excluded.room ELSE presence.room END,seen_at=CASE WHEN presence.present=1 THEN MIN(presence.seen_at,excluded.seen_at) ELSE excluded.seen_at END,late=CASE WHEN presence.present=1 THEN MIN(presence.late,excluded.late) ELSE excluded.late END,rev=excluded.rev`,
 			`UPDATE presence SET present=0,rev=?2 WHERE person_id=?3 AND ?1<>''`,
 			`UPDATE faces SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
 			`UPDATE OR IGNORE photos SET person_id=?1 WHERE person_id=?3 AND ?2>0`,
@@ -612,7 +615,8 @@ func (s *Store) Duplicates() ([]Pair, error) {
 
 const sessionCols = `SELECT s.id,s.date,s.start_min,s.end_min,
  IFNULL((SELECT group_concat(room,', ') FROM (SELECT DISTINCT room FROM presence WHERE session_id=s.id AND present=1 AND room<>'' ORDER BY room COLLATE NOCASE)),s.room),s.created_by,s.closed,s.deleted,s.rev,
- (SELECT COUNT(*) FROM presence p JOIN people q ON q.id=p.person_id WHERE p.session_id=s.id AND p.present=1) FROM sessions s `
+ (SELECT COUNT(*) FROM presence p JOIN people q ON q.id=p.person_id WHERE p.session_id=s.id AND p.present=1),
+ EXISTS(SELECT 1 FROM reopenings WHERE session_id=s.id AND closed=0) FROM sessions s `
 
 type querier interface {
 	Query(string, ...any) (*sql.Rows, error)
@@ -627,7 +631,7 @@ func scanSessions(q querier, where string, a ...any) ([]Session, error) {
 	out := []Session{}
 	for rows.Next() {
 		var x Session
-		if err := rows.Scan(&x.ID, &x.Date, &x.Start, &x.End, &x.Room, &x.By, &x.Closed, &x.Deleted, &x.Rev, &x.Count); err != nil {
+		if err := rows.Scan(&x.ID, &x.Date, &x.Start, &x.End, &x.Room, &x.By, &x.Closed, &x.Deleted, &x.Rev, &x.Count, &x.Reopened); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -640,8 +644,10 @@ func (s *Store) Sessions(limit int) ([]Session, error) {
 }
 
 // JoinSession returns the session already running in that time frame, or starts one,
-// so every phone in the building counts into the same list. late is for a count made
-// while the PC was away: it also belongs to a session that has ended since.
+// so every phone in the building counts into the same list. A session ended by hand
+// answers for its own time frame, closed, so that nothing starts over beside it. late
+// is for a count made while the PC was away: it also belongs to a session that has
+// ended since, unless it asks for hours the PC has set anew.
 func (s *Store) JoinSession(x Session, late bool) (Session, bool, error) {
 	if _, err := time.Parse("2006-01-02", x.Date); err != nil {
 		return x, false, errors.New("the date is not valid")
@@ -649,10 +655,21 @@ func (s *Store) JoinSession(x Session, late bool) (Session, bool, error) {
 	if x.Start < 0 || x.End > 1440 || x.End <= x.Start {
 		return x, false, errors.New("the end time must be after the start time")
 	}
+	set := s.When()
+	anew := x.Start == set.From && x.End == set.Till
+	// A live count does not go into a session whose time has run out.
+	over := -1
+	if n := s.now(); !late && x.Date == n.Format("2006-01-02") {
+		over = n.Hour()*60 + n.Minute()
+	}
 	joined := false
 	err := s.write(func(tx *sql.Tx, rev int64) error {
-		// The one that overlaps most wins.
-		l, err := scanSessions(tx, `WHERE s.deleted=0 AND (s.closed=0 OR ?) AND s.date=? AND s.start_min<? AND s.end_min>? ORDER BY s.closed,MIN(s.end_min,?)-MAX(s.start_min,?) DESC LIMIT 1`, late, x.Date, x.End, x.Start, x.End, x.Start)
+		// An open one wins, then the one that overlaps most.
+		l, err := scanSessions(tx, `WHERE s.deleted=0 AND s.date=?
+		 AND (s.closed=0 AND s.start_min<? AND s.end_min>? AND (s.end_min>? OR EXISTS(SELECT 1 FROM reopenings WHERE session_id=s.id AND closed=0))
+		  OR s.closed=1 AND (s.start_min=? AND s.end_min=? OR ? AND s.start_min<? AND s.end_min>?))
+		 ORDER BY s.closed,MIN(s.end_min,?)-MAX(s.start_min,?) DESC LIMIT 1`,
+			x.Date, x.End, x.Start, over, x.Start, x.End, late && !anew, x.End, x.Start, x.End, x.Start)
 		if err != nil {
 			return err
 		}
@@ -660,16 +677,30 @@ func (s *Store) JoinSession(x Session, late bool) (Session, bool, error) {
 			x, joined = l[0], true
 			return nil
 		}
-		x.ID, x.Rev = newID(), rev
+		x.ID, x.Rev, x.Closed, x.Reopened = newID(), rev, false, false
 		_, err = tx.Exec(`INSERT INTO sessions(id,date,start_min,end_min,room,created_by,rev) VALUES(?,?,?,?,?,?,?)`, x.ID, x.Date, x.Start, x.End, x.Room, x.By, rev)
 		return err
 	})
 	return x, joined, err
 }
 
+// CloseSession is End session, or with closed false, Open again.
 func (s *Store) CloseSession(id string, closed bool) error {
 	return s.write(func(tx *sql.Tx, rev int64) error {
-		return one(tx.Exec(`UPDATE sessions SET closed=?,rev=? WHERE id=? AND deleted=0`, closed, rev, id))
+		now := s.now().UnixMilli()
+		if closed {
+			// The first end is kept: what was seen before it counts as on time.
+			if err := one(tx.Exec(`UPDATE sessions SET closed=1,ended_at=CASE ended_at WHEN 0 THEN ? ELSE ended_at END,rev=? WHERE id=? AND deleted=0`, now, rev, id)); err != nil {
+				return err
+			}
+			_, err := tx.Exec(`UPDATE reopenings SET closed=? WHERE session_id=? AND closed=0`, now, id)
+			return err
+		}
+		if err := one(tx.Exec(`UPDATE sessions SET closed=0,rev=? WHERE id=? AND deleted=0`, rev, id)); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`INSERT INTO reopenings(session_id,opened) SELECT ?1,?2 WHERE NOT EXISTS(SELECT 1 FROM reopenings WHERE session_id=?1 AND closed=0)`, id, now)
+		return err
 	})
 }
 
@@ -694,8 +725,8 @@ type MarkResult struct {
 func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, error) {
 	out := []MarkResult{}
 	err := s.write(func(tx *sql.Tx, rev int64) error {
-		var date, first string
-		if err := tx.QueryRow(`SELECT date,room FROM sessions WHERE id=? AND deleted=0`, session).Scan(&date, &first); errors.Is(err, sql.ErrNoRows) {
+		var first string
+		if err := tx.QueryRow(`SELECT room FROM sessions WHERE id=? AND deleted=0`, session).Scan(&first); errors.Is(err, sql.ErrNoRows) {
 			return Refusal("this session was removed on the server")
 		} else if err != nil {
 			return err
@@ -706,12 +737,17 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 			if err := tx.QueryRow(`SELECT COUNT(*) FROM people WHERE id=? AND deleted=0`, m.Person).Scan(&alive); err != nil {
 				return err
 			}
-			if alive == 1 && time.UnixMilli(m.At).Format("2006-01-02") == date {
+			// Seen outside the session's time: thrown away.
+			counts, late, err := timing(tx, session, m.At)
+			if err != nil {
+				return err
+			}
+			if alive == 1 && counts {
 				room := cleanRoom(m.Room)
 				if room == "" { // a phone from before rooms were kept on each mark
 					room = cleanRoom(first)
 				}
-				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,rev) VALUES(?,?,1,?,?,0,?,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, room, rev)
+				res, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,late,rev) VALUES(?,?,1,?,?,0,?,?,?) ON CONFLICT DO NOTHING`, session, m.Person, m.At, device, room, late, rev)
 				if err != nil {
 					return err
 				}
@@ -727,7 +763,7 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 					if !present { // someone took this person off by hand; the camera does not undo that
 						r.Status = "removed"
 					} else if m.At < r.At { // a phone that was offline saw them earlier
-						res, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,room=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, room, rev, session, m.Person)
+						res, err := tx.Exec(`UPDATE presence SET seen_at=?,device=?,room=?,late=?,rev=? WHERE session_id=? AND person_id=? AND manual=0`, m.At, device, room, late, rev, session, m.Person)
 						if err != nil {
 							return err
 						}
@@ -759,14 +795,14 @@ func (s *Store) SetPresent(session, person, by string, present bool) error {
 			return Refusal("not found")
 		}
 		_, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,?,?,?,1,?)
-		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,rev=excluded.rev`,
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,late=0,rev=excluded.rev`,
 			session, person, present, s.now().UnixMilli(), by, rev)
 		return err
 	})
 }
 
 func (s *Store) Marks(session string, since int64) ([]Mark, error) {
-	rows, err := s.db.Query(`SELECT session_id,person_id,present,seen_at,device,manual,room,rev FROM presence WHERE session_id=? AND rev>? ORDER BY seen_at`, session, since)
+	rows, err := s.db.Query(`SELECT session_id,person_id,present,seen_at,device,manual,room,late,rev FROM presence WHERE session_id=? AND rev>? ORDER BY seen_at`, session, since)
 	if err != nil {
 		return nil, err
 	}
@@ -774,7 +810,7 @@ func (s *Store) Marks(session string, since int64) ([]Mark, error) {
 	out := []Mark{}
 	for rows.Next() {
 		var m Mark
-		if err := rows.Scan(&m.Session, &m.Person, &m.Present, &m.At, &m.Device, &m.Manual, &m.Room, &m.Rev); err != nil {
+		if err := rows.Scan(&m.Session, &m.Person, &m.Present, &m.At, &m.Device, &m.Manual, &m.Room, &m.Late, &m.Rev); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

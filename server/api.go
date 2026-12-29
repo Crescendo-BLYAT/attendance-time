@@ -421,6 +421,14 @@ func (s *Server) hUnknown(w http.ResponseWriter, r *http.Request, d Device) {
 		return
 	}
 	q.Person.CreatedBy = d.Name
+	// A stranger seen outside the session's time is not added at all.
+	if ok, err := s.st.Counts(q.Session, q.At); err != nil {
+		fail(w, 503, err)
+		return
+	} else if !ok {
+		failFor(w, 400, Refusal("seen outside the session's time"))
+		return
+	}
 	p, err := s.st.AddUnknown(q.Person, d.ID)
 	if err != nil {
 		failFor(w, 400, err)

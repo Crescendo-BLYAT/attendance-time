@@ -40,7 +40,9 @@ data class Person(val id: String, val name: String, val birthday: String, val ge
     }
 }
 fun showNumber(n: Long) = "AT-" + n.toString().padStart(5, '0')
-data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int) {
+data class Session(val id: String, val date: String, val start: Int, val end: Int, val room: String, val closed: Boolean, val count: Int,
+    /** Opened again by hand on the server: it counts until the session is ended once more. */
+    val reopened: Boolean = false) {
     /** Begun without the PC, which has not heard of it yet. */
     val local get() = id.startsWith(Repo.LOCAL)
 }
@@ -210,7 +212,7 @@ class Api(private val host: String, private val port: Int, private val print: St
 fun JSONObject.person() = Person(getString("id"), getString("name"), optString("birthday"), optString("gender"), getString("status"),
     optJSONArray("faces")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } } ?: emptyList(), optBoolean("hasPhoto"),
     optLong("num"), optJSONArray("was")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList())
-fun JSONObject.session() = Session(getString("id"), getString("date"), getInt("start"), getInt("end"), optString("room"), optBoolean("closed"), optInt("count"))
+fun JSONObject.session() = Session(getString("id"), getString("date"), getInt("start"), getInt("end"), optString("room"), optBoolean("closed"), optInt("count"), optBoolean("reopened"))
 fun Plan.json() = JSONObject().put("rooms", JSONArray().also { a -> rooms.forEach { a.put(JSONObject().put("name", it.name).put("icon", it.icon)) } }).put("when", JSONObject().put("day", day).put("from", from).put("till", till))
 /** Reads "rooms" and "when" as the server sends them. Null from a server that has neither. */
 fun JSONObject.plan(): Plan? {

@@ -45,6 +45,9 @@ func (s *Store) AddReview(x Review) error {
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM reviews WHERE id=?`, x.ID).Scan(&n); err != nil || n > 0 {
 			return err
 		}
+		if counts, _, err := timing(tx, x.Session, x.At); err != nil || !counts {
+			return err
+		}
 		if seen, err := allCounted(tx, x.Session, p.Faces); err != nil {
 			return err
 		} else if seen { // only a worse look at someone this session already has
@@ -244,14 +247,18 @@ func (s *Store) SettleReview(id, person, name string) error {
 				return Refusal("not found")
 			}
 		}
+		_, late, err := timing(tx, x.Session, x.At)
+		if err != nil {
+			return err
+		}
 		// A session deleted meanwhile has nothing to count in; the person still counts as decided.
-		if _, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,rev) SELECT id,?,1,?,?,1,IFNULL((SELECT room FROM reviews WHERE id=?),''),? FROM sessions WHERE id=? AND deleted=0
-		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,manual=1,rev=excluded.rev WHERE presence.present=0`, person, x.At, "this "+machine, id, rev, x.Session); err != nil {
+		if _, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,room,late,rev) SELECT id,?,1,?,?,1,IFNULL((SELECT room FROM reviews WHERE id=?),''),?,? FROM sessions WHERE id=? AND deleted=0
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=1,manual=1,late=excluded.late,rev=excluded.rev WHERE presence.present=0`, person, x.At, "this "+machine, id, late, rev, x.Session); err != nil {
 			return err
 		}
 		// Counted already, but this face was seen before that: the first sighting is the one kept.
-		if _, err := tx.Exec(`UPDATE presence SET seen_at=r.seen_at,device=r.device,room=r.room,rev=?1 FROM (SELECT seen_at,device,room FROM reviews WHERE id=?2) r
-			WHERE session_id=?3 AND person_id=?4 AND present=1 AND manual=0 AND r.seen_at<presence.seen_at`, rev, id, x.Session, person); err != nil {
+		if _, err := tx.Exec(`UPDATE presence SET seen_at=r.seen_at,device=r.device,room=r.room,late=?5,rev=?1 FROM (SELECT seen_at,device,room FROM reviews WHERE id=?2) r
+			WHERE session_id=?3 AND person_id=?4 AND present=1 AND manual=0 AND r.seen_at<presence.seen_at`, rev, id, x.Session, person, late); err != nil {
 			return err
 		}
 		return closeReview(tx, id)

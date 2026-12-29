@@ -17,6 +17,7 @@ type sheetRow struct {
 	ID   string `json:"id"` // shown number, such as AT-00001
 	Name string `json:"name"`
 	Days []int  `json:"days"`
+	Late []int  `json:"late,omitempty"` // days counted after the session was opened again
 }
 
 func (r *sheetRow) has(d int) bool { return slices.Contains(r.Days, d) }
@@ -62,7 +63,7 @@ func (s *Store) month(month string) (sheets, time.Time, error) {
 	}
 	rows.Close()
 	// The first room that saw someone on a day gets that day. A mark made by hand has no room.
-	rows, err = s.db.Query(`SELECT x.person_id,s.date,x.room FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.present=1 AND s.deleted=0 AND s.date LIKE ? ORDER BY s.date,x.room='',x.seen_at`, month+"-%")
+	rows, err = s.db.Query(`SELECT x.person_id,s.date,x.room,x.late FROM presence x JOIN sessions s ON s.id=x.session_id WHERE x.present=1 AND s.deleted=0 AND s.date LIKE ? ORDER BY s.date,x.late,x.room='',x.seen_at`, month+"-%")
 	if err != nil {
 		return out, t, err
 	}
@@ -73,7 +74,8 @@ func (s *Store) month(month string) (sheets, time.Time, error) {
 	seen := map[string]bool{}
 	for rows.Next() {
 		var id, date, room string
-		rows.Scan(&id, &date, &room)
+		var late bool
+		rows.Scan(&id, &date, &room, &late)
 		d, err := time.Parse("2006-01-02", date)
 		if err != nil || byID[id] == nil {
 			continue
@@ -86,6 +88,9 @@ func (s *Store) month(month string) (sheets, time.Time, error) {
 		}
 		seen[id] = true
 		byID[id].Days = append(byID[id].Days, d.Day())
+		if late {
+			byID[id].Late = append(byID[id].Late, d.Day())
+		}
 		if room == "" {
 			continue
 		}
@@ -115,7 +120,7 @@ func (s *Store) month(month string) (sheets, time.Time, error) {
 		p := roomPage{Name: name, Rows: []*sheetRow{}}
 		for _, id := range order {
 			if days := there[strings.ToLower(name)][id]; days != nil {
-				p.Rows = append(p.Rows, &sheetRow{ID: byID[id].ID, Name: byID[id].Name, Days: days})
+				p.Rows = append(p.Rows, &sheetRow{ID: byID[id].ID, Name: byID[id].Name, Days: days, Late: byID[id].Late})
 			}
 		}
 		out.rooms = append(out.rooms, p)
@@ -217,6 +222,12 @@ func (s *Store) Workbook(month string, chosen ...int) (*excelize.File, error) {
 	}
 	title, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Arial", Size: 16, Bold: true}, Alignment: &excelize.Alignment{Vertical: "center", Indent: 1}})
 	hName, hDay, name, dot, total := style(true, false, true, ""), style(true, true, true, ""), style(false, false, false, ""), style(false, true, false, ""), style(true, true, true, "0;;")
+	// Counted after the session was opened again: the same dot in orange, still in the count.
+	orange := style(false, true, false, "")
+	if st, err := f.GetStyle(orange); err == nil {
+		st.Font.Color = "F2801F"
+		orange, _ = f.NewStyle(st)
+	}
 	days := len(dates) // date columns
 	cell := func(c, r int) string { x, _ := excelize.CoordinatesToCellName(c, r); return x }
 	for _, p := range all {
@@ -245,6 +256,9 @@ func (s *Store) Workbook(month string, chosen ...int) (*excelize.File, error) {
 			for i, r := range list {
 				if r.has(d) {
 					f.SetCellStr(sheet, cell(x, 3+i), "●")
+					if slices.Contains(r.Late, d) {
+						f.SetCellStyle(sheet, cell(x, 3+i), cell(x, 3+i), orange)
+					}
 					c++
 				}
 			}

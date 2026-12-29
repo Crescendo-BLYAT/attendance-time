@@ -252,13 +252,17 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
     var picked by rememberSaveable { mutableStateOf(repo.room) }
     val room = remember(s.plan, picked) { repo.chosen(s.plan) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var stop by remember { mutableStateOf(repo.stopAtEnd) }
     var sound by remember { mutableStateOf(repo.sound) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val day = LocalDate.parse(date)
+    // A session opened again on the server can be counted in whatever the hours say.
+    val again = s.sessions.firstOrNull { it.reopened && !it.closed && it.date == today.toString() }
+    val same = s.sessions.filter { it.date == date && it.start == from && it.end == till }
     val problem = when {
+        again != null -> null
+        same.isNotEmpty() && same.all { it.closed } -> "Session has ended"
         day != today -> if (day < today) "Date has passed" else "Not today"
         minute >= till -> "End time has passed"
         else -> null
@@ -297,7 +301,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     Pill(problem ?: if (busy) "Starting" else "Start counting", Modifier.fillMaxWidth(), enabled = problem == null && !busy, glyph = Glyph.Camera) {
                         busy = true
                         scope.launch {
-                            try { repo.begin(date, from, till, room.name); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
+                            try { repo.begin(again?.date ?: date, again?.start ?: from, again?.end ?: till, room.name); nav.go("scan") } catch (e: IOException) { note = why(e) } finally { busy = false }
                         }
                     }
                     val context = LocalContext.current
@@ -328,8 +332,6 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     Column {
                         Head("Counting")
                         Card {
-                            Toggle(Glyph.Clock, "Stop at end time", "Closes the count at ${hm(till)}", stop) { stop = it; repo.stopAtEnd = it }
-                            Line()
                             Toggle(Glyph.Sound, "Sound when counted", "Beep for each new person", sound) { sound = it; repo.sound = it }
                         }
                     }
@@ -601,14 +603,15 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; tone?.release() } }
     LaunchedEffect(Unit) { while (true) { now = repo.now(); delay(1000) } }
     val (today, minute) = dayAndMinute(now)
-    val before = today.toString() == session.date && minute < session.start
-    val after = today.toString() != session.date || minute >= session.end
-    val counting by rememberUpdatedState(!before && !(after && repo.stopAtEnd) && !session.closed)
+    val before = !session.reopened && today.toString() == session.date && minute < session.start
+    val over = repo.over(session, now)
+    val counting by rememberUpdatedState(!before && !over)
     fun finish() { repo.endCounting(); nav.swap("result") }
     val leave = rememberTwice()
     fun back() { if (leave.armed) { repo.endCounting(); nav.back() } else leave.armed = true }
     BackHandler { back() }
-    LaunchedEffect(after && repo.stopAtEnd || session.closed) { if (after && repo.stopAtEnd || session.closed) finish() }
+    // Time is up, or the session was ended on the server: back to the main screen by itself.
+    LaunchedEffect(over) { if (over) { repo.endCounting(); nav.home() } }
 
     var unclear by remember { mutableIntStateOf(0) }
     DisposableEffect(tracker) { onDispose { val id = live.session?.id ?: session.id; kotlin.concurrent.thread { tracker.rest().forEach { repo.unclear(id, it) } } } }
@@ -624,7 +627,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                     repo.counted(seen.known)
                     seen.unclear.forEach { repo.unclear(session.id, it) }
                     val dim = tracker.tracks.count { it.unclear }
-                    val ids = seen.known.map { it.id } + seen.fresh.map { (t, n) -> repo.unknown(n).also { t.person = it }.id }
+                    val ids = seen.known.map { it.id } + seen.fresh.mapNotNull { (t, n) -> repo.unknown(n)?.also { t.person = it }?.id }
                     val view2 = tracker.tracks.map { it.face to it.person?.id }
                     scope.launch {
                         ids.forEach { recent.remove(it); recent.add(0, it) }
@@ -670,7 +673,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) { T("$here", size = 50.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
-                T(when { before -> "Starts at ${hm(session.start)}"; after -> "Past end time"; else -> left(session.end - minute) }, Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.sub)
+                T(when { before -> "Starts at ${hm(session.start)}"; over -> "Session has ended"; minute >= session.end -> "Opened again"; else -> left(session.end - minute) }, Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.sub)
             }
             Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(C.line))
             val rows = recent.mapNotNull { repo.current(it) }.distinctBy { it.id }.take(2)

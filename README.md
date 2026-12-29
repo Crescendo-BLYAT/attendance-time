@@ -29,7 +29,7 @@ Both apps follow the light or dark setting of the device. The people shown are m
 4. **Rooms:** on the PC choose **Rooms** to add your rooms and set the time. See [Rooms, date and time](#rooms-date-and-time).
 5. **Count:** tap **Start counting**. If the phone is in another room, tap the **Session** card first and choose it.
 
-Further down the home page you can stop the count at the end time by itself and turn on a beep for each new person. **Add a person** and **Server** are there too.
+The count stops at the end time and the phone goes back to the home page by itself. Further down the home page you can turn on a beep for each new person. **Add a person** and **Server** are there too.
 
 Nobody has to pose. People are added while you count, once they face the camera for a moment. **Add a person** takes one photo from the front. To name a whole group at once, see [Add everyone from one photo](#add-everyone-from-one-photo).
 
@@ -117,6 +117,8 @@ A phone that cannot reach the server goes on with the rooms and time it last got
 - A face nobody has registered is added with a photo from the counting, under a name such as `Unknown-K7-01`. `K7` is the code of the phone that added them, shown beside each phone under **Devices** on the server, and every phone counts its own: `01`, `02` and so on. So phones counting without the server never pick the same name. A phone learns its code the first time it reaches the server; until then it shows `Unknown-1`, and the server puts the code in when that arrives. Faces added from the server's review page use the code of the phone that saw them, or `PC` if it is no longer paired. The person has to face the camera. Lists of people show everyone's photo. Use the pencil button to fill in the name, birthday and gender. The picture button opens the photo.
 - When an Unknown is someone already registered, join them by hand: open the Unknown on the phone and tap **Already registered?**, or choose **Merge** under **People** on the PC. Pick the person from the photos, the most alike come first. Or type part of their name or their ID in the **Name** field: matching people are listed under it with their photos, and you pick one there. Their attendance is joined and the app learns that look, so it knows them better next time. If you are not sure, leave it: they stay Unknown until you decide. Joining needs the PC and cannot be undone.
 - If you type a name that already exists, the app asks whether it is the same person and can join the two.
+- Only what a camera sees inside the time frame counts. At the end time, or when you choose **End session** on the PC, phones leave the camera and go back to the home page, and **Start counting** is grey. The PC judges every count by the time on it, so a phone that was away when the session ended cannot add people afterwards.
+- **Open again** on the PC lets phones count in that day's session once more, until you choose **End session**. People counted then get an orange dot.
 - A count can start and go on without the PC. The phone saves it and sends it once the PC is reachable, also while the app is closed (Android decides when, about every 15 minutes). A notification tells you when everything has arrived. The PC joins it to the session in the same time frame, whatever the room, and drops duplicates. Pairing, adding a person by hand and changing names still need the PC.
 - When several phones saw the same person, the first sighting is the one kept, with its time, phone and room, whatever order the phones send in. Days and times follow the server's time zone, not the phone's, and a phone keeps the server's time while away, even if someone changes its clock. The exception: a phone that is restarted and has its clock changed while still away from the server.
 - A face the phone cannot settle on, or that was gone too quickly, is not counted. It waits under **People**, **Review** on the PC, with a photo, until someone says who it is or removes it.
@@ -207,7 +209,7 @@ One file per month, saved on the server only, under **Sheets**. The same pages s
 - Each day is decided by itself. Someone first seen in the Balcony on Monday and in the Main room on Tuesday is on both pages, with that day marked on each.
 - Someone marked present by hand is on **Global** or **New** only, until a camera sees them.
 
-Each page has an ID column, a Name column, one column per date, `●` for present, and the number of people present at the bottom of each date.
+Each page has an ID column, a Name column, one column per date, `●` for present (orange when counted after the session was opened again), and the number of people present at the bottom of each date.
 
 ## Looking after the database
 

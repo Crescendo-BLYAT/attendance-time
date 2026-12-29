@@ -154,7 +154,6 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     val extra: Extra = Extra(vault, scope, { now() }, { _state.value.link?.phone ?: "" }, { renamed[it] ?: it }, ::tally, { f -> call(f) }, ::nudge)
 
-    var stopAtEnd: Boolean get() = prefs.getBoolean("stop", true); set(v) = prefs.edit().putBoolean("stop", v).apply()
     var sound: Boolean get() = prefs.getBoolean("sound", false); set(v) = prefs.edit().putBoolean("sound", v).apply()
     /** Android's question about notifications comes up once, the first time counts are left waiting. */
     var askedNotice: Boolean get() = prefs.getBoolean("notice", false); set(v) = prefs.edit().putBoolean("notice", v).apply()
@@ -173,6 +172,12 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     @androidx.annotation.VisibleForTesting internal fun fill(s: AppState, pics: Map<String, ByteArray>) { _state.value = s; pics.forEach { (k, v) -> photos.put(k, v) } }
 
     fun now() = heard?.let { it.server + (uptime() - it.up) } ?: (System.currentTimeMillis() + clock)
+
+    /** Whether nothing seen at [at] counts in this session any more. The server judges the same by the time on each count. */
+    fun over(x: Session, at: Long = now()): Boolean {
+        val (day, minute) = dayAndMinute(at)
+        return x.closed || day.toString() != x.date || !x.reopened && minute >= x.end
+    }
 
     /** Sets this phone's idea of the time by the server's. True when it has to be saved again. */
     private fun setTime(server: Long, offset: Int?): Boolean {
@@ -522,7 +527,9 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
         }
         if (r == null) {
             val s = _state.value
-            val known = (listOfNotNull(s.session) + s.sessions).firstOrNull { !it.closed && it.date == date && it.start < end && it.end > start }
+            val heardOf = listOfNotNull(s.session) + s.sessions
+            val known = heardOf.firstOrNull { !over(it) && it.date == date && it.start < end && it.end > start }
+            if (known == null && heardOf.any { it.closed && it.date == date && it.start == start && it.end == end }) throw IOException(ENDED)
             if (known == null) { synchronized(queue) { starts += want }; withContext(Dispatchers.IO) { saveStarts() } }
             Debug.log { "Counting starts without the PC" }
             live = true
@@ -530,8 +537,10 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
             show(known ?: want)
             return known != null
         }
+        val got = r.getJSONObject("session").session()
+        if (got.closed) throw IOException(ENDED)
         live = true
-        show(r.getJSONObject("session").session())
+        show(got)
         return r.getBoolean("joined")
     }
 
@@ -546,6 +555,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     fun counted(people: List<Person>) {
         val s = _state.value.session ?: return
         val t = now()
+        if (over(s, t)) return
         val fresh = people.filter { it.id !in _state.value.marks }
         if (fresh.isEmpty()) return
         synchronized(queue) { fresh.forEach { queue += Waiting(joined[s.id] ?: s.id, renamed[it.id] ?: it.id, t, room = countingRoom) } }
@@ -555,8 +565,9 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
     }
 
     /** Adds a stranger under this phone's next Unknown name and counts them. */
-    fun unknown(n: Newcomer): Person {
+    fun unknown(n: Newcomer): Person? {
         val s = _state.value.session!!
+        if (over(s)) return null
         val p = Person(newId(), nextUnknown(_state.value.people + synchronized(queue) { fresh.map { it.person } }), "", n.gender, if (_state.value.initial) "regular" else "new", n.faces, true)
         val t = now()
         synchronized(queue) { fresh += Fresh(p, joined[s.id] ?: s.id, t, n.photo, countingRoom) }
@@ -568,7 +579,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     /** Keeps a face nobody could settle, for someone to look at on the PC. It is not counted until then. */
     fun unclear(session: String, u: Unclear) {
-        if (_state.value.link == null) return
+        if (_state.value.link == null || _state.value.session?.let { it.id == session && over(it) } == true) return
         synchronized(queue) { doubts += Doubt(newId(), u, joined[session] ?: session, now(), countingRoom) }
         scope.launch { saveDoubts(); runCatching { flush() }.onFailure { nudge() } }
     }
@@ -729,6 +740,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     companion object {
         const val LOCAL = "local-"
+        private const val ENDED = "The session has ended. Open it again on the server to count more."
         fun newId() = UUID.randomUUID().toString()
         private const val FIRST_PAUSE = 1500L
         private const val LONGEST_PAUSE = 30_000L

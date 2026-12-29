@@ -75,7 +75,9 @@ const photoBtn = (p) => p.hasPhoto ? `<button class="ph" data-photo="${p.id}" ar
 const tabs = [['today', 'Today'], ['rooms', 'Rooms'], ['people', 'People'], ['phones', 'Devices'], ['sheets', 'Sheets'], ['care', 'Maintenance'], ['settings', 'Settings']];
 const by = (s) => S.people.filter((p) => p.status === s);
 const today = () => iso(new Date(S.now));
-const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.getMinutes(), l = S.sessions.filter((x) => x.date === today()); return l.find((x) => !x.closed && x.start <= m && x.end > m) || l[0]; };
+const current = () => { const d = new Date(S.now), m = d.getHours() * 60 + d.getMinutes(), l = S.sessions.filter((x) => x.date === today()); return l.find((x) => !x.closed && x.start <= m && (x.end > m || x.reopened)) || l[0]; };
+// Ended by hand, or its time has run out and nobody opened it again.
+const over = (s) => { const d = new Date(S.now); return s.closed || !s.reopened && d.getHours() * 60 + d.getMinutes() >= s.end; };
 
 // A helper's device has no backups, settings or pairing of its own.
 const serverOnly = ['rooms', 'phones', 'care', 'settings'];
@@ -180,7 +182,7 @@ setInterval(keepLock, 1000);
 function saveSheet(days) { run(() => api('/a/export', { month, days }), (r) => 'Saved in Downloads as ' + r.file); }
 const acts = {
   disconnect() { ask('Disconnect from ' + cut(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
-  close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !s.closed })); },
+  close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !over(s) })); },
   delsession() { const s = S.sessions.find((x) => x.id === shown) || current(); ask('Delete this session?', `${day(s.date)}, ${hm(s.start)} till ${hm(s.end)}. ${n(s.count, 'person', 'people')} will no longer be counted for it. This cannot be undone.`, 'Delete', () => { shown = ''; run(() => api('/a/session/delete', { id: s.id }), 'Session deleted'); }, true); },
   endinitial() { ask('End the initial scan?', 'From now on, new people go to the New page.', 'End it', () => run(() => api('/a/initial/end', {}), 'Initial scan ended')); },
   move() { move([...picked]); },
