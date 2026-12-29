@@ -11,11 +11,14 @@ val signing = Properties().apply { rootProject.file("signing.properties").takeIf
 
 android {
     namespace = "com.crescendotime.attendancetime"
-    compileSdk = 35
+    // Google Play asks for Android 16. The APKs from GitHub stay as they were tested.
+    val play = gradle.startParameter.taskNames.any { it.endsWith("Play") }
+    compileSdk = if (play) 36 else 35
     defaultConfig {
         applicationId = "com.crescendotime.attendancetime"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = if (play) 36 else 35
+        buildConfigField("boolean", "SELF_UPDATE", "true")
         versionCode = 32
         versionName = "1.14.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -32,12 +35,18 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
         }
+        // The bundle for Google Play (bundlePlay): Play updates it, so it may not update itself.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
     }
     // The update page's download and install, shared with the tablet apps.
     sourceSets["main"].java.srcDir("../shared/java")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     androidResources { noCompress += "onnx" }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") } } }
     lint { checkReleaseBuilds = false }

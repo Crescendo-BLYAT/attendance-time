@@ -25,3 +25,4 @@ signing.properties
 /tools/publish-release.ps1
 /tools/release-windows.ps1
 /tools/signing-file.ps1
+/tools/play-bundle.ps1

@@ -399,6 +399,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
 
     /** Asks GitHub for a newer version when the app opens, then once a day while it stays open. */
     fun watchUpdates() {
+        if (!BuildConfig.SELF_UPDATE) return
         // A release still getting its files is asked about again each time the app is opened.
         if (watching?.isActive == true && !uploading) return
         watching?.cancel()

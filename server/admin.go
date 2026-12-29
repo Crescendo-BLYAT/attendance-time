@@ -548,12 +548,11 @@ func (a *Admin) saveExport(w http.ResponseWriter, r *http.Request) {
 	saveDownload(w, a.sys, sheetName(q.Month, len(q.Days) > 0), buf.Bytes())
 }
 
-// saveDownload puts the month's sheet in Downloads and shows it.
+// saveDownload puts the month's sheet on the Desktop and shows it.
 func saveDownload(w http.ResponseWriter, sys System, base string, file []byte) {
-	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, "Downloads")
+	dir := desktopDir()
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		dir = home
+		dir, _ = os.UserHomeDir()
 	}
 	for i := 1; ; i++ {
 		name := base + ".xlsx"

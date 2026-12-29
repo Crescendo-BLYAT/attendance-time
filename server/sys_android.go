@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -56,4 +57,9 @@ func init() {
 		}
 		os.Exit(0) // the app is gone; never keep the port from its next start
 	}()
+}
+
+func desktopDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Desktop")
 }

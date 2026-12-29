@@ -21,6 +21,9 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 **PC and tablet**
 - **Fixed:** "Not seen" stays on one line.
 
+**Windows app**
+- **Changed:** **Save as Excel** now saves to the Desktop.
+
 Update the server and the phones together.
 
 ## 1.14.7 - 2026-12-29

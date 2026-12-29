@@ -179,7 +179,7 @@ document.addEventListener('focusout', () => setTimeout(keepLock, 300));
 setInterval(keepLock, 1000);
 
 // The month's Excel file, with every date or only the chosen ones.
-function saveSheet(days) { run(() => api('/a/export', { month, days }), (r) => 'Saved in Downloads as ' + r.file); }
+function saveSheet(days) { run(() => api('/a/export', { month, days }), (r) => 'Saved to the Desktop as ' + r.file); }
 const acts = {
   disconnect() { ask('Disconnect from ' + cut(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
   close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !over(s) })); },

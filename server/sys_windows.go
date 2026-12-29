@@ -65,6 +65,15 @@ type system struct{}
 // machine is what the texts call the computer this runs on.
 const machine = "PC"
 
+// desktopDir asks Windows, as the Desktop is not always under the user's folder (OneDrive moves it).
+func desktopDir() string {
+	if p, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0); err == nil {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Desktop")
+}
+
 func shell(verb, file, args string) error {
 	v, _ := windows.UTF16PtrFromString(verb)
 	f, _ := windows.UTF16PtrFromString(file)

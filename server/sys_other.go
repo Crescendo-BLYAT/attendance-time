@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 // Development stand-in, so the server can be run and tested on Linux and macOS.
@@ -23,3 +24,8 @@ func (system) AllowFirewall(int) error { return nil }
 func firstCopy() bool                  { return true }
 func fatal(msg string, err error)      { fmt.Fprintln(os.Stderr, msg, err); os.Exit(1) }
 func runWindow(page, _ string, _ bool) { fmt.Println(page); select {} }
+
+func desktopDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Desktop")
+}
