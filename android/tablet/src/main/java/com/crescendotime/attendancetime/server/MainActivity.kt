@@ -186,7 +186,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun copied() = ServerService.copy(this@MainActivity)
         @JavascriptInterface fun choose() = go(BACKUP, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
         @JavascriptInterface fun forget(name: String) { if (name == File(name).name && FROM in name) File(backups, name).delete() }
-        @JavascriptInterface fun sheet(month: String) { thread { save(month) } }
+        @JavascriptInterface fun sheet(month: String, days: String) { thread { save(month, days) } }
         @JavascriptInterface fun share() {
             val u = sheet ?: return
             go(0, Intent.createChooser(Intent(Intent.ACTION_SEND).setType(XLSX).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
@@ -243,21 +243,22 @@ class MainActivity : Activity() {
         } catch (_: Exception) { f.delete(); problem("That file could not be read") }
     }
 
-    /** Saves the month's Excel file in Downloads. */
-    private fun save(month: String) {
+    /** Saves the month's Excel file in Downloads: every date, or only the chosen [days] such as "6,13". */
+    private fun save(month: String, days: String) {
         val page = shown ?: return
         try {
-            require(Regex("\\d{4}-\\d{2}").matches(month))
-            val c = URL(page.substringBefore("/tablet#") + "/a/sheet?month=$month").openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            require(Regex("\\d{4}-\\d{2}").matches(month) && Regex("[0-9,]*").matches(days))
+            val file = "Attendance $month" + (if (days.isEmpty()) "" else " chosen days") + ".xlsx"
+            val c = URL(page.substringBefore("/tablet#") + "/a/sheet?month=$month&days=$days").openConnection(Proxy.NO_PROXY) as HttpURLConnection
             c.setRequestProperty("X-Token", page.substringAfter('#'))
             val bytes = c.inputStream.use { it.readBytes() }
-            val v = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, "Attendance $month.xlsx"); put(MediaStore.Downloads.MIME_TYPE, XLSX); put(MediaStore.Downloads.IS_PENDING, 1) }
+            val v = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, file); put(MediaStore.Downloads.MIME_TYPE, XLSX); put(MediaStore.Downloads.IS_PENDING, 1) }
             val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
             contentResolver.openOutputStream(u)!!.use { it.write(bytes) }
             contentResolver.update(u, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
             sheet = u
             val name = contentResolver.query(u, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-            tell("saved", JSONObject().put("name", name ?: "Attendance $month.xlsx"))
+            tell("saved", JSONObject().put("name", name ?: file))
         } catch (_: Exception) { problem("The file could not be saved") }
     }
 

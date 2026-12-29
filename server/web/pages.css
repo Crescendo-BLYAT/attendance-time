@@ -70,6 +70,25 @@ dialog .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px
 dialog .menu button{height:92px;border:0;border-radius:22px;background:var(--quiet);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600}
 .all{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:0 22px;margin:-4px 0 -8px;cursor:pointer}
 .names .ph{width:36px}
+/* Save as Excel: all days, or chosen ones. */
+.two-ways{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.choose{margin-top:16px}.choose[hidden]{display:none}
+dialog .choose .sub{margin:0 2px 8px}
+.weekdays,.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 6px;justify-items:center}
+.weekdays button{width:100%;height:44px;padding:0;border:0;border-radius:22px;background:var(--chip);font-weight:600;font-size:14px}
+.month{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.month span{font-size:12px;font-weight:600;color:var(--sub)}
+.month button{position:relative;width:100%;max-width:44px;height:44px;padding:0;border:0;border-radius:22px;background:transparent}
+.month button:hover{background:var(--chip)}
+.month button.had:after{content:"";position:absolute;left:calc(50% - 2px);bottom:5px;width:4px;height:4px;border-radius:2px;background:var(--blue)}
+.weekdays button[aria-pressed=true],.month button[aria-pressed=true]{background:var(--go);color:#fff;font-weight:700}
+.month button[aria-pressed=true]:after{background:#fff}
+/* The choice in words and the buttons stay in sight when a low window has to scroll. */
+dialog .bottom{position:sticky;bottom:-24px;margin:0 -24px -24px;padding:0 24px 24px;background:var(--card)}
+dialog .sum{padding:10px 2px 0;font-weight:600}
+dialog .bottom .end{margin-top:14px}
+@media(max-height:760px){.weekdays button,.month button{height:36px}.month{margin-top:8px;padding-top:8px;gap:2px 6px}}
+
 /* A photo of the room never grows past the window. */
 .group{width:fit-content;max-width:100%;margin:0 auto}
 .group img{width:auto;max-width:100%;max-height:calc(100vh - 182px - 2 * var(--space, 24px))}

@@ -2,7 +2,7 @@
 // What only the tablet has: its settings, the dock when held upright, and the calls to the
 // Android app around it (window.Tablet). The pages themselves are in pages.js.
 
-acts.export = () => App.sheet(month);
+saveSheet = (days) => App.sheet(month, days.join(','));
 acts.backup = () => run(async () => { await api('/a/backup', {}); App.copied(); }, 'Backup made');
 acts.second = () => {
   if (!os().folder) return App.folder();

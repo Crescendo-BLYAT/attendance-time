@@ -188,6 +188,42 @@ views.sheets = () => {
     : `<div class="card empty">${days.length ? 'Nobody is on this page.' : 'Nobody was counted in this month.'}</div>`}`;
 };
 
+// Save as Excel asks first: the whole month, or only chosen days of it.
+acts.export = () => {
+  const [y, m] = month.split('-').map(Number), length = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const week = [1, 2, 3, 4, 5, 6, 0], dates = Array.from({ length }, (_, i) => i + 1), weekday = (d) => new Date(y, m - 1, d).getDay();
+  const had = new Set(sheet && sheetKey.startsWith(month) ? [...sheet.regular, ...sheet.new].flatMap((r) => r.days) : []);
+  const chosen = new Set();
+  let some = false;
+  const d = dialog(`<h3>Save as Excel</h3><p class="sub">${ML[m - 1]} ${y}</p><div class="seg two-ways"><button type="button" data-some="">All days</button><button type="button" data-some="1">Chosen days</button></div>
+  <div class="choose"><p class="sub">Every</p><div class="weekdays">${week.map((w) => `<button type="button" data-wd="${w}">${D[w]}</button>`).join('')}</div>
+  <div class="month">${week.map((w) => `<span aria-hidden="true">${D[w].slice(0, 2)}</span>`).join('')}${'<i></i>'.repeat(lead)}${dates.map((x) => `<button type="button" data-d="${x}" class="${had.has(x) ? 'had' : ''}" aria-label="${D[weekday(x)]} ${x}${had.has(x) ? ', has attendance' : ''}">${x}</button>`).join('')}</div>
+  </div>
+  <div class="bottom"><p class="sum" aria-live="polite"></p><div class="end"><button class="btn" value="">Cancel</button><button class="btn go" value="ok">Save</button></div></div>`, () => saveSheet(some ? [...chosen].sort((a, b) => a - b) : []));
+  const all = (s) => d.querySelectorAll(s), of = (w) => dates.filter((x) => weekday(x) === w), whole = (w) => of(w).every((x) => chosen.has(x));
+  const show = () => {
+    all('[data-some]').forEach((b) => b.setAttribute('aria-pressed', !!b.dataset.some === some));
+    d.querySelector('.choose').hidden = d.querySelector('.sum').hidden = !some;
+    all('[data-wd]').forEach((b) => b.setAttribute('aria-pressed', whole(+b.dataset.wd)));
+    all('[data-d]').forEach((b) => b.setAttribute('aria-pressed', chosen.has(+b.dataset.d)));
+    const every = week.filter(whole), rest = [...chosen].filter((x) => !every.includes(weekday(x))).sort((a, b) => a - b);
+    const words = [...every.map((w) => 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][w]), ...rest.map((x) => D[weekday(x)] + ' ' + x)];
+    d.querySelector('.sum').textContent = chosen.size === length ? 'Every day' : chosen.size ? n(chosen.size, 'day') + ': ' + words.join(', ') : 'Tap a weekday or a date.';
+    const ok = d.querySelector('[value=ok]');
+    ok.disabled = some && !chosen.size;
+    ok.textContent = some && chosen.size ? 'Save ' + n(chosen.size, 'day') : 'Save';
+  };
+  d.firstChild.addEventListener('click', (e) => {
+    const b = e.target.closest('button[type=button]'); if (!b) return;
+    const k = b.dataset;
+    if (k.some !== undefined) some = !!k.some;
+    else if (k.d) chosen.has(+k.d) ? chosen.delete(+k.d) : chosen.add(+k.d);
+    else { const on = !whole(+k.wd); of(+k.wd).forEach((x) => on ? chosen.add(x) : chosen.delete(x)); }
+    show();
+  });
+  show();
+};
+
 // ---- rooms, and when phones count. Only the server has this page. ----
 const emo = (e) => `<span class="tile emo" aria-hidden="true">${RoomArt.svg(e, 34) || esc(e)}</span>`;
 views.rooms = () => {

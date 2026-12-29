@@ -176,6 +176,8 @@ document.addEventListener('focusin', keepLock);
 document.addEventListener('focusout', () => setTimeout(keepLock, 300));
 setInterval(keepLock, 1000);
 
+// The month's Excel file, with every date or only the chosen ones.
+function saveSheet(days) { run(() => api('/a/export', { month, days }), (r) => 'Saved in Downloads as ' + r.file); }
 const acts = {
   disconnect() { ask('Disconnect from ' + cut(S.name) + '?', 'To help again you need a new code from the server.', 'Disconnect', async () => { try { await api('/local/disconnect', {}); location.reload(); } catch (e) { toast(e.message); } }, true); },
   close() { const s = S.sessions.find((x) => x.id === shown) || current(); run(() => api('/a/session/close', { id: s.id, closed: !s.closed })); },
@@ -199,7 +201,7 @@ const acts = {
     }, 500);
   },
   firewall() { run(() => api('/a/firewall', {}), 'Windows is asking for permission'); },
-  export() { run(() => api('/a/export', { month }), (r) => 'Saved in Downloads as ' + r.file); },
+  export() { saveSheet([]); }, // pages.js asks which days first
   compact() { run(() => api('/a/compact', {}), (r) => `Compacted from ${size(r.before)} to ${size(r.after)}`); },
   check() { run(() => api('/a/check', {}), 'No problems found'); },
   clean() {

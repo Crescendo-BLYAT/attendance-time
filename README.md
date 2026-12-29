@@ -197,6 +197,11 @@ The first count is the **initial scan**. Everyone added during it goes to **Regu
 
 One file per month, saved on the server only, under **Sheets**. The same pages show there on screen.
 
+**Save as Excel** asks which days to include:
+
+- **All days** gives a column for every date of the month.
+- **Chosen days** gives a column only for the dates you pick. Tap a weekday, such as **Sun**, to take every one of them in the month, and tap single dates on the calendar to add or remove them. A dot marks dates with attendance. Everyone stays on **Global** and **New**, and a room's page lists the people seen there on the chosen dates. The file name ends in "chosen days".
+
 - **Global** has the Regular people, and **New** the New ones.
 - Then comes one page per room, with the people from both who were first seen there.
 - Each day is decided by itself. Someone first seen in the Balcony on Monday and in the Main room on Tuesday is on both pages, with that day marked on each.
