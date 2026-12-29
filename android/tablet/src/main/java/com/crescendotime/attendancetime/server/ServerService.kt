@@ -135,6 +135,7 @@ class ServerService : Service() {
             ProcessBuilder(File(applicationInfo.nativeLibraryDir, "libattendance.so").path, "-headless", "-data", dataFolder.path).apply {
                 environment().putAll(mapOf("ATT_APP" to "1", "ATT_ROLE" to if (isClient) "client" else "server", "TZ" to TimeZone.getDefault().id, "HOME" to filesDir.path, "TMPDIR" to cacheDir.path,
                     "ATT_NAME" to (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL).take(40)))
+                if (!BuildConfig.SELF_UPDATE) environment()["ATT_PLAY"] = "1" // Google Play does the updating
                 redirectError(File("/dev/null"))
             }.start()
         } catch (e: Exception) { return Status.set(null, "The server program did not start: ${e.message}") }

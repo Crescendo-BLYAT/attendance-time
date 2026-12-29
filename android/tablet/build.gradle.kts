@@ -16,11 +16,14 @@ val programs = layout.buildDirectory.dir("server")
 
 android {
     namespace = "com.crescendotime.attendancetime.server"
-    compileSdk = 35
+    // Google Play asks for Android 16. The APKs from GitHub stay as they were tested.
+    val play = gradle.startParameter.taskNames.any { it.endsWith("Play") }
+    compileSdk = if (play) 36 else 35
     defaultConfig {
         applicationId = "com.crescendotime.attendancetime.server"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = if (play) 36 else 35
+        buildConfigField("boolean", "SELF_UPDATE", "true")
         versionCode = fromPhone("versionCode").toInt()
         versionName = fromPhone("versionName")
     }
@@ -39,7 +42,16 @@ android {
             keyPassword = signing.getProperty("keyPassword")
         }
     }
-    buildTypes { release { signingConfig = signingConfigs.findByName("release") } }
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("release") }
+        // The bundles for Google Play (bundleServerPlay, bundleClientPlay): Play updates them, so they may not update themselves.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
+    }
+    buildFeatures { buildConfig = true }
     // Icons, logo and colours are the phone app's.
     sourceSets["main"].res.srcDirs("src/main/res", "../app/src/main/res")
     sourceSets["main"].jniLibs.srcDirs(programs)

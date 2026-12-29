@@ -53,8 +53,10 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Shows the server's pages, or in the client app those of the server it helps, behind the tablet's own lock. */
-private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://paypal.me/CrescendoCoffeeTime", "https://www.reddit.com/r/CrescendoTime/",
-    "https://github.com/Crescendo-BLYAT/attendance-time/releases/latest") // the new version warning
+private val SUPPORT = setOf("https://ko-fi.com/coffeetime_with_crescendo", "https://www.reddit.com/r/CrescendoTime/") +
+    // Google Play: no PayPal and no way to a download, but the privacy policy
+    if (BuildConfig.SELF_UPDATE) setOf("https://paypal.me/CrescendoCoffeeTime", "https://github.com/Crescendo-BLYAT/attendance-time/releases/latest") // the new version warning
+    else setOf(PRIVACY)
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -201,9 +203,9 @@ class MainActivity : Activity() {
             return JSONObject().put("phase", u.phase.name).put("have", u.have).put("version", u.version).put("size", u.size)
                 .put("percent", u.percent).put("error", u.error ?: "").put("notes", notes).toString()
         }
-        @JavascriptInterface fun updateOpen() = Updater.open(this@MainActivity)
+        @JavascriptInterface fun updateOpen() { if (BuildConfig.SELF_UPDATE) Updater.open(this@MainActivity) }
         @JavascriptInterface fun updateWatch(on: Boolean) { Updater.watching = on }
-        @JavascriptInterface fun updatePress(): Boolean = Updater.press(this@MainActivity)
+        @JavascriptInterface fun updatePress(): Boolean = !BuildConfig.SELF_UPDATE || Updater.press(this@MainActivity)
         @JavascriptInterface fun updateAllow() = go(0, Updater.allow(this@MainActivity))
     }
 
@@ -280,6 +282,7 @@ class MainActivity : Activity() {
                     }
                     return shown?.let { !r.url.toString().startsWith(it.substringBefore("/tablet") + "/") } ?: true
                 }
+                override fun onPageFinished(v: WebView, url: String) { if (!BuildConfig.SELF_UPDATE) v.evaluateJavascript(playScript(this@MainActivity), null) }
                 override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
                     // Android stops it to free memory at times. If it fails again at once, do not go round in circles.
                     val now = SystemClock.elapsedRealtime()

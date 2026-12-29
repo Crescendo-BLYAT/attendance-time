@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -152,6 +153,11 @@ func replyUpdate(w http.ResponseWriter, r *http.Request, app string) {
 	prefix, suffix := "AttendanceTime-Setup-", ".exe"
 	if machine == "tablet" {
 		prefix, suffix = "AttendanceTablet"+app+"-", ".apk"
+	}
+	// The Google Play version never asks GitHub: Google Play updates it.
+	if os.Getenv("ATT_PLAY") != "" {
+		reply(w, 200, map[string]string{"have": version, "latest": ""})
+		return
 	}
 	if r.URL.Query().Get("now") != "" {
 		latest, state := updates.look(time.Now(), version, prefix, suffix)

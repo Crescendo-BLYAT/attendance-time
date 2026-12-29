@@ -495,7 +495,7 @@ private fun SupportCard(open: (String) -> Unit) = Card {
                 Box(Modifier.weight(1f).height(60.dp).clip(shape).background(Color.White).border(1.dp, Color(0xFFD5DBE4), shape).clickable(role = Role.Button) { open(url) }.padding(14.dp), Alignment.Center) {
                     if (BuildConfig.SELF_UPDATE || name != "Ko-fi") Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Row(Modifier.wrapContentHeight(unbounded = true).semantics { contentDescription = name }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.clock_light), null, Modifier.size(30.dp))
+                        Image(painterResource(R.drawable.tip_cup), null, Modifier.size(30.dp))
                         T("Tip the dev", size = 13.sp, color = Color(0xFF1C1B1F), weight = FontWeight.Bold, lines = 1)
                     }
                 }
