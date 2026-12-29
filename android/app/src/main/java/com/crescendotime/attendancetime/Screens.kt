@@ -360,7 +360,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                     T("Made by Crescendo_BLYAT" + if (mine != null) " \u00B7 v$mine" else "", Modifier.fillMaxWidth().padding(top = 8.dp), 13.sp, C.sub, align = TextAlign.Center)
                     // Google Play wants the privacy policy inside the app as well as in the store listing
                     if (!BuildConfig.SELF_UPDATE) Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button) {
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Crescendo-BLYAT/attendance-time/blob/main/docs/play/privacy-policy.md"))) } catch (e: ActivityNotFoundException) { note = "No app here can open the privacy policy" }
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Crescendo-BLYAT/ct-policy#attendance-time"))) } catch (e: ActivityNotFoundException) { note = "No app here can open the privacy policy" }
                     }, Alignment.Center) { T("Privacy policy", size = 13.sp, color = C.blue) }
                 }
             }
@@ -496,7 +496,7 @@ private fun SupportCard(open: (String) -> Unit) = Card {
                     if (BuildConfig.SELF_UPDATE || name != "Ko-fi") Image(painterResource(logo), name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     else Row(Modifier.wrapContentHeight(unbounded = true).semantics { contentDescription = name }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.clock_light), null, Modifier.size(30.dp))
-                        T("Tip the developer", size = 13.sp, color = Color(0xFF1C1B1F), weight = FontWeight.Bold, align = TextAlign.Center)
+                        T("Tip the dev", size = 13.sp, color = Color(0xFF1C1B1F), weight = FontWeight.Bold, lines = 1)
                     }
                 }
             }
