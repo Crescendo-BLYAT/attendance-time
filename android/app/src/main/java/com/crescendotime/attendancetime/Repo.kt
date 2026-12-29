@@ -660,7 +660,7 @@ class Repo(private val context: Context, private val vault: Vault = Vault(contex
             // Corrections go after the camera's counts of the same session, so they have the last word.
             val on = batch[0].set
             if (on != null) {
-                try { call { it.json("/v1/marks/set", JSONObject().put("session", s).put("person", batch[0].person).put("present", on)) } } catch (e: ServerError) { if (e.code != 400) throw e } // 400: the person or session is gone
+                try { call { it.json("/v1/marks/set", JSONObject().put("session", s).put("person", batch[0].person).put("present", on).put("at", batch[0].at)) } } catch (e: ServerError) { if (e.code != 400) throw e } // 400: the person or session is gone
                 synchronized(queue) { queue.remove(batch[0]) }
                 saveQueue()
                 continue

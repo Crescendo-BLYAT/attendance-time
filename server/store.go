@@ -785,7 +785,9 @@ func (s *Store) AddMarks(session, device string, marks []Mark) ([]MarkResult, er
 	return out, err
 }
 
-func (s *Store) SetPresent(session, person, by string, present bool) error {
+// SetPresent is a correction by hand. at is when it was made, for one a phone sends
+// later; without it, it was made now.
+func (s *Store) SetPresent(session, person, by string, present bool, at ...int64) error {
 	return s.write(func(tx *sql.Tx, rev int64) error {
 		var n int
 		if err := tx.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions WHERE id=? AND deleted=0)+(SELECT COUNT(*) FROM people WHERE id=? AND deleted=0)`, session, person).Scan(&n); err != nil {
@@ -794,9 +796,18 @@ func (s *Store) SetPresent(session, person, by string, present bool) error {
 		if n != 2 {
 			return Refusal("not found")
 		}
-		_, err := tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,rev) VALUES(?,?,?,?,?,1,?)
-		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,late=0,rev=excluded.rev`,
-			session, person, present, s.now().UnixMilli(), by, rev)
+		when := s.now().UnixMilli()
+		if len(at) > 0 && at[0] > 0 {
+			when = at[0]
+		}
+		// Marked in time that was opened again: orange, like a count by the camera.
+		_, late, err := timing(tx, session, when)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(`INSERT INTO presence(session_id,person_id,present,seen_at,device,manual,late,rev) VALUES(?,?,?,?,?,1,?,?)
+		 ON CONFLICT(session_id,person_id) DO UPDATE SET present=excluded.present,seen_at=excluded.seen_at,device=excluded.device,manual=1,late=excluded.late,rev=excluded.rev`,
+			session, person, present, s.now().UnixMilli(), by, late, rev)
 		return err
 	})
 }

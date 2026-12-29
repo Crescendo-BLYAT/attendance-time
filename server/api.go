@@ -512,7 +512,7 @@ func (s *Server) hSet(w http.ResponseWriter, r *http.Request, d Device) {
 	if !body(w, r, &q) {
 		return
 	}
-	if err := s.st.SetPresent(q.Session, q.Person, d.Name, q.Present); err != nil {
+	if err := s.st.SetPresent(q.Session, q.Person, d.Name, q.Present, q.At); err != nil {
 		failFor(w, 400, err)
 		return
 	}

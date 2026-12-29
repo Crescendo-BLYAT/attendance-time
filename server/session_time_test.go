@@ -64,6 +64,14 @@ func TestOnlyTheSessionsTimeCounts(t *testing.T) {
 		t.Fatal("only the opened time is late")
 	}
 
+	// A mark by hand is orange only when made in opened time, also if a phone sends it later.
+	if err := s.SetPresent(x.ID, d.ID, "PC", true, ms(11, 15)); err != nil || !late(d) {
+		t.Fatal("a hand mark from the opened time should be orange", err)
+	}
+	if err := s.SetPresent(x.ID, b.ID, "PC", true); err != nil || late(b) {
+		t.Fatal("a correction made afterwards is not orange", err)
+	}
+
 	f, err := s.Workbook("2026-12", 20)
 	if err != nil {
 		t.Fatal(err)
