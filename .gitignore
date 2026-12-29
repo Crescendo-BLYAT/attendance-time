@@ -17,3 +17,11 @@ dist/
 signing.properties
 *.jks
 *.keystore
+
+# The owner's own release files. They stay on the build PC.
+/Release.cmd
+/Publish.cmd
+/Release-G.cmd
+/tools/publish-release.ps1
+/tools/release-windows.ps1
+/tools/signing-file.ps1

@@ -311,23 +311,6 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 `ExtraTest` runs roll calls between two phones and the real server, and needs `ATT_SERVER`. `EndToEndTest` runs two phones against the real server. It is skipped unless `ATT_SERVER` (a server built for your computer) and `ATT_FACES` (a folder of `person_shot.jpg` photos) are set.
 
-## Releasing a version
-
-Releases are built on your own computer and their files are attached by hand. Publishing a release, pushing, tagging or changing the version starts nothing on GitHub.
-
-1. Add the changes to [CHANGELOG.md](CHANGELOG.md) under a `## 1.0.2 - 2026-12-31` style heading, in the style described at the top of that file (these become the release notes).
-2. In `android/app/build.gradle.kts`, set `versionName` to the same version and raise `versionCode` by one. Phones refuse an update whose `versionCode` did not go up.
-3. Commit and push to `main`.
-4. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
-
-`Release.cmd` updates `main`, runs the tests, builds `AttendanceTime-1.0.2.apk`, `AttendanceTabletServer-1.0.2.apk`, `AttendanceTabletClient-1.0.2.apk` and `AttendanceTime-Setup-1.0.2.exe` into `dist/release/1.0.2/`, and shows what will be published. After you type `YES` it creates the release with its tag, notes and the four files.
-
-- **Signing:** it reads `attendance-time-signing-secrets.txt` from inside `X:\My Drive\CrescendoTime\GitHub signing keys\attendance-time.zip`, without unpacking it to disk (only that file). `Release.cmd -PickKey` chooses another, and it is remembered. The APKs must be signed with the app's own key, whose certificate SHA-256 starts `46104e93`, or they would not install over the current apps. Never put this file in the repository.
-- **Needs:** GitHub Desktop or Git, JDK 17 or newer, the Android SDK with the NDK, Go, NSIS 3 and the GitHub CLI. It offers to install Go, NSIS and the GitHub CLI if they are missing, and asks you to sign in to GitHub once.
-- **Try without publishing:** `Release.cmd -DryRun`.
-
-**Releases are immutable.** Once published, a release's files and tag cannot be changed, and the tag cannot be used again, even if the release is deleted. Attach every file before publishing (`Release.cmd` does), and fix a mistake with a new version. For the same reason the **Release** workflow under **Actions** can no longer add files to a published release.
-
 ## Support
 
 Attendance Time is free to use. If it saves you a roll call by hand, you can buy me a coffee: [Ko-fi](https://ko-fi.com/coffeetime_with_crescendo) · [PayPal](https://paypal.me/CrescendoCoffeeTime) · [Reddit r/CrescendoTime](https://www.reddit.com/r/CrescendoTime/). The apps show the same links: at the bottom of the phone's home page, under **Settings** on the server, and under **Moments** on a helper.
