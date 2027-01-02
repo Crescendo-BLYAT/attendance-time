@@ -19,7 +19,7 @@ android {
         minSdk = 29
         targetSdk = if (play) 36 else 35
         buildConfigField("boolean", "SELF_UPDATE", "true")
-        versionCode = 33
+        versionCode = 34
         versionName = "1.14.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
