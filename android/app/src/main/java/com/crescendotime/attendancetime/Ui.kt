@@ -221,8 +221,8 @@ fun Pill(text: String, modifier: Modifier = Modifier, main: Boolean = true, enab
 
 /** The button that floats over the end of the page. */
 @Composable
-fun BoxScope.Floating(content: @Composable RowScope.() -> Unit) = Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to C.bg.copy(alpha = 0f), 0.55f to C.bg.copy(alpha = 0.94f), 1f to C.bg))) {
-    Row(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 18.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), content = content)
+fun BoxScope.Floating(content: @Composable RowScope.() -> Unit) = Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to C.bg.copy(alpha = 0f), 0.55f to C.bg.copy(alpha = 0.94f), 1f to C.bg)), Alignment.BottomCenter) {
+    Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).widthIn(max = 600.dp).padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 18.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), content = content)
 }
 
 /** Line drawings on a 24 by 24 grid. */
@@ -270,7 +270,7 @@ fun Cup() = Image(painterResource(if (C.dark) R.drawable.clock else R.drawable.c
 @Composable
 fun BoxScope.TitleBar(title: String, back: (() -> Unit)?) = Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(C.bg)) {
     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) Small(Glyph.Back, "Back", C.text, size = 24.dp, onClick = back) else Spacer(Modifier.size(48.dp))
         T(title, Modifier.weight(1f).padding(end = 48.dp).semantics { heading() }, 20.sp, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1)
     }
@@ -289,7 +289,7 @@ fun Field(label: String, value: String, hint: String = "", keyboard: KeyboardOpt
 
 @Composable
 fun Ask(title: String, text: String, yes: String, no: String?, onNo: () -> Unit, onYes: () -> Unit) = Dialog(onNo) {
-    Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp)) {
+    Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(22.dp)) {
         T(title, size = 20.sp, weight = FontWeight.Bold)
         T(text, Modifier.padding(top = 8.dp, bottom = 20.dp), 15.sp, C.sub)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

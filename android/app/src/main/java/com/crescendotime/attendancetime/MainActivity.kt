@@ -22,8 +22,8 @@ class App : Application(), CameraXConfig.Provider {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
         val app = application as App
         Updater.tidy(this)
         lifecycleScope.launch {

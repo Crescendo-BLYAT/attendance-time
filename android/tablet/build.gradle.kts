@@ -43,7 +43,12 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.findByName("release") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
         // The bundles for Google Play (bundleServerPlay, bundleClientPlay): Play updates them, so they may not update themselves.
         create("play") {
             initWith(getByName("release"))

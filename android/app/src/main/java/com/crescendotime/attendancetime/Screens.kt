@@ -218,7 +218,7 @@ fun rememberTwice(): Twice {
 
 @Composable
 fun BoxScope.Hint(text: String, twice: Twice, at: Alignment = Alignment.Center) {
-    if (twice.armed) T(text, Modifier.align(at).navigationBarsPadding().padding(bottom = 28.dp).clip(CircleShape).background(Color(0xFF262A3A)).padding(horizontal = 22.dp, vertical = 13.dp).semantics { liveRegion = LiveRegionMode.Assertive }, 16.sp, Color.White, FontWeight.SemiBold)
+    if (twice.armed) T(text, Modifier.align(at).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(bottom = 28.dp).clip(CircleShape).background(Color(0xFF262A3A)).padding(horizontal = 22.dp, vertical = 13.dp).semantics { liveRegion = LiveRegionMode.Assertive }, 16.sp, Color.White, FontWeight.SemiBold)
 }
 
 /** White status bar icons over the dark logo and the camera. The home page asks for them itself as it scrolls. */
@@ -226,7 +226,13 @@ fun BoxScope.Hint(text: String, twice: Twice, at: Alignment = Alignment.Center) 
 private fun LightBars(always: Boolean) {
     val view = LocalView.current
     val dark = C.dark
-    SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !always && !dark } }
+    SideEffect {
+        (view.context as? android.app.Activity)?.window?.let {
+            val c = WindowCompat.getInsetsController(it, view)
+            c.isAppearanceLightStatusBars = !always && !dark
+            c.isAppearanceLightNavigationBars = !dark
+        }
+    }
 }
 
 private fun why(e: Throwable) = e.message ?: "Something went wrong"
@@ -278,10 +284,10 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val width = maxWidth
+            val sign = minOf(maxWidth, 600.dp, (maxHeight * 0.65f).coerceAtLeast(220.dp))
             // Tall status bars push the logo down so its name stays clear of them.
-            val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 34.dp).coerceAtLeast(0.dp)
-            val hero = width + drop
+            val drop = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - sign * 0.087f).coerceAtLeast(0.dp)
+            val hero = sign + drop
             Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
                 Box(Modifier.fillMaxWidth().height(hero).onSizeChanged { tall = it.height }.graphicsLayer {
                     alpha = (1 - collapsed() / 0.55f).coerceIn(0f, 1f)
@@ -289,11 +295,11 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
                 }.drawWithContent {
                     drawContent()
                     // One long, soft fade over TIME into the page colour. It stays on the bottom edge while the sign moves behind it.
-                    drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + width * 0.7f).toPx(), endY = size.height - 2), blendMode = BlendMode.DstIn)
-                }.clipToBounds().background(Color.Black)) {
-                    Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.offset(y = drop).size(width).graphicsLayer { translationY = scroll.value * 0.45f })
+                    drawRect(Brush.verticalGradient(*SoftFade, startY = (drop + sign * 0.7f).toPx(), endY = size.height - 2), blendMode = BlendMode.DstIn)
+                }.clipToBounds().background(Color.Black), Alignment.TopCenter) {
+                    Image(painterResource(R.drawable.logo), "Attendance Time", Modifier.offset(y = drop).size(sign).graphicsLayer { translationY = scroll.value * 0.45f })
                 }
-                Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
                     T("Everyone in the room, counted once", Modifier.fillMaxWidth(), 14.sp, C.sub, align = TextAlign.Center)
                     if (s.lost) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.bad.copy(alpha = 0.14f)).padding(horizontal = 16.dp, vertical = 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Draw(Glyph.Computer, 20.dp, C.bad)
@@ -369,7 +375,7 @@ fun HomePage(repo: Repo, s: AppState, nav: Nav) {
         val bg = C.bg; val line = C.line
         Column(Modifier.fillMaxWidth().drawBehind { drawRect(bg, alpha = title()); if (title() > 0.9f) drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Box(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 4.dp).height(48.dp)) {
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(top = 3.dp, bottom = 4.dp).height(48.dp)) {
                 Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = title() }.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                     T("Attendance", size = 20.sp, weight = FontWeight.Bold); Cup(); T("Time", size = 20.sp, weight = FontWeight.Bold)
                 }
@@ -535,7 +541,8 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop, bottom = 130.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(top = PageTop, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 18.dp)) {
             Box(Modifier.fillMaxWidth().height(290.dp).clip(CardShape).background(Color(0xFF20262F))) {
                 CameraBox(Modifier.fillMaxSize()) { f ->
                     if (!busy) readQr(f)?.takeIf { it != last }?.let { t -> last = t; val p = PairCode.read(t); if (p == null) error = "That is not a pairing code from Attendance Server." else scope.launch { pair { p } } }
@@ -559,6 +566,7 @@ fun PairPage(repo: Repo, done: (() -> Unit)?) {
                 Line()
                 Field("Name for this phone", name) { name = it.take(40) }
             }
+            }
         }
         TitleBar("Pair with server", done)
         Floating {
@@ -579,7 +587,8 @@ fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = PageTop, start = 18.dp, end = 18.dp, bottom = 130.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(top = PageTop, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp)) {
             Card { Feature(Glyph.Computer, s.link?.server ?: "", if (s.online) "Connected" else "Not connected", dot = if (s.online) Green else Orange, titleLines = 1) }
             Card {
                 Item("Address") { T(s.link?.host ?: "", size = 15.sp, color = C.sub) }; Line()
@@ -588,6 +597,7 @@ fun ServerPage(repo: Repo, s: AppState, nav: Nav) {
             Card {
                 Toggle(Glyph.Edit, "Debug logging", "Only needed when looking for a problem", debug) { debug = it; repo.debug = it }
                 if (debug) { Line(); LinkRow("Share log") { scope.launch { share(context, "attendance-debug.txt", repo.debugText(), "text/plain") } } }
+            }
             }
         }
         TitleBar("Server", nav::back)
@@ -629,7 +639,9 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     DisposableEffect(tracker) { onDispose { val id = live.session?.id ?: session.id; kotlin.concurrent.thread { tracker.rest().forEach { repo.unclear(id, it) } } } }
 
     val here = s.people.count { s.marks[it.id]?.present == true }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val compact = maxWidth > maxHeight && maxHeight < 520.dp
+        val sheetMax = maxHeight - 76.dp
         CameraBox(Modifier.fillMaxSize()) { f ->
             try {
                 val found = faces.find(f)
@@ -671,7 +683,7 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
             Small(Glyph.Back, "Stop and go back", Color.White, size = 24.dp) { back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(repo.countingRoom.ifEmpty { session.room.ifEmpty { LocalDate.parse(session.date).long() } }, size = 18.sp, color = Color.White, weight = FontWeight.Bold, lines = 1)
@@ -680,9 +692,9 @@ fun ScanPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
         }
         Hint("Go back again to stop counting", leave)
         AllSeen(boxes.second.size > 1 && boxes.second.all { it.second != null })
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+        Column(Modifier.align(if (compact) Alignment.BottomEnd else Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(12.dp).widthIn(max = if (compact) 360.dp else 560.dp).fillMaxWidth()) {
         CheerBanner(repo, recent, Modifier.padding(bottom = 10.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(max = sheetMax).verticalScroll(rememberScrollState()) else Modifier).clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) { T("$here", size = 50.sp, weight = FontWeight.Bold); T("of ${s.people.size} present", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
                 T(when { before -> "Starts at ${hm(session.start)}"; over -> "Session has ended"; minute >= session.end -> "Opened again"; else -> left(session.end - minute) }, Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.sub)
@@ -723,7 +735,7 @@ fun Named(name: String, id: String, modifier: Modifier = Modifier, lines: Int = 
 fun PhotoDialog(repo: Repo, p: Person, edit: () -> Unit, close: () -> Unit) {
     val (pic, note) = photoOf(repo, p)
     Dialog(close) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(C.chip), Alignment.Center) {
                 if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(note, Modifier.padding(20.dp), 15.sp, C.sub, align = TextAlign.Center)
             }
@@ -756,8 +768,11 @@ fun PeoplePage(repo: Repo, s: AppState, nav: Nav) {
     var find by rememberSaveable { mutableStateOf("") }
     val found = s.people.filter { it.finds(find) }
     val groups = listOf("Regular" to found.filter { it.status == "regular" }, "New" to found.filter { it.status == "new" }).filter { it.second.isNotEmpty() }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = safe.calculateStartPadding(dir) + 18.dp + side, end = safe.calculateEndPadding(dir) + 18.dp + side, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
             item { Dashed("Add a person") { nav.go("add") } }
             if (s.people.isNotEmpty()) item { Card(Modifier.padding(top = 12.dp)) { Field("Search", find, "Name or ID", KeyboardOptions(autoCorrectEnabled = false)) { find = it } } }
             groups.asReversed().forEach { (title, list) ->
@@ -789,8 +804,11 @@ fun ResultPage(repo: Repo, s: AppState, nav: Nav) {
     LaunchedEffect(s.unsent && !s.online) {
         if (s.unsent && !s.online && Build.VERSION.SDK_INT >= 33 && !repo.askedNotice) { repo.askedNotice = true; allow.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 40.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = safe.calculateStartPadding(dir) + 18.dp + side, end = safe.calculateEndPadding(dir) + 18.dp + side, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp)) {
             item {
                 Card {
                     Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
@@ -864,7 +882,8 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
         scope.launch { try { repo.edit(p.id, name, birthday, gender, asIs); nav.back() } catch (e: SameName) { same = e.others } catch (e: IOException) { note = why(e) } finally { busy = false } }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(216.dp).clip(RoundedCornerShape(40.dp)).background(C.card).then(if (p.unknown) Modifier.border(3.dp, Orange, RoundedCornerShape(40.dp)) else Modifier), Alignment.Center) { if (pic != null) Image(pic, "Photo of ${p.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T(text, Modifier.padding(16.dp), 15.sp, C.sub, align = TextAlign.Center) }
             T(if (p.unknown) "Who is this?" else p.name, Modifier.padding(top = 14.dp), 21.sp, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1)
             T(if (p.num == 0L) "ID after sync" else p.pid + if (p.was.isEmpty()) "" else ", also had " + p.was.joinToString { showNumber(it) }, Modifier.padding(bottom = 4.dp), 14.sp, C.sub, align = TextAlign.Center)
@@ -873,13 +892,14 @@ fun EditPage(repo: Repo, s: AppState, id: String, nav: Nav) {
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (p.unknown && !touched && gender != "") "Guessed from photo" else null, { gender = it; touched = true }, p.name) {
                 if (p.unknown && name.isNotBlank()) Suggestions(repo, order.filter { it.finds(name) }, name.trim()) { pick = it }
             }
+            }
         }
         TitleBar(if (p.unknown) p.name else "Edit person", nav::back)
         Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }
     }
     same?.let { others ->
         Dialog({ same = null }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
                 T("${short(others[0].name)} already exists", size = 20.sp, weight = FontWeight.Bold)
                 T("If this is the same person, both entries and their attendance are joined. That cannot be undone.", Modifier.padding(bottom = 8.dp), 15.sp, C.sub)
                 others.forEach { o ->
@@ -933,7 +953,7 @@ private fun marked(name: String, typed: String, color: Color) = buildAnnotatedSt
 @Composable
 private fun SameAsk(repo: Repo, s: AppState, p: Person, o: Person, no: () -> Unit, yes: () -> Unit) {
     Dialog(no) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                 listOf(p, o).forEach { x -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Portrait(repo, x, Modifier.fillMaxWidth().aspectRatio(1f)); T(x.name, Modifier.padding(top = 7.dp), 14.sp, C.sub, align = TextAlign.Center, lines = 1); T(x.pid, size = 12.sp, color = C.sub) } }
             }
@@ -956,8 +976,11 @@ fun SamePage(repo: Repo, s: AppState, id: String, nav: Nav) {
     var busy by remember { mutableStateOf(false) }
     val order = remember(s.people, p.id) { alike(p, s.people) }
     val list = order.filter { it.finds(find) }
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop + 4.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = safe.calculateStartPadding(dir) + 18.dp + side, end = safe.calculateEndPadding(dir) + 18.dp + side, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop + 4.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Portrait(repo, p, Modifier.size(132.dp))
@@ -1062,7 +1085,8 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().padding(horizontal = 18.dp).padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(top = PageTop + 4.dp, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(252.dp), Alignment.Center) {
                 Box(Modifier.size(220.dp).clip(CircleShape).background(C.chip)) {
                     val shot = remember(done) { cap.photo?.takeIf { done }?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
@@ -1084,6 +1108,7 @@ fun AddPage(repo: Repo, faces: Faces, nav: Nav) {
             if (!done) T("One photo is enough", Modifier.padding(top = 2.dp, bottom = 20.dp), 14.sp, C.sub)
             else Box(Modifier.padding(bottom = 8.dp)) { Chip("Take again", label = "Take the photo again") { cap = Capture(faces); done = false; say = cap.ask() } }
             Details(name, { name = it }, birthday, { birthday = it }, gender, if (touched) null else if (gender.isEmpty()) "Filled in from the photo" else "Guessed from photo", { gender = it; touched = true })
+            }
         }
         TitleBar("Add a person", nav::back)
         Floating { Pill(if (busy) "Saving" else "Save", Modifier.weight(1f), enabled = done && name.isNotBlank() && !busy, glyph = Glyph.Check) { save(false) } }

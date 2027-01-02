@@ -11,6 +11,10 @@ Write them like TailPrint Time's release notes: a bold line saying what the rele
 **Phone**
 - **Privacy policy:** the Google Play version links to it at the bottom of the home page. It says what is kept about the people counted, where it is and how to delete it.
 - **Google Play version:** **Support** has a **Tip the dev** button for Ko-fi and no PayPal button.
+- **Rotation and large screens:** the phone app now rotates and fits tablets and foldables, with full edge-to-edge inset handling.
+
+**Android apps**
+- **Smaller, optimised builds:** code shrinking and optimisation are now on for release and Google Play builds, with an updated AndroidX Fragment dependency (`1.8.9`).
 
 **PC and tablet**
 - **Google Play versions** of the tablet apps: the same **Tip the dev** button, a link to the privacy policy, and Google Play does the updating. The Windows app and the files from GitHub are unchanged.

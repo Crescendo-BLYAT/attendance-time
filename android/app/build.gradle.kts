@@ -19,7 +19,7 @@ android {
         minSdk = 29
         targetSdk = if (play) 36 else 35
         buildConfigField("boolean", "SELF_UPDATE", "true")
-        versionCode = 32
+        versionCode = 33
         versionName = "1.14.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -33,6 +33,9 @@ android {
     }
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
         // The bundle for Google Play (bundlePlay): Play updates it, so it may not update itself.
@@ -55,6 +58,10 @@ android {
 configurations.matching { it.name.contains("UnitTest") }.configureEach { exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android") }
 
 dependencies {
+    constraints {
+        implementation("androidx.appcompat:appcompat:1.7.1") { because("CameraX camera-view pulls 1.1.0") }
+        implementation("androidx.fragment:fragment:1.8.9") { because("Google Play flags 1.1.0 as outdated") }
+    }
     implementation(platform("androidx.compose:compose-bom:2025.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

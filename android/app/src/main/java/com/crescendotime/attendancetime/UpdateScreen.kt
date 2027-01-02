@@ -52,9 +52,10 @@ fun UpdatePage(nav: Nav) {
     }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp, bottom = bottom)) {
-            Box(Modifier.weight(1f)) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = Fade)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp, bottom = bottom), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp + side, end = 18.dp + side, top = 16.dp, bottom = Fade)) {
                     if (s.version.isNotEmpty()) {
                         item {
                             Card {
@@ -99,7 +100,7 @@ fun UpdatePage(nav: Nav) {
                 // What runs on under the button fades into the page instead of being cut off.
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Fade).background(Brush.verticalGradient(listOf(C.bg.copy(alpha = 0f), C.bg))))
             }
-            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
                 s.error?.let { T(it, Modifier.fillMaxWidth(), 13.sp, C.bad, align = TextAlign.Center) }
                 val press = { if (!Updater.press(context)) ask = true }
                 when (s.phase) {

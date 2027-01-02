@@ -142,8 +142,11 @@ fun MomentsPage(repo: Repo, s: AppState, nav: Nav) {
     val late = late(s, x, today)
     val away = x.moments.away.entries.mapNotNull { (id, a) -> names[id]?.let { it to a } }.sortedByDescending { it.second.missed }
     val born = x.moments.birthdays.mapNotNull { b -> names[b.person]?.let { it to b.date } }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = safe.calculateStartPadding(dir) + 18.dp + side, end = safe.calculateEndPadding(dir) + 18.dp + side, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)) {
             if (late.isNotEmpty()) group("Not seen yet", "Usually here at this time", late) { p ->
                 Who(repo, p, s.tag(p), "Not counted today") { Chip("Here", Glyph.Check, "Count ${p.name} by hand") { repo.correct(p.id, true) } }
             }
@@ -188,7 +191,8 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
     val missing = all.filter { !it.found }.mapNotNull { names[it.person] }
     val done = missing.isEmpty() && all.isNotEmpty()
     LaunchedEffect(done) { if (done) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val compact = maxWidth > maxHeight && maxHeight < 520.dp
         CameraBox(Modifier.fillMaxSize()) { f ->
             try {
                 // Strangers are left out: a roll call only looks for people the app knows.
@@ -217,14 +221,14 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xC70A0C12), Color.Transparent))).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 40.dp)) {
             Small(Glyph.Back, "Back, the roll call goes on", Color.White, size = 24.dp) { nav.back() }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("Roll call", size = 18.sp, color = Color.White, weight = FontWeight.Bold)
                 T("Started at ${clock(r.started)}" + if (r.by.isNotEmpty() && r.by != s.link?.phone) " by ${short(r.by)}" else "", size = 14.sp, color = Color.White, align = TextAlign.Center)
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.align(if (compact) Alignment.BottomEnd else Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).navigationBarsPadding().padding(12.dp).widthIn(max = if (compact) 360.dp else 560.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.card).border(1.dp, C.edge, RoundedCornerShape(28.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.SpaceBetween, Alignment.Bottom) {
                 Row(verticalAlignment = Alignment.Bottom) { T("${all.size - missing.size}", size = 50.sp, weight = FontWeight.Bold); T("of ${all.size} found", Modifier.padding(start = 8.dp, bottom = 9.dp), color = C.sub) }
                 T(if (done) "" else "${missing.size} missing", Modifier.padding(start = 8.dp, bottom = 10.dp), 14.sp, C.bad, FontWeight.SemiBold)
@@ -233,7 +237,7 @@ fun RollPage(repo: Repo, faces: Faces, s: AppState, nav: Nav) {
             if (done) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
                 Tile(Glyph.Check, Brush.linearGradient(listOf(Color(0xFF3BE07F), Color(0xFF12A85A))), 46.dp)
                 Column { T("Everyone is accounted for", size = 17.sp, weight = FontWeight.Bold); T("In ${spent(r.done - r.started)}", size = 14.sp, color = C.sub) }
-            } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
+            } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = if (compact) 110.dp else 200.dp)) {
                 items(missing, { it.id }) { p ->
                     Row(Modifier.fillMaxWidth().padding(start = 6.dp).height(48.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Dot(Orange); T(s.called(p), Modifier.weight(1f), weight = FontWeight.Medium, lines = 1); Chip("Here", Glyph.Check, "${p.name} is here") { repo.extra.byHand(p.id, true) } }
                 }
@@ -253,8 +257,11 @@ private fun RollEnd(repo: Repo, s: AppState, r: Roll, nav: Nav) {
     val missing = all.filter { it.second.expected && !it.second.found }
     val found = all.filter { it.second.expected && it.second.found }
     val extra = all.filter { !it.second.expected && it.second.found }
-    Box(Modifier.fillMaxSize().background(C.bg)) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = 140.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(C.bg)) {
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val side = ((maxWidth - 600.dp) / 2).coerceAtLeast(0.dp)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = safe.calculateStartPadding(dir) + 18.dp + side, end = safe.calculateEndPadding(dir) + 18.dp + side, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PageTop, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 140.dp)) {
             item {
                 Card {
                     Feature(if (missing.isEmpty()) Glyph.Check else Glyph.Roll, if (missing.isEmpty()) "Everyone was found" else count(missing.size, "person was not found", "people were not found"),
